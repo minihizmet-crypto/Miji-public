@@ -9,6 +9,7 @@ export type MessageListProps = {
   isLoading?: boolean;
   welcomeText: string;
   welcomeDone?: boolean;
+  onNewPrompt?: (value: string) => void;
   chatEndRef: React.RefObject<HTMLDivElement | null>;
   onImageClick?: (url: string) => void;
   onVideoClick?: (url: string) => void;
