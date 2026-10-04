@@ -1,0 +1,16 @@
+# Core agent dependencies
+openai>=1.0.0
+rich>=13.0.0
+click>=8.0.0
+requests>=2.28.0
+prompt_toolkit>=3.0.0
+# config.py needs this for YAML config files. It was missing here entirely,
+# so a clean install's `import config` raised ModuleNotFoundError, which
+# main.py's `except ImportError` silently swallowed by substituting a bundled
+# fallback CLIConfig with no env-var override support (e.g.
+# MINI_MAX_CONTEXT_TOKENS did nothing, with no error). config.py now
+# degrades gracefully without this too, but installing it is still correct.
+pyyaml>=6.0
+
+# Optional (if Flask features are needed)
+Flask==2.3.3

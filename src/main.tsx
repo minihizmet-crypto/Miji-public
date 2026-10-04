@@ -1,0 +1,18 @@
+import { createRoot } from "react-dom/client";
+import App from "./App.tsx";
+import "./index.css";
+import { initializeSecurityGuard } from "./lib/securityGuard";
+import { initNotifications } from "./lib/Notifications";
+
+initializeSecurityGuard();
+
+// Uygulama açılışında bildirim sistemini başlat (izin ister + deneme bildirimi gönderir)
+if (typeof window !== "undefined" && "Notification" in window) {
+  window.addEventListener("load", () => { setTimeout(initNotifications, 800); });
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

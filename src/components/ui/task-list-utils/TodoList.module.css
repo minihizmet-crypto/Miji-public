@@ -1,0 +1,174 @@
+/* ── TodoList — Mini Ajan plan/ görev listesi ─────────────────────────────
+   Tema değişkenleri (shadcn token'ları) kullanır; açık/koyu uyumlu.
+   ────────────────────────────────────────────────────────────────────── */
+.todo {
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  overflow: hidden;
+}
+
+/* ── Başlık ── */
+.todoHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  transition: background 140ms ease;
+}
+.todoHead:hover { background: color-mix(in oklab, var(--muted) 60%, transparent); }
+.todoHead:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+.todoHeadIcon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--muted-foreground);
+}
+.todoHeadCheck { color: #10b981; }
+.todoListIcon { color: var(--muted-foreground); }
+
+/* ilerleme halkası */
+.todoHeadPie { position: relative; display: inline-flex; width: 16px; height: 16px; }
+.todoHeadPieRing {
+  width: 16px; height: 16px;
+  color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  transform: rotate(-90deg);
+}
+
+.todoChevron {
+  position: absolute;
+  right: -3px; bottom: -3px;
+  width: 10px; height: 10px;
+  color: var(--muted-foreground);
+  opacity: .55;
+  transition: transform 220ms cubic-bezier(.23,1,.32,1), opacity 160ms ease;
+}
+.todoHead[aria-expanded="true"] .todoChevron { transform: rotate(180deg); }
+.todoHead:hover .todoChevron { opacity: .95; }
+
+.todoTitle {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.todoCount {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+/* ── Rakam yuvarlama animasyonu ── */
+.rollCount { display: inline-flex; align-items: center; }
+.rollDigit {
+  display: inline-block;
+  position: relative;
+  height: 14px;
+  line-height: 14px;
+  overflow: hidden;
+  text-align: center;
+  min-width: 0.55em;
+}
+.rollInner {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(0);
+  transition: transform 340ms cubic-bezier(.23,1,.32,1);
+}
+.rollInner.on { transform: translateY(-50%); }
+.rollInner > span { height: 14px; line-height: 14px; }
+
+/* ── Gövde (katlanır) ── */
+.todoCollapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 260ms cubic-bezier(.23,1,.32,1), opacity 200ms ease;
+  opacity: 1;
+}
+.todoCollapsible.isCollapsed { grid-template-rows: 0fr; opacity: 0; }
+.todoInner { overflow: hidden; }
+
+/* ── Liste ── */
+.todoList {
+  list-style: none;
+  margin: 0;
+  padding: 2px 10px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.todoItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  transition: color 200ms ease, background 160ms ease;
+  animation: todoIn 260ms cubic-bezier(.23,1,.32,1) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+@keyframes todoIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.todoItem.active { color: var(--foreground); background: color-mix(in oklab, var(--muted) 45%, transparent); }
+.todoItem.done { color: var(--muted-foreground); }
+
+.todoIconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px; height: 16px;
+  flex: 0 0 16px;
+}
+.todoIconWrap > * {
+  position: absolute;
+  opacity: 0;
+  transform: scale(.85);
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(.23,1,.32,1);
+}
+/* varsayılan (kesikli) her zaman görünür; .on olanlar üstte */
+.todoIconWrap > *:first-child { opacity: 1; transform: none; }
+.todoIconWrap > *.on { opacity: 1; transform: none; }
+.todoIconWrap > *:first-child.on ~ * { opacity: 0; }
+
+.todoIcon { color: currentColor; opacity: .9; }
+.todoIcon.strong { color: #3b82f6; }
+
+.todoLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  letter-spacing: -0.005em;
+}
+.todoItem.done .todoLabel { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--muted-foreground) 50%, transparent); }
+
+/* hareket azaltma */
+@media (prefers-reduced-motion: reduce) {
+  .todoItem, .rollInner, .todoCollapsible, .todoChevron { animation: none !important; transition: none !important; }
+}

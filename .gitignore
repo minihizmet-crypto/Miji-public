@@ -1,0 +1,10 @@
+node_modules
+android
+dist
+.env*
+.vercel
+*.zip
+*.tar.gz
+*.jks
+*.keystore
+*.log

@@ -1,0 +1,189 @@
+// ============================================================================
+// src/components/DevinAgentView.tsx
+// Gerçek agent olaylarını (thinking / tool_call / task_complete / done) Devin
+// tarzı "Progress (X/Y tasks done)" + "Code (değişen dosyalar)" sekmesinde
+// gösterir. Emoji yok. Shell/desktop/ubuntu yok.
+// ============================================================================
+import { useMemo, useState } from "react";
+import { CheckCircle2, Loader2, FileCode2, Download, Eye } from "lucide-react";
+import { Msg } from "../types";
+
+type Props = { msg: Msg };
+
+const d = (e: any) => (e && e.data && typeof e.data === "object") ? e.data : (e || {});
+
+function humanLabel(name: string, a: any): string {
+  switch (name) {
+    case "run_command":
+      return `Komut çalıştırıldı: ${String(a?.CommandLine || a?.command || "").slice(0, 70)}`;
+    case "write_to_file":
+      return `Dosya yazıldı: ${a?.TargetFile || a?.targetFile || a?.path || "?"}`;
+    case "replace_file_content":
+      return `Kod güncellendi: ${a?.TargetFile || a?.targetFile || a?.path || "?"}`;
+    case "view_file":
+      return `Dosya incelendi: ${a?.AbsolutePath || a?.path || "?"}`;
+    case "grep_search":
+      return `Arama yapıldı: ${a?.Query || a?.query || "?"}`;
+    case "list_dir":
+      return `Dizin listelendi: ${a?.DirectoryPath || a?.directoryPath || "."}`;
+    case "find_by_name":
+      return `Bulundu: ${a?.Pattern || a?.pattern || "?"}`;
+    case "fetch":
+      return `İndirildi: ${a?.url || "?"}`;
+    default:
+      return String(name || "Adım");
+  }
+}
+
+function affectedFile(name: string, a: any): string | null {
+  if (name === "write_to_file" || name === "replace_file_content") {
+    return a?.TargetFile || a?.targetFile || a?.path || null;
+  }
+  return null;
+}
+
+export default function DevinAgentView({ msg }: Props) {
+  const [tab, setTab] = useState<"progress" | "code">("progress");
+  const events = msg.autoEvents || [];
+  const doneMeta = events.find((e) => e.type === "done" || e.type === "task_complete");
+  const hasError = events.some((e) => e.type === "error");
+  const isRunning = !doneMeta && !hasError;
+
+  const steps = useMemo(() => {
+    const out: string[] = [];
+    for (const e of events) {
+      if (e.type === "tool_call") out.push(humanLabel(d(e).name, d(e).args || d(e)));
+      else if (e.type === "thinking") {
+        const t = String(d(e).text || "").replace(/[•\-*]+/g, "").trim();
+        if (t && out.length < 40) out.push(t.split("\n")[0].slice(0, 90));
+      }
+    }
+    return out.length ? out : [];
+  }, [events]);
+
+  const total = Math.max(steps.length, 1);
+  const completed = isRunning ? Math.max(0, steps.length - 1) : total;
+
+  const files = useMemo(() => {
+    const seen = new Map<string, { path: string; added: number }>();
+    for (const e of events) {
+      if (e.type !== "tool_call") continue;
+      const a = d(e).args || d(e);
+      const p = affectedFile(d(e).name, a);
+      if (!p) continue;
+      const cur = seen.get(p) || { path: p, added: 0 };
+      const code = String(a?.CodeContent || a?.ReplacementContent || "");
+      cur.added += Math.max(1, code.split("\n").length);
+      seen.set(p, cur);
+    }
+    return Array.from(seen.values());
+  }, [events]);
+
+  const dl =
+    msg.autoUrl ||
+    (doneMeta && doneMeta.fileBase64 ? `data:application/zip;base64,${doneMeta.fileBase64}` : undefined);
+  const dlName = msg.downloadName || (doneMeta && doneMeta.fileName) || "edilen.zip";
+  const siteUrl = (typeof msg.autoUrl === "string" && /^https?:/i.test(msg.autoUrl)) ? msg.autoUrl : undefined;
+
+  return (
+    <div className="mt-2 overflow-hidden rounded-2xl border border-stone-700/60 bg-stone-900 shadow-xl ring-1 ring-white/5">
+      <div className="flex items-center gap-2 border-b border-stone-800 px-4 py-2.5">
+        <span className="flex h-6 items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 text-[11px] font-bold text-indigo-300">
+          {isRunning ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
+          Agent
+        </span>
+        <span className="text-[11px] font-semibold text-stone-300">
+          {isRunning ? "Görevler yürütülüyor" : hasError ? "Hata ile durdu" : "Ajan tamamlandı"}
+        </span>
+        <div className="ml-auto flex items-center gap-1.5">
+          <span className="rounded-md bg-stone-800 px-2 py-0.5 text-[10px] font-bold tabular-nums text-stone-200">
+            {completed}/{total} tasks done
+          </span>
+          {siteUrl && (
+            <a
+              href={siteUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Siteyi aç"
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-stone-800 text-stone-300 transition hover:bg-stone-700"
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </a>
+          )}
+          {dl && (
+            <a
+              href={dl}
+              download={dlName}
+              title="ZIP'i indir"
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-stone-800 text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-900/60"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      <div className="flex gap-1 border-b border-stone-800 px-3 pt-2">
+        {(["progress", "code"] as const).map((key) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-1.5 text-[11px] font-semibold transition ${
+              tab === key ? "border-indigo-400 text-white" : "border-transparent text-stone-400 hover:text-stone-200"
+            }`}
+          >
+            {key === "code" && <FileCode2 className="h-3 w-3" />}
+            {key === "progress" ? "Progress" : "Code"}
+            {key === "code" && files.length > 0 && (
+              <span className="rounded-full bg-stone-800 px-1.5 text-[9px] font-bold text-stone-300">{files.length}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-3">
+        {tab === "progress" ? (
+          steps.length === 0 ? (
+            <p className="px-1 py-4 text-center text-[12px] text-stone-500">
+              {isRunning ? "Ajan planlıyor…" : hasError ? "Ajan görev üretemedi." : "Görev listesi boş."}
+            </p>
+          ) : (
+            <ol className="space-y-1">
+              {steps.map((t, i) => {
+                const isDone = i < completed;
+                const isCur = !isDone && i === completed - 1 && isRunning;
+                return (
+                  <li key={i} className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-[12.5px] ${isDone ? "text-stone-400" : "text-stone-100"}`}>
+                    {isDone ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : isCur ? (
+                      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-indigo-300" />
+                    ) : (
+                      <span className="mt-1 h-3 w-3 shrink-0 rounded-full border border-stone-600" />
+                    )}
+                    <span className={isDone ? "line-through decoration-stone-600" : ""}>{t}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          )
+        ) : files.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-1 py-6 text-center text-[12px] text-stone-500">
+            <Eye className="h-5 w-5 text-stone-600" />
+            <p>Ajan henüz değişen dosya bilgisi göndermedi.</p>
+          </div>
+        ) : (
+          <ol className="space-y-1.5">
+            {files.map((f) => (
+              <li key={f.path} className="flex items-center gap-2 rounded-lg border border-stone-800 px-3 py-2">
+                <FileCode2 className="h-3.5 w-3.5 shrink-0 text-indigo-300" />
+                <span className="font-mono break-all text-[12px] text-stone-100">{f.path}</span>
+                <span className="ml-auto text-[11px] font-semibold tabular-nums text-emerald-400">+{f.added}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}

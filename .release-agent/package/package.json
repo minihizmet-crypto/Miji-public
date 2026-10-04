@@ -1,0 +1,12 @@
+{
+  "name": "mini-agent",
+  "version": "0.1.16",
+  "description": "Mini Agent — otonom terminal ajanı",
+  "type": "module",
+  "bin": { "mini": "./bin/mini.js" },
+  "scripts": { "postinstall": "node scripts/postinstall.mjs" },
+  "dependencies": {
+    "chalk": "^5", "commander": "^12", "cross-spawn": "^7",
+    "figlet": "^1", "inquirer": "^9", "ora": "^8"
+  }
+}
