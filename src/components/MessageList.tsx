@@ -13,6 +13,7 @@ export type MessageListProps = {
   onNewPrompt?: (value: string, options?: { think: boolean; deepSearch: boolean }) => void;
   onAttach?: () => void;
   onVoice?: () => void;
+  attachments?: { kind: "image" | "file"; name: string; data: string }[];
   chatEndRef: React.RefObject<HTMLDivElement | null>;
   onImageClick?: (url: string) => void;
   onVideoClick?: (url: string) => void;
@@ -21,7 +22,7 @@ export type MessageListProps = {
   onAgentApprove?: (msg: Msg, approved: boolean) => void;
 };
 
-export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, onVoice, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
+export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, onVoice, attachments, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onN
             onSend={(value, options) => onNewPrompt?.(value, options)}
             onAttach={onAttach}
             onVoice={onVoice}
+            attachments={attachments}
           />
         </div>
       </div>
