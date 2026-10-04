@@ -604,3 +604,33 @@ All colors MUST be HSL.
   20% { opacity: 1; }
   100% { opacity: 0.2; }
 }
+
+/* Approval Card design tokens */
+:root {
+  --page: #fafafb;
+  --canvas: #f1f2f3;
+  --surface: #fff;
+  --inset: #f7f8f9;
+  --hover: #f4f5f6;
+  --hover-2: #e7e9eb;
+  --ink: #1f2124;
+  --ink-2: #62656b;
+  --ink-3: #9a9da3;
+  --line: #ecedef;
+  --line-strong: #e0e2e5;
+  --field: #f2f2f3;
+  --accent-ink: #0170dd;
+  --green: #189a4d;
+  --shadow-btn: 0 0 0 1px var(--line-strong),0 1px 2px #1018280d;
+  --shadow-card: 0 0 0 1px var(--line),0 1px 2px #1018280a,0 2px 6px #10182808;
+}
+.dark {
+  --page: #17181a; --canvas: #1c1d1f; --surface: #232427; --inset: #1f2022;
+  --hover: #2a2b2e; --hover-2: #313236; --ink: #f2f3f4; --ink-2: #a5a8ad; --ink-3: #6c6f75;
+  --line: #2e3033; --line-strong: #3a3c40; --field: #2b2c2f; --accent-ink: #7ec0ff; --green: #3dbb72;
+  --shadow-btn: 0 0 0 1px var(--line-strong),0 1px 2px #0000004d;
+  --shadow-card: 0 0 0 1px var(--line),0 1px 2px #0003,0 2px 6px #0003;
+}
+.primitive-card-pad { padding: 12px 13px 10px; }
+.primitive-card-footer { min-height: 42px; padding: 7px 10px; border-top: 1px solid var(--line); }
+.primitive-icon-button { display: flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 6px; }
