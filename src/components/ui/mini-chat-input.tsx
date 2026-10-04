@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Lightbulb, Mic, Globe, Paperclip, Send } from 'lucide-react'
+import { Lightbulb, Mic, Globe, Paperclip, Send, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
@@ -20,11 +20,13 @@ const AIChatInput = ({
   onThinkChange,
   onDeepSearchChange,
   variant = 'center',
-  attachments = []
+  attachments = [],
+  onRemoveAttachment
 }: {
   onSend?: (value: string, options: { think: boolean; deepSearch: boolean }) => void
   onAttach?: () => void
   onVoice?: () => void
+  onRemoveAttachment?: (index: number) => void
   onThinkChange?: (active: boolean) => void
   onDeepSearchChange?: (active: boolean) => void
   variant?: 'center' | 'bottom'
@@ -66,17 +68,6 @@ const AIChatInput = ({
   }, [inputValue])
 
   const handleActivate = () => setIsActive(true)
-
-  const containerVariants = {
-    collapsed: {
-      height: 68,
-      transition: { type: 'spring' as const, stiffness: 120, damping: 18 }
-    },
-    expanded: {
-      height: 128,
-      transition: { type: 'spring' as const, stiffness: 120, damping: 18 }
-    }
-  }
 
   const placeholderContainerVariants = {
     initial: {},
@@ -120,10 +111,10 @@ const AIChatInput = ({
       <motion.div
         ref={wrapperRef}
         className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm`}
-        variants={containerVariants}
-        animate={isActive || inputValue ? 'expanded' : 'collapsed'}
-        initial="collapsed"
-        style={{ overflow: 'hidden', borderRadius: 32 }}
+        initial={false}
+        animate={{ height: isActive || inputValue || attachments.length > 0 ? 'auto' : 68 }}
+        transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+        style={{ overflow: 'hidden', borderRadius: 32, minHeight: 68 }}
         onClick={handleActivate}
       >
         <div className="flex flex-col items-stretch w-full h-full">
@@ -132,22 +123,31 @@ const AIChatInput = ({
               {attachments.map((attachment, index) => (
                 <div
                   key={index}
-                  className="shrink-0 flex items-center gap-2 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/90 dark:bg-stone-950/70 px-2 py-2"
+                  className="relative shrink-0 h-20 w-20 overflow-visible"
                 >
                   {attachment.kind === 'image' ? (
                     <img
                       src={attachment.data}
-                      alt={attachment.name || 'Yüklenen görsel'}
-                      className="h-12 w-12 rounded-xl object-cover border border-stone-200 dark:border-stone-700"
+                      alt="Yüklenen görsel"
+                      className="block h-20 w-20 rounded-2xl object-cover border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-950"
                     />
                   ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
-                      <Paperclip size={18} />
+                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-stone-100 dark:bg-stone-950 border border-stone-200 dark:border-stone-700">
+                      <Paperclip size={22} />
                     </div>
                   )}
-                  <span className="max-w-[150px] truncate text-xs font-medium text-stone-600 dark:text-stone-300">
-                    {attachment.name}
-                  </span>
+                  <button
+                    type="button"
+                    aria-label="Fotoğrafı kaldır"
+                    title="Kaldır"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onRemoveAttachment?.(index)
+                    }}
+                    className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-md border-2 border-white dark:border-stone-900 hover:bg-red-600 transition"
+                  >
+                    <X size={13} strokeWidth={3} />
+                  </button>
                 </div>
               ))}
             </div>
