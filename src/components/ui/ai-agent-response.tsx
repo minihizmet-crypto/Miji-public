@@ -37,7 +37,7 @@ function renderDynamicIcon(icon: any, className?: string): React.ReactNode {
 }
 
 /* ─────────────────────────────────────────────────────────
- * COMPACT 3x3 PIXEL DOT GRID LOADER
+ * COMPACT 3x3 PIXEL DOT GRID LOADER — enlarged
  * ───────────────────────────────────────────────────────── */
 const CHEVRON_DELAYS = Array.from({ length: 9 }, (_, i) => {
   const r = Math.floor(i / 3);
@@ -50,14 +50,14 @@ export function PixelDotsLoader({ className }: { className?: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 grid-cols-[repeat(3,3px)] gap-[1.5px] items-center",
+        "grid shrink-0 grid-cols-[repeat(3,5px)] gap-[2px] items-center",
         className
       )}
     >
       {CHEVRON_DELAYS.map((delay, index) => (
         <span
           key={index}
-          className="size-[3px] rounded-full bg-foreground/80 transition-opacity motion-reduce:animate-none"
+          className="size-[5px] rounded-full bg-foreground/80 transition-opacity motion-reduce:animate-none"
           style={{
             opacity: 0.2,
             animation: `agent-pixel-on 650ms cubic-bezier(0.23, 1, 0.32, 1) ${delay}ms infinite`,
