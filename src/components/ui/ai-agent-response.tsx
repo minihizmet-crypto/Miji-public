@@ -9,7 +9,6 @@ import {
   Check,
   Globe,
   ExternalLink,
-  Brain,
   FileCode2,
   FileText,
   Command,
@@ -546,26 +545,16 @@ export function NestedReasoningBlock({
           isFinished ? "hover:bg-muted/60 cursor-pointer active:scale-[0.98]" : "cursor-default"
         )}
       >
-        <span className="relative flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-          <Brain
+        {isFinished && (
+          <ChevronDown
             aria-hidden="true"
             className={cn(
-              "size-3.5 opacity-75 transition-opacity duration-150",
-              isFinished && "group-hover/row:opacity-0",
-              manualOpen && "opacity-0"
+              "size-3.5 shrink-0 transition-transform duration-200 opacity-30",
+              "group-hover/row:opacity-100",
+              manualOpen ? "rotate-0" : "-rotate-90"
             )}
           />
-          {isFinished && (
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "absolute size-3.5 transition-transform duration-200 opacity-0",
-                "group-hover/row:opacity-100",
-                manualOpen ? "opacity-100 rotate-0" : "-rotate-90"
-              )}
-            />
-          )}
-        </span>
+        )}
 
         <span className="text-[12px] font-medium transition-colors">
           {isFinished ? (
