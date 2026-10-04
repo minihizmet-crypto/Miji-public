@@ -413,13 +413,9 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
                     <img
                       src={a.data}
                       alt={a.name || "Yüklenen görsel"}
-                      className="block w-full max-h-72 object-contain bg-neutral-50 dark:bg-zinc-950"
+                      className="block w-full max-h-[420px] object-contain bg-neutral-50 dark:bg-zinc-950"
                       loading="lazy"
                     />
-                    <span className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-neutral-500 dark:text-zinc-400">
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      {a.name || "Yüklenen görsel"}
-                    </span>
                   </button>
                 ) : (
                   <div key={j} className="flex items-center gap-1.5 text-[11px] bg-neutral-100 dark:bg-zinc-800 rounded-lg px-2.5 py-1 text-neutral-700 dark:text-zinc-300 font-medium w-fit">
