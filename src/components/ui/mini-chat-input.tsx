@@ -18,13 +18,15 @@ const AIChatInput = ({
   onAttach,
   onVoice,
   onThinkChange,
-  onDeepSearchChange
+  onDeepSearchChange,
+  variant = 'center'
 }: {
   onSend?: (value: string, options: { think: boolean; deepSearch: boolean }) => void
   onAttach?: () => void
   onVoice?: () => void
   onThinkChange?: (active: boolean) => void
   onDeepSearchChange?: (active: boolean) => void
+  variant?: 'center' | 'bottom'
 }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [showPlaceholder, setShowPlaceholder] = useState(true)
@@ -115,7 +117,7 @@ const AIChatInput = ({
     <div className="w-full flex justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
-        className="w-full max-w-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm"
+        className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm`}
         variants={containerVariants}
         animate={isActive || inputValue ? 'expanded' : 'collapsed'}
         initial="collapsed"
@@ -146,8 +148,8 @@ const AIChatInput = ({
                 onKeyDown={e => {
                   if (e.key === 'Enter') submit()
                 }}
-                className="flex-1 border-0 outline-0 rounded-md py-2 text-base bg-transparent w-full font-normal"
-                style={{ position: 'relative', zIndex: 1 }}
+                className="flex-1 !border-0 !outline-none focus:!border-0 focus:!outline-none focus:ring-0 rounded-md py-2 text-base bg-transparent w-full font-normal appearance-none"
+                style={{ position: 'relative', zIndex: 1, boxShadow: 'none' }}
                 onFocus={handleActivate}
               />
               <div className="absolute left-0 top-0 w-full h-full pointer-events-none flex items-center px-3 py-2">
