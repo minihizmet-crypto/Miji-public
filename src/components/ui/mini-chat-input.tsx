@@ -19,7 +19,8 @@ const AIChatInput = ({
   onVoice,
   onThinkChange,
   onDeepSearchChange,
-  variant = 'center'
+  variant = 'center',
+  attachments = []
 }: {
   onSend?: (value: string, options: { think: boolean; deepSearch: boolean }) => void
   onAttach?: () => void
@@ -27,6 +28,7 @@ const AIChatInput = ({
   onThinkChange?: (active: boolean) => void
   onDeepSearchChange?: (active: boolean) => void
   variant?: 'center' | 'bottom'
+  attachments?: { kind: 'image' | 'file'; name: string; data: string }[]
 }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [showPlaceholder, setShowPlaceholder] = useState(true)
@@ -125,6 +127,31 @@ const AIChatInput = ({
         onClick={handleActivate}
       >
         <div className="flex flex-col items-stretch w-full h-full">
+          {attachments.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto px-4 pt-3 pb-1 no-scrollbar">
+              {attachments.map((attachment, index) => (
+                <div
+                  key={index}
+                  className="shrink-0 flex items-center gap-2 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50/90 dark:bg-stone-950/70 px-2 py-2"
+                >
+                  {attachment.kind === 'image' ? (
+                    <img
+                      src={attachment.data}
+                      alt={attachment.name || 'Yüklenen görsel'}
+                      className="h-12 w-12 rounded-xl object-cover border border-stone-200 dark:border-stone-700"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700">
+                      <Paperclip size={18} />
+                    </div>
+                  )}
+                  <span className="max-w-[150px] truncate text-xs font-medium text-stone-600 dark:text-stone-300">
+                    {attachment.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {/* Input Row */}
           <div className="flex items-center gap-2 p-3 rounded-full bg-transparent w-full">
             <button
