@@ -2361,6 +2361,8 @@ export default function Index() {
                 welcomeText={welcomeText}
                 welcomeDone={welcomeDone}
                 onNewPrompt={(v, options) => send({ customPrompt: options?.deepSearch ? `/webarama ${v}` : v, effort: options?.think ? "Max Effort" : "Low" })}
+                onAttach={() => fileInputRef.current?.click()}
+                onVoice={toggleMic}
                 chatEndRef={chatEndRef}
                 onImageClick={(url) => setPreviewImageUrl(url)}
                 onVideoClick={(url) => setPreviewVideoUrl(url)}
@@ -2399,7 +2401,7 @@ export default function Index() {
             />
           )}
 
-          {/* Sohbet başladıktan sonra açılıştaki aynı Mini AI yazma alanı kullanılır. */}
+          {messages.length > 0 && (
           <AIChatInput
             onSend={(value, options) => {
               if (busy) return;
@@ -2416,6 +2418,7 @@ export default function Index() {
               if (active) setIsImageMode(false);
             }}
           />
+          )}
         </aside>
       </div>
 
