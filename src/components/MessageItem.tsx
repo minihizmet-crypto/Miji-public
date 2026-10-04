@@ -400,12 +400,33 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         {/* Yuvarlatılmış & Dışarı Çıkmış Efektli Şık Beyaz Baloncuk */}
         <div className="max-w-[90%] md:max-w-[80%] rounded-[22px] px-6 py-4 bg-white dark:bg-zinc-900 border border-neutral-200/90 dark:border-zinc-800 text-neutral-900 dark:text-zinc-100 shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] text-[15px] font-normal leading-relaxed tracking-normal transition-all hover:shadow-[0_12px_36px_rgb(0,0,0,0.09)]">
           {m.attachments && m.attachments.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pb-2 mb-2 border-b border-neutral-100 dark:border-zinc-800">
+            <div className="pb-2 mb-2 border-b border-neutral-100 dark:border-zinc-800 space-y-2">
               {m.attachments.map((a, j) => (
-                <div key={j} className="flex items-center gap-1.5 text-[11px] bg-neutral-100 dark:bg-zinc-800 rounded-lg px-2.5 py-1 text-neutral-700 dark:text-zinc-300 font-medium">
-                  {a.kind === "image" ? <ImageIcon className="w-3.5 h-3.5 text-neutral-500" /> : <FileText className="w-3.5 h-3.5 text-neutral-500" />}
-                  <span>{a.name}</span>
-                </div>
+                a.kind === "image" ? (
+                  <button
+                    key={j}
+                    type="button"
+                    onClick={() => onImageClick?.(a.data)}
+                    className="block w-full max-w-[360px] overflow-hidden rounded-2xl border border-neutral-200/90 dark:border-zinc-800 bg-neutral-50 dark:bg-zinc-950 shadow-sm hover:shadow-md transition-shadow cursor-pointer text-left"
+                    title="Görseli büyüt"
+                  >
+                    <img
+                      src={a.data}
+                      alt={a.name || "Yüklenen görsel"}
+                      className="block w-full max-h-72 object-contain bg-neutral-50 dark:bg-zinc-950"
+                      loading="lazy"
+                    />
+                    <span className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-neutral-500 dark:text-zinc-400">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      {a.name || "Yüklenen görsel"}
+                    </span>
+                  </button>
+                ) : (
+                  <div key={j} className="flex items-center gap-1.5 text-[11px] bg-neutral-100 dark:bg-zinc-800 rounded-lg px-2.5 py-1 text-neutral-700 dark:text-zinc-300 font-medium w-fit">
+                    <FileText className="w-3.5 h-3.5 text-neutral-500" />
+                    <span>{a.name}</span>
+                  </div>
+                )
               ))}
             </div>
           )}
