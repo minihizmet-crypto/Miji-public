@@ -2403,6 +2403,7 @@ export default function Index() {
 
           {messages.length > 0 && (
           <AIChatInput
+            variant="bottom"
             onSend={(value, options) => {
               if (busy) return;
               send({
@@ -2441,7 +2442,7 @@ export default function Index() {
         </DialogContent>
       </Dialog>
 
-      <input ref={fileInputRef} type="file" className="hidden" multiple accept=".html,.tsx,.jsx,.ts,.js,.css,.json,.txt,.md,.zip,.py,.sh" onChange={handleFilePick} />
+      <input ref={fileInputRef} type="file" className="hidden" multiple accept="image/*,.html,.tsx,.jsx,.ts,.js,.css,.json,.txt,.md,.zip,.py,.sh" onChange={handleFilePick} />
       <input ref={imageInputRef} type="file" className="hidden" multiple accept="image/*" onChange={handleImagePick} />
       <input ref={cameraInputRef} type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImagePick} />
 
