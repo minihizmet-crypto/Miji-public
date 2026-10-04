@@ -10,6 +10,7 @@ export type Attachment = {
   kind: "image" | "file";
   name: string;
   data: string;
+  analysis?: string;
 };
 
 export type AutoEvent = {
