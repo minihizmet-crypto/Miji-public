@@ -1,5 +1,4 @@
 import RealTerminal from "@/components/RealTerminal";
-import VoiceMode from "@/components/VoiceMode";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,7 +51,6 @@ import UserProfilePopover from "../components/UserProfilePopover";
 
 import { ProjectFileTree } from "../components/ProjectFileTree";
 import { DatabaseSchemaViewer } from "../components/DatabaseSchemaViewer";
-import { unlockAudioEngine } from "@/services/neuralVoiceService";
 import { MultiFileSandboxPreview } from "../components/MultiFileSandboxPreview";
 import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse } from "../services/aiProviderService";
 import { runRoboflowInference, analyzeUploadedImage } from "../services/roboflowVisionService";
@@ -382,9 +380,6 @@ export default function Index() {
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [smartEdit, setSmartEdit] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [voiceWarningOpen, setVoiceWarningOpen] = useState(false);
-  const [muted, setMuted] = useState(() => localStorage.getItem("mini_muted") === "1");
   const [attachOpen, setAttachOpen] = useState(false);
 
   const [pricingOpen, setPricingOpen] = useState(false);
@@ -1075,13 +1070,6 @@ export default function Index() {
     const activeModel = opts?.model || model;
     const rawPrompt = (opts?.customPrompt !== undefined ? opts.customPrompt : input).trim();
     if (!rawPrompt && pendingAttachments.length === 0) return;
-
-    // 🎙️ /ses komutu kontrolü
-    if (/^\/(?:ses|voice|sesli)\b/i.test(rawPrompt)) {
-      setVoiceOpen(true);
-      setInput("");
-      return;
-    }
 
     // 🎁 /kupon veya DEMO500 kontrolü
     if (/^(?:\/(?:kupon|promo)\s+)?(?:demo500|DEMO500)$/i.test(rawPrompt.trim())) {
@@ -2143,16 +2131,6 @@ export default function Index() {
     iframeRef.current?.contentWindow?.postMessage({ type: "mini-get-html" }, "*");
   }
 
-  function toggleMic() {
-    setVoiceWarningOpen(true);
-  }
-
-  function toggleMute() {
-    const nv = !muted;
-    setMuted(nv);
-    localStorage.setItem("mini_muted", nv ? "1" : "0");
-  }
-
   return (
     <div className="relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#0c0a09] transition-colors duration-200">
       <header className="shrink-0 relative z-20 h-14 border-b border-stone-200/60 dark:border-stone-800/80 bg-[#faf7f5]/90 dark:bg-[#0c0a09]/90 backdrop-blur-md transition-colors duration-200">
@@ -2410,7 +2388,6 @@ export default function Index() {
                 welcomeDone={welcomeDone}
                 onNewPrompt={(v, options) => send({ customPrompt: options?.deepSearch ? `/webarama ${v}` : v, effort: options?.think ? "Max Effort" : "Low" })}
                 onAttach={() => fileInputRef.current?.click()}
-                onVoice={toggleMic}
                 attachments={pendingAttachments}
                 onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
                 chatEndRef={chatEndRef}
@@ -2462,7 +2439,6 @@ export default function Index() {
               });
             }}
             onAttach={() => fileInputRef.current?.click()}
-            onVoice={toggleMic}
             attachments={pendingAttachments}
             onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
             onThinkChange={() => {}}
@@ -2831,94 +2807,6 @@ export default function Index() {
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* 🎙️ VoiceMode Uyarı Diyaloğu (Tema Uyumlu) */}
-      {voiceWarningOpen && (
-        <div className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center p-4 bg-stone-900/40 dark:bg-black/60 backdrop-blur-md animate-fade-in">
-          <div className="w-full max-w-sm bg-[#faf7f5] dark:bg-[#141210] border border-stone-200/80 dark:border-stone-800/80 rounded-3xl shadow-2xl overflow-hidden text-stone-900 dark:text-stone-100">
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 pt-5 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/20 flex items-center justify-center">
-                  <Volume2 className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-stone-900 dark:text-stone-100">Sesli Mod</div>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">Beta — Geliştirme Süreci</span>
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => setVoiceWarningOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-800/60 transition-colors cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Divider */}
-            <div className="h-px bg-stone-200/80 dark:bg-stone-800/80 mx-5" />
-
-            {/* Content */}
-            <div className="px-5 py-4 space-y-2.5">
-              <p className="text-[13px] text-stone-700 dark:text-stone-300 leading-relaxed font-medium">
-                Sesli sohbet motoru aktif geliştirme aşamasındadır. İlk sürümü deneyimleyebilirsiniz:
-              </p>
-              <div className="space-y-1.5">
-                {[
-                  "Mikrofondan gerçek zamanlı Türkçe ses tanıma",
-                  "Yapay zeka sesli yanıtları ve anlık konuşma",
-                  "Anlık sunucu yoğunluğunda kısa gecikmeler olabilir"
-                ].map((item) => (
-                  <div key={item} className="flex items-center gap-2 text-[12px] text-stone-600 dark:text-stone-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                    {item}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="px-5 pb-5 flex flex-col gap-2">
-              <button
-                onClick={() => {
-                  setVoiceWarningOpen(false);
-                  setVoiceOpen(true);
-                }}
-                className="w-full h-11 rounded-2xl bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white active:scale-[0.98] text-white dark:text-stone-900 text-[13px] font-bold transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                Anladım, Sesli Modu Aç
-              </button>
-              <button
-                onClick={() => setVoiceWarningOpen(false)}
-                className="w-full h-10 rounded-2xl text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 text-[13px] font-medium transition-colors hover:bg-stone-200/50 dark:hover:bg-stone-800/50 cursor-pointer"
-              >
-                Vazgeç
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {voiceOpen && (
-        <VoiceMode
-          open={true}
-          onClose={() => setVoiceOpen(false)}
-          userName={user?.name || user?.user_metadata?.full_name || (isGuest ? "Misafir" : undefined)}
-          initialHistory={messages.filter(m => m.chat).map(m => ({ role: m.role, content: m.chat || "", at: Date.now() }))}
-          onMessageAdded={(msg) => {
-            setMessages(prev => [...prev, { role: msg.role, chat: msg.content }]);
-            log(msg.role === "user" ? "info" : "ai", `🎤 [Sesli Sohbet] ${msg.role === "user" ? "Kullanıcı" : "Mini AI"}: ${msg.content.slice(0, 60)}...`);
-          }}
-        />
-      )}
 
       {/* 1. Aşama: Açılış Bilgilendirme Kartı (Tema Uyumlu) */}
       <Dialog open={welcomeDisclaimerOpen} onOpenChange={setWelcomeDisclaimerOpen}>
