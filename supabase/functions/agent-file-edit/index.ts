@@ -6,6 +6,25 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_INSTRUCTION_CHARS = 20_000;
+const MAX_OPERATIONS = 40;
+const MAX_WRITE_CHARS = 500_000;
+
+function safeRelativePath(input: unknown): string {
+  if (typeof input !== "string" || !input.trim()) throw new Error("Geçersiz dosya yolu");
+  const normalized = input.replaceAll("\\", "/").trim();
+  if (normalized.startsWith("/") || normalized.includes("\0")) {
+    throw new Error("Mutlak veya geçersiz dosya yolu reddedildi");
+  }
+  const parts = normalized.split("/");
+  if (parts.some((p) => p === ".." || p === "." || p === "")) {
+    throw new Error("Güvensiz dosya yolu reddedildi");
+  }
+  if (normalized.length > 500) throw new Error("Dosya yolu çok uzun");
+  return parts.join("/");
+}
+
 // Bu ajan sadece dosya/proje düzenler — yeni site/sunucu KURMAZ.
 // agent-run.ts'teki PLANNER_SYSTEM'in aynısını kullanmıyoruz çünkü o site
 // üretimine göre kurgulanmış (packages/start_cmd/port ister). Burada tek
@@ -46,6 +65,13 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: "fileName, fileBase64 ve instruction zorunlu" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
+  if (instruction.length > MAX_INSTRUCTION_CHARS) {
+    return new Response(JSON.stringify({ error: "instruction çok uzun" }), { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+  if (fileBase64.length > Math.ceil(MAX_UPLOAD_BYTES * 4 / 3) + 1024) {
+    return new Response(JSON.stringify({ error: "yüklenen proje çok büyük (maksimum 20 MB)" }), { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
   const stream = new ReadableStream({
     async start(controller) {
       const enc = new TextEncoder();
@@ -65,6 +91,7 @@ Deno.serve(async (req) => {
         // ---- 2) YÜKLENEN DOSYAYI SANDBOX'A YAZ ----
         const isZip = /\.zip$/i.test(fileName);
         const bytes = Uint8Array.from(atob(fileBase64), (c) => c.charCodeAt(0));
+        if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new Error("Yüklenen proje 20 MB sınırını aşıyor");
 
         if (isZip) {
           send({ type: "step", title: "Zip açılıyor", detail: fileName });
@@ -74,7 +101,8 @@ Deno.serve(async (req) => {
           if (unzip.exitCode !== 0) throw new Error("Zip açılamadı: " + unzip.stderr);
         } else {
           await sandbox.commands.run(`mkdir -p ${appDir}/project`);
-          await sandbox.files.write(`${appDir}/project/${fileName}`, bytes);
+          const safeName = safeRelativePath(fileName);
+          await sandbox.files.write(`${appDir}/project/${safeName}`, bytes);
           send({ type: "log", text: `${fileName} yazıldı` });
         }
 
@@ -116,21 +144,31 @@ Deno.serve(async (req) => {
         const parsed = JSON.parse(m[0]);
         send({ type: "thought", text: parsed.thought });
 
-        const ops: { action: "write" | "delete"; path: string; content?: string }[] = parsed.operations || [];
+        const ops = Array.isArray(parsed.operations) ? parsed.operations : [];
         if (ops.length === 0) throw new Error("AI hiçbir değişiklik önermedi — talimatı daha net yazmayı dene");
-        send({ type: "plan", files: ops.map((o) => o.path) });
+        if (ops.length > MAX_OPERATIONS) throw new Error(`Çok fazla dosya işlemi istendi (maksimum ${MAX_OPERATIONS})`);
+        const validatedOps = ops.map((op: any) => {
+          if (op?.action !== "write" && op?.action !== "delete") throw new Error("Geçersiz dosya işlemi");
+          const path = safeRelativePath(op.path);
+          if (op.action === "write" && (typeof op.content !== "string" || op.content.length > MAX_WRITE_CHARS)) {
+            throw new Error(`Dosya içeriği geçersiz veya çok büyük: ${path}`);
+          }
+          return { action: op.action, path, ...(op.action === "write" ? { content: op.content } : {}) };
+        });
+
+        send({ type: "plan", files: validatedOps.map((o) => o.path) });
 
         // ---- 5) DEĞİŞİKLİKLERİ SANDBOX'TA GERÇEKTEN UYGULA ----
         send({ type: "step", title: "Değişiklikler uygulanıyor", detail: `${ops.length} dosya` });
-        for (const op of ops) {
+        for (const op of validatedOps) {
           const safePath = op.path.replace(/^\/+/, "").replace(/\.\./g, "");
           const fullPath = `${appDir}/project/${safePath}`;
           if (op.action === "delete") {
-            await sandbox.commands.run(`rm -f "${fullPath}"`);
+            await sandbox.commands.run(`rm -f -- "${fullPath}"`);
             send({ type: "log", text: `sil: ${safePath}` });
           } else {
             const parentDir = fullPath.split("/").slice(0, -1).join("/");
-            await sandbox.commands.run(`mkdir -p "${parentDir}"`);
+            await sandbox.commands.run(`mkdir -p -- "${parentDir}"`);
             await sandbox.files.write(fullPath, op.content ?? "");
             send({ type: "log", text: `yaz: ${safePath} (${(op.content ?? "").length} karakter)` });
           }
