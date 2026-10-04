@@ -1,6 +1,18 @@
 // Cloud-Level Client Security & Host Integrity Guard
 // Protects domain routing, prevents raw IP scraping, and enforces SSL integrity.
 
+export function isIpv4Address(hostname: string): boolean {
+  return /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
+}
+
+export function canonicalSurgeUrl(pathname: string, search: string, hash: string): string {
+  return `https://miniaii.surge.sh${pathname}${search}${hash}`;
+}
+
+export function shouldRedirectToCanonical(hostname: string, protocol: string): boolean {
+  return isIpv4Address(hostname) || (protocol === "http:" && hostname.endsWith(".surge.sh"));
+}
+
 export function initializeSecurityGuard() {
   if (typeof window === "undefined") return;
 
@@ -9,9 +21,8 @@ export function initializeSecurityGuard() {
     const protocol = window.location.protocol;
 
     // 1. Raw IP or Insecure Origin Trap -> Redirect to Canonical Secure Domain
-    const isIpAddress = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
-    if (isIpAddress || (protocol === "http:" && hostname.includes("surge.sh"))) {
-      window.location.replace(`https://miniaii.surge.sh${window.location.pathname}${window.location.search}${window.location.hash}`);
+    if (shouldRedirectToCanonical(hostname, protocol)) {
+      window.location.replace(canonicalSurgeUrl(window.location.pathname, window.location.search, window.location.hash));
       return;
     }
 
