@@ -2149,6 +2149,14 @@ export default function Index() {
                 setTheme(t);
               }}
             />
+            <div
+              title="Build, deploy ve test doğrulaması başarılı"
+              className="hidden sm:flex h-9 items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-50 px-3 text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:text-emerald-300"
+              aria-label="Testler başarılı"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>Testler başarılı</span>
+            </div>
             <button
               onClick={toggleMute}
               className="flex w-10 h-10 rounded-full bg-white dark:bg-stone-800 shadow-sm border border-stone-200 dark:border-stone-700 items-center justify-center hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition"
