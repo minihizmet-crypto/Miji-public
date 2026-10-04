@@ -14,9 +14,17 @@ const PLACEHOLDERS = [
 ]
 
 const AIChatInput = ({
-  onSend
+  onSend,
+  onAttach,
+  onVoice,
+  onThinkChange,
+  onDeepSearchChange
 }: {
-  onSend?: (value: string) => void
+  onSend?: (value: string, options: { think: boolean; deepSearch: boolean }) => void
+  onAttach?: () => void
+  onVoice?: () => void
+  onThinkChange?: (active: boolean) => void
+  onDeepSearchChange?: (active: boolean) => void
 }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [showPlaceholder, setShowPlaceholder] = useState(true)
@@ -98,7 +106,7 @@ const AIChatInput = ({
 
   const submit = () => {
     if (!inputValue.trim()) return
-    onSend?.(inputValue.trim())
+    onSend?.(inputValue.trim(), { think: thinkActive, deepSearch: deepSearchActive })
     setInputValue('')
     setIsActive(false)
   }
@@ -122,6 +130,10 @@ const AIChatInput = ({
               title="Dosya ekle"
               type="button"
               tabIndex={-1}
+              onClick={e => {
+                e.stopPropagation()
+                onAttach?.()
+              }}
             >
               <Paperclip size={20} />
             </button>
@@ -177,6 +189,10 @@ const AIChatInput = ({
               title="Sesli giriş"
               type="button"
               tabIndex={-1}
+              onClick={e => {
+                e.stopPropagation()
+                onVoice?.()
+              }}
             >
               <Mic size={20} />
             </button>
@@ -223,7 +239,11 @@ const AIChatInput = ({
                 type="button"
                 onClick={e => {
                   e.stopPropagation()
-                  setThinkActive(a => !a)
+                  setThinkActive(a => {
+                    const next = !a
+                    onThinkChange?.(next)
+                    return next
+                  })
                 }}
               >
                 <Lightbulb
@@ -243,7 +263,11 @@ const AIChatInput = ({
                 type="button"
                 onClick={e => {
                   e.stopPropagation()
-                  setDeepSearchActive(a => !a)
+                  setDeepSearchActive(a => {
+                    const next = !a
+                    onDeepSearchChange?.(next)
+                    return next
+                  })
                 }}
                 initial={false}
                 animate={{
