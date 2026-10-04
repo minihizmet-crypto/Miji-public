@@ -11,6 +11,8 @@ export type MessageListProps = {
   welcomeText: string;
   welcomeDone?: boolean;
   onNewPrompt?: (value: string, options?: { think: boolean; deepSearch: boolean }) => void;
+  onAttach?: () => void;
+  onVoice?: () => void;
   chatEndRef: React.RefObject<HTMLDivElement | null>;
   onImageClick?: (url: string) => void;
   onVideoClick?: (url: string) => void;
@@ -19,7 +21,7 @@ export type MessageListProps = {
   onAgentApprove?: (msg: Msg, approved: boolean) => void;
 };
 
-export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
+export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, onVoice, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -44,6 +46,8 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onN
         <div className="w-full max-w-2xl">
           <AIChatInput
             onSend={(value, options) => onNewPrompt?.(value, options)}
+            onAttach={onAttach}
+            onVoice={onVoice}
           />
         </div>
       </div>
