@@ -10,7 +10,7 @@ export type MessageListProps = {
   isLoading?: boolean;
   welcomeText: string;
   welcomeDone?: boolean;
-  onNewPrompt?: (value: string) => void;
+  onNewPrompt?: (value: string, options?: { think: boolean; deepSearch: boolean }) => void;
   chatEndRef: React.RefObject<HTMLDivElement | null>;
   onImageClick?: (url: string) => void;
   onVideoClick?: (url: string) => void;
@@ -43,7 +43,7 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onN
         </p>
         <div className="w-full max-w-2xl">
           <AIChatInput
-            onSend={(value, options) => onNewPrompt?.(options.deepSearch ? `/webarama ${value}` : value)}
+            onSend={(value, options) => onNewPrompt?.(value, options)}
           />
         </div>
       </div>
