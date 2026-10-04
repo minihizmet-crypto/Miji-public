@@ -44,8 +44,10 @@ export default function ApprovalCard({ onSubmit }: ApprovalCardProps) {
       setCustom((current) => ({ ...current, [qi]: "" }));
       window.setTimeout(() => {
         if (qi === QUESTIONS.length - 1) {
+          const finalAnswers = getAnswers();
+          finalAnswers[qi] = { selected: [index], custom: "" };
           setSent(true);
-          onSubmit?.(getAnswers());
+          onSubmit?.(finalAnswers);
         } else {
           setQi((current) => Math.min(QUESTIONS.length - 1, current + 1));
         }
