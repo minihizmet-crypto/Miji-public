@@ -55,7 +55,7 @@ import { DatabaseSchemaViewer } from "../components/DatabaseSchemaViewer";
 import { unlockAudioEngine } from "@/services/neuralVoiceService";
 import { MultiFileSandboxPreview } from "../components/MultiFileSandboxPreview";
 import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse } from "../services/aiProviderService";
-import { runRoboflowInference } from "../services/roboflowVisionService";
+import { runRoboflowInference, analyzeUploadedImage } from "../services/roboflowVisionService";
 import { performGeminiWebSearch, formatSearchResultsForAI, shouldAutoWebSearch } from "../services/webSearchService";
 import { parseAIToolCalls, ParsedQuestionItem } from "../utils/aiToolParser";
 import { InteractiveQuestionsWidget } from "../components/InteractiveQuestionsWidget";
@@ -959,6 +959,38 @@ export default function Index() {
     }
   }
 
+  async function analyzeUploadedImageForChat(data: string, name: string) {
+    toast.info(`🔎 ${name}: görsel analiz ediliyor...`);
+    try {
+      const predictions = await runRoboflowInference(data, 0.4);
+      let analysis = "";
+      if (predictions.length > 0) {
+        const labels = Array.from(new Set(predictions.map((p) => p.label || p.class)))
+          .slice(0, 8)
+          .join(", ");
+        analysis = `Roboflow tespitleri: ${labels}.`;
+        toast.success(`⚡ Roboflow: ${labels}`);
+      } else {
+        analysis = await analyzeUploadedImage(data);
+        if (analysis) {
+          toast.success("🧠 Genel görsel analiz tamamlandı.");
+        } else {
+          toast.warning("📷 Roboflow belirgin nesne bulamadı; görsel yine doğrudan AI'ya gönderilecek.");
+        }
+      }
+
+      if (analysis) {
+        setPendingAttachments((prev) =>
+          prev.map((attachment) =>
+            attachment.data === data ? { ...attachment, analysis } : attachment
+          )
+        );
+      }
+    } catch (_) {
+      toast.warning("📷 Görsel analiz servisi yanıt vermedi; fotoğraf yine AI'ya gönderilecek.");
+    }
+  }
+
   async function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
     for (const f of files) {
@@ -968,11 +1000,7 @@ export default function Index() {
         reader.onload = () => {
           const data = reader.result as string;
           setPendingAttachments(prev => [...prev, { kind: "image", name: f.name, data }]);
-          runRoboflowInference(data, 0.5).then((preds) => {
-            if (!preds.length) return;
-            const top = preds.slice(0, 3).map((p) => `${p.label} %${Math.round(p.confidence * 100)}`).join(", ");
-            toast.success(`⚡ Hızlı görsel analiz: ${top}`);
-          }).catch(() => {});
+          void analyzeUploadedImageForChat(data, f.name);
         };
         reader.onerror = () => toast.error(`${f.name} okunamadı`);
         reader.readAsDataURL(f);
@@ -1003,12 +1031,7 @@ export default function Index() {
       reader.onload = () => {
         const data = reader.result as string;
         setPendingAttachments(prev => [...prev, { kind: "image", name: f.name, data }]);
-        // ⚡ ROBÖFLOW — hızlı (ms) nesne analizi
-        runRoboflowInference(data, 0.5).then((preds) => {
-          if (preds.length === 0) return;
-          const top = preds.slice(0, 3).map((p) => `${p.label} %${Math.round(p.confidence * 100)}`).join(", ");
-          toast.success(`⚡ Hızlı görsel analiz: ${top}`);
-        });
+        void analyzeUploadedImageForChat(data, f.name);
       };
       reader.readAsDataURL(f);
     }
@@ -1468,6 +1491,13 @@ export default function Index() {
       if (attachedImages.length > 0) {
         log("ai", `🔍 Görsel Analiz: ${attachedImages.length} adet görsel/fotoğraf inceleniyor...`);
         toast.info(`🔍 Dur bir bakayım... ${attachedImages.length} adet görsel taranıyor...`);
+        const analysisNotes = attachedImages
+          .filter((image) => image.analysis)
+          .map((image) => `[ÖN ANALİZ - ${image.name}]: ${image.analysis}`)
+          .join("\n");
+        if (analysisNotes) {
+          promptToSend = `${analysisNotes}\n\n${promptToSend}`;
+        }
       }
 
       // Kullanıcı adını mesajdan otomatik tespit edip hafızaya kaydet
