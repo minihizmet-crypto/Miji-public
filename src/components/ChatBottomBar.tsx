@@ -21,7 +21,6 @@ export type ChatBottomBarProps = {
   setModel: (v: string) => void;
   hasCode: boolean;
   send: (opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig }) => void;
-  toggleMic?: () => void;
   attachOpen: boolean;
   setAttachOpen: (v: boolean) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
@@ -122,7 +121,7 @@ export const MODEL_MAP: Record<string, string> = {
 
 export function ChatBottomBar({
   input, setInput, pendingAttachments, setPendingAttachments, busy, setBusy,
-  model, setModel, hasCode, send, toggleMic, attachOpen, setAttachOpen,
+  model, setModel, hasCode, send, attachOpen, setAttachOpen,
   fileInputRef, imageInputRef, cameraInputRef, openPricing,
   isImageMode = false, setIsImageMode,
   isWebSearchMode = false, setIsWebSearchMode, agentMode = false, setAgentMode
@@ -218,7 +217,6 @@ export function ChatBottomBar({
         onChange={setInput}
         onSubmit={handlePromptSubmit}
         onModelChange={handleModelSelect}
-        onVoiceMode={toggleMic}
         attachPopoverNode={attachPopover}
         extraActionNode={<button type="button" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={() => { const prompt = input.trim(); if (!prompt) { toast.error("Önce video için kısa bir açıklama yazın."); return; } send({ customPrompt: `/videoüret ${prompt}`, agentMode }); }} className="absolute right-12 bottom-2 z-[11] flex h-8 items-center gap-1 rounded-full bg-stone-100 px-2.5 text-[11px] font-semibold text-stone-600 transition hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-rose-950/40" aria-label="Video oluştur"><Video className="h-3.5 w-3.5" />Video</button>}
         busy={busy}
