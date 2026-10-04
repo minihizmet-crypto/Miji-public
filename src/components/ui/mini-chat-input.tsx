@@ -149,7 +149,7 @@ const AIChatInput = ({
                   if (e.key === 'Enter') submit()
                 }}
                 className="flex-1 !border-0 !outline-none focus:!border-0 focus:!outline-none focus:ring-0 rounded-md py-2 text-base bg-transparent w-full font-normal appearance-none"
-                style={{ position: 'relative', zIndex: 1, boxShadow: 'none' }}
+                style={{ position: 'relative', zIndex: 1, border: 'none', outline: 'none', boxShadow: 'none' }}
                 onFocus={handleActivate}
               />
               <div className="absolute left-0 top-0 w-full h-full pointer-events-none flex items-center px-3 py-2">
