@@ -3,6 +3,7 @@ import { Msg } from "../types";
 import { MessageItem } from "./MessageItem";
 import { AdSlot } from "./AdSlot";
 import { HighlightText } from "@/components/ui/highlight-text";
+import { AIChatInput } from "./ui/mini-chat-input";
 
 export type MessageListProps = {
   messages: Msg[];
@@ -18,7 +19,7 @@ export type MessageListProps = {
   onAgentApprove?: (msg: Msg, approved: boolean) => void;
 };
 
-export function MessageList({ messages, isLoading, welcomeText, welcomeDone, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
+export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -35,11 +36,16 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, cha
 
   if (messages.length === 0) {
     return (
-      <div className="flex min-h-[70vh] w-full flex-col items-center justify-center px-4 select-none">
+      <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-8 px-4 select-none">
         <p className="mx-auto max-w-xl text-center text-3xl font-semibold leading-relaxed tracking-tight text-stone-900 dark:text-stone-100 sm:text-4xl">
           <HighlightText variant="lime">Ne</HighlightText> yapmak{' '}
           <HighlightText variant="yellow">istersin?</HighlightText>
         </p>
+        <div className="w-full max-w-2xl">
+          <AIChatInput
+            onSend={(value, options) => onNewPrompt?.(options.deepSearch ? `/webarama ${value}` : value)}
+          />
+        </div>
       </div>
     );
   }
