@@ -40,7 +40,7 @@ import {
 } from "../utils";
 import { validateAndHealSite } from "../services/siteValidatorService";
 import { MessageList } from "../components/MessageList";
-import { ChatBottomBar } from "../components/ChatBottomBar";
+import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
 import { PricingDialog } from "../components/PricingDialog";
 import { ContactSection } from "../components/ui/contact";
@@ -2360,7 +2360,7 @@ export default function Index() {
                 isLoading={busy}
                 welcomeText={welcomeText}
                 welcomeDone={welcomeDone}
-                onNewPrompt={(v) => send({ customPrompt: v })}
+                onNewPrompt={(v, options) => send({ customPrompt: options?.deepSearch ? `/webarama ${v}` : v, effort: options?.think ? "Max Effort" : "Low" })}
                 chatEndRef={chatEndRef}
                 onImageClick={(url) => setPreviewImageUrl(url)}
                 onVideoClick={(url) => setPreviewVideoUrl(url)}
@@ -2399,31 +2399,22 @@ export default function Index() {
             />
           )}
 
-          {/* Tek paylaşılmış sohbet kutusu: ana sayfada da aynı çalışan composer kullanılır. */}
-          <ChatBottomBar
-            input={input}
-            setInput={setInput}
-            pendingAttachments={pendingAttachments}
-            setPendingAttachments={setPendingAttachments}
-            busy={busy}
-            setBusy={setBusy}
-            model={model}
-            setModel={setModel}
-            hasCode={!!code}
-            send={send}
-            toggleMic={toggleMic}
-            attachOpen={attachOpen}
-            setAttachOpen={setAttachOpen}
-            fileInputRef={fileInputRef}
-            imageInputRef={imageInputRef}
-            cameraInputRef={cameraInputRef}
-            openPricing={() => setPricingOpen(true)}
-            isImageMode={isImageMode}
-            setIsImageMode={setIsImageMode}
-            isWebSearchMode={isWebSearchMode}
-            setIsWebSearchMode={setIsWebSearchMode}
-            agentMode={agentMode}
-            setAgentMode={setAgentMode}
+          {/* Sohbet başladıktan sonra açılıştaki aynı Mini AI yazma alanı kullanılır. */}
+          <AIChatInput
+            onSend={(value, options) => {
+              if (busy) return;
+              send({
+                customPrompt: options.deepSearch ? `/webarama ${value}` : value,
+                effort: options.think ? "Max Effort" : "Low",
+              });
+            }}
+            onAttach={() => fileInputRef.current?.click()}
+            onVoice={toggleMic}
+            onThinkChange={() => {}}
+            onDeepSearchChange={(active) => {
+              setIsWebSearchMode(active);
+              if (active) setIsImageMode(false);
+            }}
           />
         </aside>
       </div>
