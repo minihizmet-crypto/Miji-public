@@ -63,6 +63,7 @@ export default function App() {
   const [picker,setPicker] = useState(false);
   const [more,setMore] = useState(false);
   const [effortSheet,setEffortSheet] = useState(false);
+  const [limitVisible,setLimitVisible] = useState(true);
   const [attached,setAttached] = useState<{uri:string;base64:string;mime:string}|null>(null);
   const [messages,setMessages] = useState<any[]>([
     {id:"w",role:"assistant",content:"Merhaba 👋 Ben Mini. Sana kod, araştırma, görsel ve fikir işlerinde yardımcı olabilirim."}
@@ -134,6 +135,7 @@ export default function App() {
 
   const chat = <View style={s.flex}>
     <Header title={page==="incognito" ? "Incognito chat" : "Mini"} onMenu={()=>setDrawer(true)} onSettings={()=>nav("settings")}/>
+    {page!=="incognito" && limitVisible ? <View style={s.limitBox}><View style={s.limitIcon}><I name="warning-outline" size={18} color="#fff"/></View><View style={s.flex}><Text style={s.limitTitle}>Limit reached</Text><Text style={s.limitSub}>Exit voice mode and try again later</Text></View><Pressable style={s.upgradeBtn}><Text style={s.upgradeTxt}>Upgrade</Text></Pressable><Pressable onPress={()=>setLimitVisible(false)} hitSlop={8}><I name="close" size={20} color="#fff"/></Pressable></View> : null}
     {page==="incognito" ? <View style={s.incognitoTop}>
       <I name="eye-off-outline" size={22} color={C.muted}/>
       <Text style={s.incognitoText}>Incognito chats stay out of your history and search, and aren't used to train Mini. Learn more</Text>
