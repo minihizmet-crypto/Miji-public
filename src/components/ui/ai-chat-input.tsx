@@ -532,15 +532,6 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     badge: "Ajan",
   },
   {
-    id: "voice",
-    command: "/ses",
-    aliases: ["/voice", "/sesli", "/konus"],
-    title: "Sesli Sohbet Modu",
-    description: "Mini AI ile Türkçe sesli ve canlı sohbeti başlatır",
-    icon: "🎙️",
-    badge: "Sesli Mod",
-  },
-  {
     id: "help",
     command: "/yardım",
     aliases: ["/yardim", "/help", "/komutlar"],
@@ -565,7 +556,6 @@ export interface PromptInputProps {
   maxAttachments?: number;
   onModelChange?: (model: string) => void;
   onToggleMic?: () => void;
-  onVoiceMode?: () => void;
   onAttachClick?: (e: React.MouseEvent) => void;
   attachPopoverNode?: React.ReactNode;
   extraActionNode?: React.ReactNode;
@@ -595,7 +585,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       selectedModel: controlledModel,
       onModelChange,
       onToggleMic,
-      onVoiceMode,
       onAttachClick,
       attachPopoverNode,
       extraActionNode,
@@ -641,8 +630,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
     const audioContextRef = useRef<AudioContext | null>(null);
     const rafRef = useRef<number | null>(null);
     const recognitionRef = useRef<any>(null);
-    const demoIntervalRef = useRef<number | null>(null);
-    const demoTextIntervalRef = useRef<number | null>(null);
 
     const [hoverStyle, setHoverStyle] = useState({ opacity: 0, transform: "translateY(0px) scale(0.95)", transition: "none" });
     const [containerHeight, setContainerHeight] = useState(116);
@@ -737,8 +724,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
         if (!isImageMode) onToggleImageMode?.();
       } else if (cmd.id === "web") {
         if (!isWebSearchMode) onToggleWebSearchMode?.();
-      } else if (cmd.id === "voice") {
-        onVoiceMode?.();
       }
 
       setTimeout(() => {
@@ -747,7 +732,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           textareaRef.current.setSelectionRange(newVal.length, newVal.length);
         }
       }, 50);
-    }, [value, handleValueChange, isImageMode, onToggleImageMode, isWebSearchMode, onToggleWebSearchMode, onVoiceMode]);
+    }, [value, handleValueChange, isImageMode, onToggleImageMode, isWebSearchMode, onToggleWebSearchMode]);
 
     const expand = () => {
       setIsSmoothResize(false); 
@@ -772,14 +757,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
         audioContextRef.current.close();
         audioContextRef.current = null;
       }
-      if (demoIntervalRef.current) {
-        window.clearInterval(demoIntervalRef.current);
-        demoIntervalRef.current = null;
-      }
-      if (demoTextIntervalRef.current) {
-        window.clearInterval(demoTextIntervalRef.current);
-        demoTextIntervalRef.current = null;
-      }
       setIsRecording(false);
       setAudioData(new Array(5).fill(0));
     }, []);
@@ -798,22 +775,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       }
 
       setIsRecording(true);
-
-      function simulateText() {
-        const fakeText = "Mini AI ile yeni bir uygulama tasarımı yapalım.";
-        const words = fakeText.split(" ");
-        let i = 0;
-        let currentBase = valueRef.current;
-        demoTextIntervalRef.current = window.setInterval(() => {
-          if (i < words.length) {
-            currentBase = (currentBase ? currentBase + " " : "") + words[i];
-            handleValueChange(currentBase);
-            i++;
-          } else {
-            stopRecording();
-          }
-        }, 300);
-      }
 
       if (stream) {
         streamRef.current = stream;
@@ -885,15 +846,37 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           recognitionRef.current = recognition;
           recognition.start();
         } else {
-          simulateText();
+          toast.error("Bu tarayıcı sesli yazmayı desteklemiyor.");
+          stopRecording();
         }
       } else {
-        demoIntervalRef.current = window.setInterval(() => {
-          setAudioData(Array.from({ length: 5 }, () => Math.random() * 0.8 + 0.1));
-        }, 100);
-        simulateText();
+        const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          toast.error("Bu tarayıcı sesli yazmayı desteklemiyor.");
+          stopRecording();
+          return;
+        }
+        const recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = "tr-TR";
+        let baseline = valueRef.current;
+        recognition.onresult = (event: any) => {
+          let interimTranscript = "";
+          let finalTranscript = "";
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+            else interimTranscript += event.results[i][0].transcript;
+          }
+          if (finalTranscript) baseline += (baseline ? " " : "") + finalTranscript;
+          handleValueChange((baseline + (interimTranscript ? " " + interimTranscript : "")).trim());
+        };
+        recognition.onerror = () => stopRecording();
+        recognition.onend = () => stopRecording();
+        recognitionRef.current = recognition;
+        recognition.start();
       }
-    }, [handleValueChange, stopRecording, onToggleMic]);
+    }, [handleValueChange, stopRecording]);
 
     useEffect(() => {
       if (isRecording && textareaRef.current) {
