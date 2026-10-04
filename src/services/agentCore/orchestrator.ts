@@ -255,12 +255,40 @@ export async function orchestrate(i: OrchestratorInput): Promise<OrchestratorRes
       maxTurns: 4,
     });
     files = await i.sandbox.listFiles();
-    const remaining = findDesignViolations(files);
-    emit("verify", {
-      remainingViolations: remaining.length,
-      imagesUsed: verifyImagesUsed(images, files).ok,
-      pagesOk: verifyPages(pagePlan, files).ok,
+
+    // A self-heal is green only if the repaired project passes the same
+    // quality gates again.
+    const healedPages = verifyPages(pagePlan, files);
+    const healedQuality = auditQuality(files, {
+      imagePaths: images.map((img) => img.filePath),
+      minPages: pagePlan.length,
     });
+    const healedLeaks = scanLeaks(files);
+    const healedImages = verifyImagesUsed(images, files);
+    const healedDesign = findDesignViolations(files);
+    const remainingIssues = [
+      ...(!healedPages.ok ? [`Eksik veya boş sayfalar: ${healedPages.missing.join(", ")}`] : []),
+      ...healedQuality.issues
+        .filter((q) => q.severity === "block")
+        .map((q) => `[block] ${q.path}: ${q.rule} -> ${q.fix}`),
+      ...(healedLeaks.length ? [leaksToPrompt(healedLeaks)] : []),
+      ...(!healedImages.ok ? [`Üretilen ama kullanılmayan görseller var: ${healedImages.unused.join(", ")}`] : []),
+      ...(healedDesign.length ? [violationsToPrompt(healedDesign)] : []),
+    ];
+
+    emit("verify", {
+      remainingViolations: remainingIssues.length,
+      imagesUsed: healedImages.ok,
+      pagesOk: healedPages.ok,
+    });
+
+    if (remainingIssues.length > 0) {
+      return {
+        status: "failed",
+        reason: `Self-heal sonrası kalite kapısı hâlâ başarısız: ${remainingIssues.join("\n")}`,
+        transcript: build.transcript,
+      };
+    }
   } else {
     emit("verify", { remainingViolations: 0, imagesUsed: true, pagesOk: true });
   }
