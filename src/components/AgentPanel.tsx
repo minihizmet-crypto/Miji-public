@@ -9,7 +9,7 @@ import {
   type DiffRow,
 } from "@/components/ui/ai-agent-response";
 import Avatar from "@/components/ui/avatar-orb";
-import ApprovalCard, { type ApprovalAnswers } from "@/components/ui/approval-card";
+import ApprovalCard, { type ApprovalAnswers, type AIQuestion } from "@/components/ui/approval-card";
 import { Suggestions, SuggestionList, Suggestion } from "@/components/ui/suggestions";
 import UserLearningDrawer from "@/components/UserLearningDrawer";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -154,12 +154,13 @@ export default function AgentPanel() {
   }, [history]);
   const [lastTask, setLastTask] = React.useState("");
   const [pending, setPending] = React.useState<PendingCmd[] | null>(null);
+  const [aiQuestions, setAiQuestions] = React.useState<AIQuestion[]>([]);
   const [desktopShot, setDesktopShot] = React.useState<string | null>(null);
   const [learningOpen, setLearningOpen] = React.useState(false);
   const abortRef = React.useRef<AbortController | null>(null);
 
-  const run = React.useCallback(
-    async (task: string, opts?: { approved?: PendingCmd[] }) => {
+  const askAIQuestions = React.useCallback(async (task: string, answers?: ApprovalAnswers) => {\n    const system = `You are Mini's real task-intake engine. Before creating files or running commands, decide whether critical user information is missing. If the task is clear, return JSON status ready with an empty questions array. If critical information is missing, return need_input and generate up to 4 questions yourself. Never use a fixed question list. Do not ask technical implementation questions. Each question must have id, question, kind (choice/text), and AI-generated options (2-5 for choice). Return JSON only.`;\n    const user = [`TASK:\\n${task}`, answers && Object.keys(answers).length ? `ANSWERS:\\n${Object.entries(answers).map(([id, value]) => `- ${id}: ${value}`).join('\\n')}` : ''].filter(Boolean).join('\\n\\n');\n    const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'fast', messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });\n    if (!res.ok) throw new Error('AI question engine HTTP ' + res.status);\n    const data = await res.json(); const raw = String(data?.text || '').trim();\n    const fenced = raw.match(/\\`\\`\\`(?:json)?\\s*([\\s\\S]*?)\\`\\`\\`/i); const jsonText = fenced ? fenced[1] : raw;\n    const start = jsonText.indexOf('{'); const end = jsonText.lastIndexOf('}'); if (start < 0 || end <= start) throw new Error('AI question engine returned invalid JSON.');\n    const parsed = JSON.parse(jsonText.slice(start, end + 1));\n    if (parsed.status === 'need_input' && Array.isArray(parsed.questions) && parsed.questions.length) return { status: 'need_input' as const, questions: parsed.questions.slice(0, 4).map((q: any, i: number) => ({ id: String(q.id || 'question_' + (i + 1)), question: String(q.question || 'Bu görev için bir ayrıntıyı netleştirebilir misin?'), kind: q.kind === 'text' ? 'text' as const : 'choice' as const, options: Array.isArray(q.options) ? q.options.map(String).filter(Boolean).slice(0, 5) : [] })) };\n    return { status: 'ready' as const, questions: [] };\n  }, []);\n\n  const run = React.useCallback(
+    async (task: string, opts?: { approved?: PendingCmd[]; intakeAnswers?: ApprovalAnswers; skipIntake?: boolean }) => {
       if (!task.trim() || running) return;
       setRunning(true);
       setPending(null);
@@ -177,7 +178,7 @@ export default function AgentPanel() {
           headers: { "Content-Type": "application/json", apikey: "anon", Authorization: "Bearer anon" },
           body: JSON.stringify({
             operation: "run",
-            prompt: task,
+            prompt: enrichedTask,
             history: history.slice(-12),
             profile: buildProfileSummary(profile),
             sandboxId: localStorage.getItem("mini_agent_sandbox_id") || undefined,
@@ -247,7 +248,7 @@ export default function AgentPanel() {
         abortRef.current = null;
       }
     },
-    [running, history, profile, refresh],
+    [running, history, profile, refresh, askAIQuestions],
   );
 
   const submit = (e?: React.FormEvent, text?: string) => {
@@ -259,7 +260,7 @@ export default function AgentPanel() {
     void run(t);
   };
 
-  const approve = () => {
+  const answerAIQuestions = (answers: ApprovalAnswers) => { const task = lastTask; setAiQuestions([]); void run(task, { intakeAnswers: answers }); };\n\n  const approve = () => {
     if (!pending) return;
     const cmds = pending;
     void run(lastTask, { approved: cmds });
@@ -304,29 +305,7 @@ export default function AgentPanel() {
         )}
       </form>
 
-      {/* Mini'nin AI soru kartı — cevapları ajan promptuna dönüştürür */}
-      {phases.length === 0 && !running && (
-        <div className="rounded-2xl border border-border/70 bg-card/70 p-3">
-          <div className="mb-3">
-            <div className="text-[13px] font-semibold">Mini'nin soruları</div>
-            <p className="text-[11px] text-muted-foreground">Mini, görevi netleştirmek için tek tek soru sorabilir.</p>
-          </div>
-          <ApprovalCard
-            onSubmit={(result: ApprovalAnswers) => {
-              const summary = Object.entries(result)
-                .map(([index, answer]) => {
-                  const question = ["How many flavors should we launch?", "Which mix-ins should we stock?", "Which market do we enter first?"][Number(index)];
-                  const picked = answer.selected.map((option) => ["Three (core line)", "Five (full case)", "Just one hero", "Chocolate chips", "Waffle bits", "Sprinkles", "Food trucks", "Grocery freezers", "Scoop shops"][option] ?? "").filter(Boolean).join(", ");
-                  return question + ": " + [picked, answer.custom].filter(Boolean).join(" / ");
-                })
-                .join("\\n");
-              submit(undefined, "Sorularına verdiğim cevapları kullanarak görevi planla ve uygula:\\n" + summary);
-            }}
-          />
-        </div>
-      )}
-
-      {/* Öneriler (boş durumda) */}
+      {aiQuestions.length > 0 && !running && (\n        <div className="rounded-2xl border border-border/70 bg-card/70 p-3">\n          <div className="mb-3"><div className="text-[13px] font-semibold">Mini AI sorusu</div><p className="text-[11px] text-muted-foreground">Bu sorular AI tarafından, verdiğin göreve göre oluşturuldu.</p></div>\n          <ApprovalCard questions={aiQuestions} onSubmit={answerAIQuestions} onDismiss={() => setAiQuestions([])} />\n        </div>\n      )}\n\n      {/* Öneriler (boş durumda) */}
       {phases.length === 0 && (
         <Suggestions onSelect={(v) => submit(undefined, v)}>
           <SuggestionList className="justify-start">
