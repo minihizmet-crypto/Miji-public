@@ -299,7 +299,13 @@ export default function AgentPanel() {
     void run(t);
   };
 
-  const answerAIQuestions = (answers: ApprovalAnswers) => { const task = lastTask; setAiQuestions([]); void run(task, { intakeAnswers: answers }); };\n\n  const approve = () => {
+  const answerAIQuestions = (answers: ApprovalAnswers) => {
+    const task = lastTask;
+    setAiQuestions([]);
+    void run(task, { intakeAnswers: answers });
+  };
+
+  const approve = () => {
     if (!pending) return;
     const cmds = pending;
     void run(lastTask, { approved: cmds });
