@@ -15,7 +15,6 @@ import Admin from "./pages/Admin.tsx";
 import PublishedSite from "./pages/PublishedSite.tsx";
 import ApiDocs from "./pages/ApiDocs.tsx";
 import CodeApi from "./pages/CodeApi.tsx";
-import VoicePage from "./pages/VoicePage.tsx";
 import AgentPage from "./pages/AgentPage.tsx";
 import ClaudeInputDemo from "./pages/ClaudeInputDemo.tsx";
 import ParticleTextPage from "./pages/ParticleTextPage.tsx";
@@ -132,7 +131,6 @@ const App = () => {
               <Route path="/site/:id" element={<PublishedSite />} />
               <Route path="/api-docs" element={<CodeApi />} />
               <Route path="/codeapi" element={<CodeApi />} />
-              <Route path="/voice" element={<VoicePage />} />
               <Route path="/agent" element={<AgentPage />} />
               <Route path="/claude-demo" element={<ClaudeInputDemo />} />
               <Route path="/parçalımetin" element={<ParticleTextPage />} />
