@@ -2399,8 +2399,7 @@ export default function Index() {
             />
           )}
 
-          {/* Alt yazma alanı yalnızca sohbet başlayınca görünür (boş ekranda ortadaki ChatGPT alanı var) */}
-          {messages.length > 0 && (
+          {/* Tek paylaşılmış sohbet kutusu: ana sayfada da aynı çalışan composer kullanılır. */}
           <ChatBottomBar
             input={input}
             setInput={setInput}
@@ -2426,7 +2425,6 @@ export default function Index() {
             agentMode={agentMode}
             setAgentMode={setAgentMode}
           />
-          )}
         </aside>
       </div>
 
