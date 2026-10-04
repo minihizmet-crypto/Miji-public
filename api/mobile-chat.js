@@ -1,0 +1,99 @@
+const buckets = new Map();
+const WINDOW = 60_000;
+const LIMIT = 20;
+const MAX_BODY = 32 * 1024;
+
+function clientIp(req) {
+  return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
+}
+
+function allowed(ip) {
+  const now = Date.now();
+  const old = buckets.get(ip);
+  if (!old || now - old.started > WINDOW) {
+    buckets.set(ip, { started: now, count: 1 });
+    return true;
+  }
+  if (old.count >= LIMIT) return false;
+  old.count += 1;
+  return true;
+}
+
+function getKey() {
+  if (process.env.POLARGRID_API_KEY) return process.env.POLARGRID_API_KEY.trim();
+  return (process.env.POLARGRID_API_KEYS || "").split(",").map((x) => x.trim()).filter(Boolean)[0] || "";
+}
+
+export default async function handler(req, res) {
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Cache-Control": "no-cache, no-transform",
+  };
+
+  if (req.method === "OPTIONS") return res.status(204).set(cors).end();
+  if (req.method !== "POST") return res.status(405).set(cors).json({ error: "Only POST is supported." });
+
+  const ip = clientIp(req);
+  if (!allowed(ip)) return res.status(429).set({ ...cors, "Retry-After": "60" }).json({ error: "Rate limit exceeded." });
+
+  const contentLength = Number(req.headers?.["content-length"] || 0);
+  if (contentLength > MAX_BODY) return res.status(413).set(cors).json({ error: "Request too large." });
+
+  const key = getKey();
+  if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
+
+  const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-40) : [];
+  if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
+
+  try {
+    const upstream = await fetch("https://autorouter.polargrid.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model: "qwen-3.8-27b",
+        messages,
+        stream: true,
+      }),
+    });
+
+    if (!upstream.ok || !upstream.body) {
+      const detail = await upstream.text().catch(() => "");
+      return res.status(upstream.status || 502).set({ ...cors, "Content-Type": "application/json" }).json({
+        error: "PolarGrid request failed.",
+        detail: detail.slice(0, 500),
+      });
+    }
+
+    res.writeHead(200, {
+      ...cors,
+      "Content-Type": "text/event-stream; charset=utf-8",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+
+    const reader = upstream.body.getReader();
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(Buffer.from(value));
+    }
+
+    res.end();
+  } catch (error) {
+    if (!res.headersSent) {
+      return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({
+        error: error instanceof Error ? error.message : "Upstream connection failed.",
+      });
+    }
+    res.end();
+  }
+}
