@@ -2412,6 +2412,7 @@ export default function Index() {
                 onAttach={() => fileInputRef.current?.click()}
                 onVoice={toggleMic}
                 attachments={pendingAttachments}
+                onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
                 chatEndRef={chatEndRef}
                 onImageClick={(url) => setPreviewImageUrl(url)}
                 onVideoClick={(url) => setPreviewVideoUrl(url)}
@@ -2463,6 +2464,7 @@ export default function Index() {
             onAttach={() => fileInputRef.current?.click()}
             onVoice={toggleMic}
             attachments={pendingAttachments}
+            onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
             onThinkChange={() => {}}
             onDeepSearchChange={(active) => {
               setIsWebSearchMode(active);
