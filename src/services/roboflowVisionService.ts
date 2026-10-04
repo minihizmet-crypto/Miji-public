@@ -195,6 +195,52 @@ export async function runDeepVisionAnalysis(
 }
 
 /**
+ * Yüklenen fotoğraf için genel görsel analiz.
+ * Roboflow nesne tespiti boş kaldığında yedek olarak kullanılır.
+ */
+export async function analyzeUploadedImage(base64Image: string): Promise<string> {
+  const cleanBase64 = base64Image
+    .replace(/^data:image\/[a-z]+;base64,/, "")
+    .trim();
+
+  if (!cleanBase64 || cleanBase64.length < 50) return "";
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    const res = await fetch("/chatrequest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "vision",
+        messages: [{
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: "Bu yüklenen fotoğrafı analiz et. Görseldeki ana nesneleri, kişileri, ortamı, yazıları ve dikkat çeken önemli ayrıntıları Türkçe, net ve kısa biçimde açıkla."
+            },
+            { type: "image_url", image_url: { url: `data:image/jpeg;base64,${cleanBase64}` } }
+          ]
+        }],
+        max_tokens: 500,
+      }),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeout);
+
+    if (res.ok) {
+      const data = await res.json();
+      return String(data?.text || data?.choices?.[0]?.message?.content || "").trim();
+    }
+  } catch (_) {}
+
+  return "";
+}
+
+/**
  * Sesli Asistan İçin Canlı Kamera Analiz Metni Oluşturucu (Roboflow + Deep Vision)
  */
 export async function analyzeLiveFrame(
