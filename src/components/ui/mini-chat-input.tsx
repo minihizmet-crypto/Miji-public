@@ -107,7 +107,7 @@ const AIChatInput = ({
     <div className="w-full flex justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
-        className={`w-full max-w-3xl bg-white dark:bg-stone-900 shadow-sm transition-[border,box-shadow] duration-200 ${isActive || inputValue ? 'border-2 border-stone-950 dark:border-stone-100 shadow-md' : 'border border-stone-200 dark:border-stone-800'}`}
+        className="w-full max-w-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm"
         variants={containerVariants}
         animate={isActive || inputValue ? 'expanded' : 'collapsed'}
         initial="collapsed"
