@@ -350,7 +350,23 @@ export default function AgentPanel() {
         )}
       </form>
 
-      {aiQuestions.length > 0 && !running && (\n        <div className="rounded-2xl border border-border/70 bg-card/70 p-3">\n          <div className="mb-3"><div className="text-[13px] font-semibold">Mini AI sorusu</div><p className="text-[11px] text-muted-foreground">Bu sorular AI tarafından, verdiğin göreve göre oluşturuldu.</p></div>\n          <ApprovalCard questions={aiQuestions} onSubmit={answerAIQuestions} onDismiss={() => setAiQuestions([])} />\n        </div>\n      )}\n\n      {/* Öneriler (boş durumda) */}
+      {aiQuestions.length > 0 && !running && (
+        <div className="rounded-2xl border border-border/70 bg-card/70 p-3">
+          <div className="mb-3">
+            <div className="text-[13px] font-semibold">Mini AI sorusu</div>
+            <p className="text-[11px] text-muted-foreground">
+              Bu sorular AI tarafından, verdiğin göreve göre oluşturuldu.
+            </p>
+          </div>
+          <ApprovalCard
+            questions={aiQuestions}
+            onSubmit={answerAIQuestions}
+            onDismiss={() => setAiQuestions([])}
+          />
+        </div>
+      )}
+
+      {/* Öneriler (boş durumda) */}
       {phases.length === 0 && (
         <Suggestions onSelect={(v) => submit(undefined, v)}>
           <SuggestionList className="justify-start">
