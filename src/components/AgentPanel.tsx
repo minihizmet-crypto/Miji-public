@@ -159,7 +159,34 @@ export default function AgentPanel() {
   const [learningOpen, setLearningOpen] = React.useState(false);
   const abortRef = React.useRef<AbortController | null>(null);
 
-  const askAIQuestions = React.useCallback(async (task: string, answers?: ApprovalAnswers) => {\n    const system = `You are Mini's real task-intake engine. Before creating files or running commands, decide whether critical user information is missing. If the task is clear, return JSON status ready with an empty questions array. If critical information is missing, return need_input and generate up to 4 questions yourself. Never use a fixed question list. Do not ask technical implementation questions. Each question must have id, question, kind (choice/text), and AI-generated options (2-5 for choice). Return JSON only.`;\n    const user = [`TASK:\\n${task}`, answers && Object.keys(answers).length ? `ANSWERS:\\n${Object.entries(answers).map(([id, value]) => `- ${id}: ${value}`).join('\\n')}` : ''].filter(Boolean).join('\\n\\n');\n    const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'fast', messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });\n    if (!res.ok) throw new Error('AI question engine HTTP ' + res.status);\n    const data = await res.json(); const raw = String(data?.text || '').trim();\n    const fenced = raw.match(/\\`\\`\\`(?:json)?\\s*([\\s\\S]*?)\\`\\`\\`/i); const jsonText = fenced ? fenced[1] : raw;\n    const start = jsonText.indexOf('{'); const end = jsonText.lastIndexOf('}'); if (start < 0 || end <= start) throw new Error('AI question engine returned invalid JSON.');\n    const parsed = JSON.parse(jsonText.slice(start, end + 1));\n    if (parsed.status === 'need_input' && Array.isArray(parsed.questions) && parsed.questions.length) return { status: 'need_input' as const, questions: parsed.questions.slice(0, 4).map((q: any, i: number) => ({ id: String(q.id || 'question_' + (i + 1)), question: String(q.question || 'Bu görev için bir ayrıntıyı netleştirebilir misin?'), kind: q.kind === 'text' ? 'text' as const : 'choice' as const, options: Array.isArray(q.options) ? q.options.map(String).filter(Boolean).slice(0, 5) : [] })) };\n    return { status: 'ready' as const, questions: [] };\n  }, []);\n\n  const run = React.useCallback(
+  const askAIQuestions = React.useCallback(async (task: string, answers?: ApprovalAnswers) => {
+    const system = `You are Mini's real task-intake engine. Before creating files or running commands, decide whether critical user information is missing. If the task is clear, return JSON status ready with an empty questions array. If critical information is missing, return need_input and generate up to 4 questions yourself. Never use a fixed question list. Do not ask technical implementation questions. Each question must have id, question, kind (choice/text), and AI-generated options (2-5 for choice). Return JSON only.`;
+    const user = [`TASK:\n${task}`, answers && Object.keys(answers).length ? `ANSWERS:\n${Object.entries(answers).map(([id, value]) => `- ${id}: ${value}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'fast', messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+    });
+    if (!res.ok) throw new Error('AI question engine HTTP ' + res.status);
+    const data = await res.json();
+    const raw = String(data?.text || '').trim();
+    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const jsonText = fenced ? fenced[1] : raw;
+    const start = jsonText.indexOf('{');
+    const end = jsonText.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('AI question engine returned invalid JSON.');
+    const parsed = JSON.parse(jsonText.slice(start, end + 1));
+    if (parsed.status === 'need_input' && Array.isArray(parsed.questions) && parsed.questions.length) {
+      return { status: 'need_input' as const, questions: parsed.questions.slice(0, 4).map((q: any, i: number) => ({
+        id: String(q.id || 'question_' + (i + 1)),
+        question: String(q.question || 'Bu görev için bir ayrıntıyı netleştirebilir misin?'),
+        kind: q.kind === 'text' ? 'text' as const : 'choice' as const,
+        options: Array.isArray(q.options) ? q.options.map(String).filter(Boolean).slice(0, 5) : [],
+      })) };
+    }
+    return { status: 'ready' as const, questions: [] };
+  }, []);
+  const run = React.useCallback(
     async (task: string, opts?: { approved?: PendingCmd[]; intakeAnswers?: ApprovalAnswers; skipIntake?: boolean }) => {
       if (!task.trim() || running) return;
       setRunning(true);
@@ -173,6 +200,18 @@ export default function AgentPanel() {
       abortRef.current = ctrl;
 
       try {
+        if (!opts?.skipIntake) {
+          const intake = await askAIQuestions(task, opts?.intakeAnswers);
+          if (intake.status === 'need_input') {
+            setLastTask(task);
+            setAiQuestions(intake.questions);
+            setPhases([{ trace: [{ type: 'step', primary: 'Mini soru soruyor', secondary: intake.questions.length + ' kritik ayrıntı netleştirilecek', status: 'pending' }] }]);
+            return;
+          }
+        }
+        const enrichedTask = opts?.intakeAnswers && Object.keys(opts.intakeAnswers).length
+          ? task + '\n\nKULLANICININ MINI SORULARINA CEVAPLARI:\n' + Object.entries(opts.intakeAnswers).map(([id, value]) => '- ' + id + ': ' + value).join('\n')
+          : task;
         const res = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json", apikey: "anon", Authorization: "Bearer anon" },
