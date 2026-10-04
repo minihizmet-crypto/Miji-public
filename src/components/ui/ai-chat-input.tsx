@@ -565,6 +565,7 @@ export interface PromptInputProps {
   maxAttachments?: number;
   onModelChange?: (model: string) => void;
   onToggleMic?: () => void;
+  onVoiceMode?: () => void;
   onAttachClick?: (e: React.MouseEvent) => void;
   attachPopoverNode?: React.ReactNode;
   extraActionNode?: React.ReactNode;
@@ -594,6 +595,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       selectedModel: controlledModel,
       onModelChange,
       onToggleMic,
+      onVoiceMode,
       onAttachClick,
       attachPopoverNode,
       extraActionNode,
@@ -736,7 +738,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       } else if (cmd.id === "web") {
         if (!isWebSearchMode) onToggleWebSearchMode?.();
       } else if (cmd.id === "voice") {
-        onToggleMic?.();
+        onVoiceMode?.();
       }
 
       setTimeout(() => {
@@ -745,7 +747,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           textareaRef.current.setSelectionRange(newVal.length, newVal.length);
         }
       }, 50);
-    }, [value, handleValueChange, isImageMode, onToggleImageMode, isWebSearchMode, onToggleWebSearchMode, onToggleMic]);
+    }, [value, handleValueChange, isImageMode, onToggleImageMode, isWebSearchMode, onToggleWebSearchMode, onVoiceMode]);
 
     const expand = () => {
       setIsSmoothResize(false); 
@@ -783,11 +785,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
     }, []);
 
     const startRecording = useCallback(async () => {
-      if (onToggleMic) {
-        onToggleMic();
-        return;
-      }
-
       setIsSmoothResize(false);
       setExpanded(true);
 
