@@ -962,9 +962,27 @@ export default function Index() {
   async function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
     for (const f of files) {
+      if (f.type.startsWith("image/")) {
+        if (f.size > 4 * 1024 * 1024) { toast.error(`${f.name} çok büyük (max 4MB)`); continue; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const data = reader.result as string;
+          setPendingAttachments(prev => [...prev, { kind: "image", name: f.name, data }]);
+          runRoboflowInference(data, 0.5).then((preds) => {
+            if (!preds.length) return;
+            const top = preds.slice(0, 3).map((p) => `${p.label} %${Math.round(p.confidence * 100)}`).join(", ");
+            toast.success(`⚡ Hızlı görsel analiz: ${top}`);
+          }).catch(() => {});
+        };
+        reader.onerror = () => toast.error(`${f.name} okunamadı`);
+        reader.readAsDataURL(f);
+        continue;
+      }
+
       const isZip = /\.zip$/i.test(f.name);
       const maxSize = isZip ? 20 * 1024 * 1024 : 1024 * 1024;
       if (f.size > maxSize) { toast.error(`${f.name} çok büyük (max ${isZip ? "20MB" : "1MB"})`); continue; }
+
       if (isZip) {
         const reader = new FileReader();
         reader.onload = () => setPendingAttachments(prev => [...prev, { kind: "file", name: f.name, data: reader.result as string }]);
