@@ -2381,6 +2381,7 @@ export default function Index() {
                 onNewPrompt={(v, options) => send({ customPrompt: options?.deepSearch ? `/webarama ${v}` : v, effort: options?.think ? "Max Effort" : "Low" })}
                 onAttach={() => fileInputRef.current?.click()}
                 onVoice={toggleMic}
+                attachments={pendingAttachments}
                 chatEndRef={chatEndRef}
                 onImageClick={(url) => setPreviewImageUrl(url)}
                 onVideoClick={(url) => setPreviewVideoUrl(url)}
@@ -2431,6 +2432,7 @@ export default function Index() {
             }}
             onAttach={() => fileInputRef.current?.click()}
             onVoice={toggleMic}
+            attachments={pendingAttachments}
             onThinkChange={() => {}}
             onDeepSearchChange={(active) => {
               setIsWebSearchMode(active);
