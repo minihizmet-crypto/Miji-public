@@ -9,6 +9,7 @@ import {
   type DiffRow,
 } from "@/components/ui/ai-agent-response";
 import Avatar from "@/components/ui/avatar-orb";
+import ApprovalCard, { type ApprovalAnswers } from "@/components/ui/approval-card";
 import { Suggestions, SuggestionList, Suggestion } from "@/components/ui/suggestions";
 import UserLearningDrawer from "@/components/UserLearningDrawer";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -302,6 +303,28 @@ export default function AgentPanel() {
           </button>
         )}
       </form>
+
+      {/* Mini'nin AI soru kartı — cevapları ajan promptuna dönüştürür */}
+      {phases.length === 0 && !running && (
+        <div className="rounded-2xl border border-border/70 bg-card/70 p-3">
+          <div className="mb-3">
+            <div className="text-[13px] font-semibold">Mini'nin soruları</div>
+            <p className="text-[11px] text-muted-foreground">Mini, görevi netleştirmek için tek tek soru sorabilir.</p>
+          </div>
+          <ApprovalCard
+            onSubmit={(result: ApprovalAnswers) => {
+              const summary = Object.entries(result)
+                .map(([index, answer]) => {
+                  const question = ["How many flavors should we launch?", "Which mix-ins should we stock?", "Which market do we enter first?"][Number(index)];
+                  const picked = answer.selected.map((option) => ["Three (core line)", "Five (full case)", "Just one hero", "Chocolate chips", "Waffle bits", "Sprinkles", "Food trucks", "Grocery freezers", "Scoop shops"][option] ?? "").filter(Boolean).join(", ");
+                  return question + ": " + [picked, answer.custom].filter(Boolean).join(" / ");
+                })
+                .join("\\n");
+              submit(undefined, "Sorularına verdiğim cevapları kullanarak görevi planla ve uygula:\\n" + summary);
+            }}
+          />
+        </div>
+      )}
 
       {/* Öneriler (boş durumda) */}
       {phases.length === 0 && (
