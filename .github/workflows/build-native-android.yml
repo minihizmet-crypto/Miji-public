@@ -1,0 +1,44 @@
+name: Build Mini Native Android APK
+
+on:
+  push:
+    branches: ["mini-native-android"]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Create Expo project
+        run: |
+          npx create-expo-app@latest native-build --template blank-typescript --yes
+          cp native/App.tsx native-build/App.tsx
+          cd native-build
+          npx expo install expo-image-picker expo-clipboard react-native-safe-area-context
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('app.json','utf8'));p.expo.name='Mini';p.expo.slug='mini-native';p.expo.version='1.0.0';p.expo.android={...(p.expo.android||{}),package:'com.mini.ai'};fs.writeFileSync('app.json',JSON.stringify(p,null,2));"
+
+      - name: Build debug APK
+        run: |
+          cd native-build
+          npx expo prebuild --platform android --non-interactive --clean
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-native-debug-apk
+          path: native-build/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
