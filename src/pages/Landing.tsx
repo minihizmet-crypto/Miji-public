@@ -80,17 +80,29 @@ export default function Landing() {
             </div>
           </div>
 
-          <div className="mt-5 grid w-full max-w-xl grid-cols-3 gap-2.5">
-            {[
-              { icon: Sparkles, title:"Yeni arayüz" },
-              { icon: Smartphone, title:"Mobil uygulama" },
-              { icon: Monitor, title:"Masaüstü uygulaması" },
-            ].map(({icon:Icon,title}) => (
-              <div key={title} className="flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-2xl border border-stone-800 bg-stone-900/45 px-2">
-                <Icon className="h-4 w-4 text-stone-400" />
-                <span className="text-[10px] leading-4 text-stone-500 sm:text-xs">{title}</span>
-              </div>
-            ))}
+          <div className="mt-5 w-full max-w-xl">
+            <div className="mb-2.5 flex items-center justify-center gap-2 text-[11px] font-medium text-stone-300 sm:text-xs">
+              <Smartphone className="h-3.5 w-3.5 text-cyan-300" />
+              Mobil arayüzümüz
+            </div>
+            <div
+              className="pointer-events-none relative mx-auto w-full max-w-[390px] overflow-hidden rounded-[24px] border border-stone-700/80 bg-stone-950 shadow-[0_20px_70px_rgba(0,0,0,.45)] select-none"
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+            >
+              <img
+                src="https://i.ibb.co/WNm74m75/Screenshot-2026-10-05-21-38-29-700.jpg"
+                alt="Mini mobil arayüzümüz"
+                className="block h-auto w-full select-none object-contain"
+                draggable={false}
+              />
+              <div className="absolute inset-0 bg-transparent" />
+            </div>
+            <div className="mt-2 flex items-center justify-center gap-3 text-[10px] text-stone-600">
+              <span className="flex items-center gap-1"><Sparkles className="h-3 w-3" /> Yeni arayüz</span>
+              <span>•</span>
+              <span className="flex items-center gap-1"><Monitor className="h-3 w-3" /> Masaüstü sürümü de geliyor</span>
+            </div>
           </div>
 
           <p className="mt-5 max-w-lg text-[11px] leading-5 text-stone-600">
