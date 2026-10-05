@@ -1,209 +1,213 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  Bot,
+  CalendarClock,
+  Check,
+  Code2,
+  Download,
+  Monitor,
+  Smartphone,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Zap, Globe, ArrowRight, Wand2, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+
+const RELEASE_AT = new Date("2026-11-05T21:31:00+03:00").getTime();
+
+function getRemaining() {
+  return Math.max(0, RELEASE_AT - Date.now());
+}
+
+function Countdown() {
+  const [remaining, setRemaining] = useState(getRemaining);
+
+  useEffect(() => {
+    const tick = () => setRemaining(getRemaining());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const parts = useMemo(() => {
+    const total = Math.floor(remaining / 1000);
+    return {
+      days: Math.floor(total / 86400),
+      hours: Math.floor((total % 86400) / 3600),
+      minutes: Math.floor((total % 3600) / 60),
+      seconds: total % 60,
+    };
+  }, [remaining]);
+
+  const unit = (value: number, label: string) => (
+    <div className="min-w-[72px] rounded-2xl border border-white/10 bg-white/[0.045] px-3 py-4 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,.05)] sm:min-w-[94px]">
+      <div className="text-2xl font-semibold tracking-tight sm:text-4xl">{String(value).padStart(2, "0")}</div>
+      <div className="mt-1 text-[10px] uppercase tracking-[0.22em] text-white/40 sm:text-xs">{label}</div>
+    </div>
+  );
+
+  return (
+    <div className="mt-8 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+      {unit(parts.days, "Gün")}
+      <span className="pb-6 text-white/20">:</span>
+      {unit(parts.hours, "Saat")}
+      <span className="pb-6 text-white/20">:</span>
+      {unit(parts.minutes, "Dakika")}
+      <span className="pb-6 text-white/20">:</span>
+      {unit(parts.seconds, "Saniye")}
+    </div>
+  );
+}
 
 export default function Landing() {
   const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
     setMounted(true);
-    document.title = "MİNİ-AI · Yapay Zeka ile Saniyede Web Sitesi";
+    document.title = "Mini AI — Yeni Nesil Mini Deneyimi";
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#05060a] text-white">
-      {/* Neon background blobs */}
-      <div className="pointer-events-none absolute inset-0 -z-0">
-        <div className="absolute -top-40 -left-40 h-[520px] w-[520px] rounded-full bg-[#3b82f6] opacity-30 blur-[140px]" />
-        <div className="absolute top-1/3 -right-40 h-[600px] w-[600px] rounded-full bg-[#a855f7] opacity-25 blur-[160px]" />
-        <div className="absolute bottom-0 left-1/3 h-[480px] w-[480px] rounded-full bg-[#22d3ee] opacity-20 blur-[160px]" />
+    <main className="relative min-h-screen overflow-hidden bg-[#06070b] text-white selection:bg-cyan-400/30">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-32 -top-40 h-[520px] w-[520px] rounded-full bg-cyan-500/15 blur-[140px]" />
+        <div className="absolute right-[-180px] top-[18%] h-[620px] w-[620px] rounded-full bg-blue-600/15 blur-[160px]" />
+        <div className="absolute bottom-[-240px] left-[28%] h-[560px] w-[560px] rounded-full bg-violet-600/12 blur-[170px]" />
+        <div
+          className="absolute inset-0 opacity-[0.055]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+            backgroundSize: "64px 64px",
+            maskImage: "radial-gradient(ellipse at center, black 30%, transparent 78%)",
+          }}
+        />
       </div>
 
-      {/* Grid overlay */}
-      <div
-        className="pointer-events-none absolute inset-0 -z-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-          maskImage: "radial-gradient(ellipse at center, black 40%, transparent 75%)",
-        }}
-      />
-
-      {/* Nav */}
-      <nav className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
-        <div className="flex items-center gap-2">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 shadow-[0_0_30px_rgba(99,102,241,0.6)]">
-            <Sparkles className="h-5 w-5 text-white" />
-          </div>
-          <span className="text-lg font-semibold tracking-tight">MİNİ-AI</span>
-        </div>
+      <nav className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8 sm:py-7">
         <div className="flex items-center gap-3">
-          <Link to="/auth" className="text-sm text-white/70 hover:text-white transition-colors">Giriş</Link>
-          <Link to="/auth">
-            <Button className="rounded-full bg-white text-black hover:bg-white/90 shadow-[0_0_40px_rgba(255,255,255,0.25)]">
-              Uygulamayı Aç
-            </Button>
-          </Link>
+          <div className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] shadow-[0_0_35px_rgba(34,211,238,.16)]">
+            <Bot className="h-5 w-5 text-cyan-300" />
+          </div>
+          <div>
+            <div className="text-base font-semibold tracking-tight">Mini AI</div>
+            <div className="text-[10px] uppercase tracking-[0.22em] text-white/35">Gelecek hazırlanıyor</div>
+          </div>
         </div>
+        <Link to="/app">
+          <Button className="rounded-full border border-white/10 bg-white/[0.06] text-white hover:bg-white/10">
+            Mini'yi Aç
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </Link>
       </nav>
 
-      {/* Hero */}
-      <section className="relative z-10 mx-auto max-w-7xl px-6 pt-16 pb-32 text-center">
-        <div
-          className={`mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs text-white/70 backdrop-blur-md transition-all duration-700 ${
-            mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-          }`}
-        >
+      <section className="relative z-10 mx-auto max-w-5xl px-5 pb-20 pt-14 text-center sm:px-8 sm:pt-24">
+        <div className={`mx-auto inline-flex items-center gap-2 rounded-full border border-cyan-300/15 bg-cyan-300/[0.06] px-4 py-2 text-xs text-cyan-100/75 backdrop-blur-xl transition-all duration-700 ${mounted ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}>
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span className="absolute h-full w-full animate-ping rounded-full bg-cyan-300/70" />
+            <span className="relative h-2 w-2 rounded-full bg-cyan-300" />
           </span>
-          Yeni · Mini-Coder X yayında
+          Mini gelişmeye devam ediyor
         </div>
 
-        <h1
-          className={`mx-auto max-w-5xl text-5xl font-semibold leading-[1.05] tracking-tight md:text-7xl lg:text-8xl transition-all duration-1000 ${
-            mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-          }`}
-        >
-          Düşün.{" "}
-          <span className="bg-gradient-to-r from-cyan-300 via-blue-400 to-purple-500 bg-clip-text text-transparent drop-shadow-[0_0_30px_rgba(96,165,250,0.4)]">
-            Yaz.
-          </span>
+        <h1 className={`mx-auto mt-7 max-w-4xl text-5xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-7xl md:text-8xl transition-all duration-1000 ${mounted ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"}`}>
+          Daha güçlü.
           <br />
-          Site saniyede hazır.
+          <span className="bg-gradient-to-r from-cyan-200 via-blue-400 to-violet-400 bg-clip-text text-transparent">
+            Daha akıllı. Daha Mini.
+          </span>
         </h1>
 
-        <p
-          className={`mx-auto mt-8 max-w-2xl text-lg text-white/60 md:text-xl transition-all delay-200 duration-1000 ${
-            mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-          }`}
-        >
-          Yapay zekaya ne istediğini söyle, modern bir web sitesi anında üretsin.
-          Düzenle, yayına al, paylaş — hepsi tek yerde.
+        <p className="mx-auto mt-7 max-w-2xl text-base leading-7 text-white/55 sm:text-lg">
+          Yapay zekamız gelişmeye devam ediyor. Yepyeni arayüzümüz, daha güçlü
+          deneyimimiz ve Mini'nin yeni nesil uygulamaları için hazırlanıyoruz.
         </p>
 
-        <div
-          className={`mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row transition-all delay-300 duration-1000 ${
-            mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-          }`}
-        >
-          <Link to="/auth">
-            <Button
-              size="lg"
-              className="group h-14 rounded-full bg-white px-8 text-base font-medium text-black hover:bg-white/90 shadow-[0_0_60px_rgba(255,255,255,0.3)]"
-            >
-              Ücretsiz Başla
-              <ArrowRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Button>
-          </Link>
-          <a href="#nasil" className="text-sm text-white/60 hover:text-white transition-colors">
-            Nasıl çalışır? ↓
-          </a>
+        <div className="mx-auto mt-10 max-w-3xl rounded-[28px] border border-white/10 bg-white/[0.035] p-5 shadow-2xl backdrop-blur-2xl sm:p-8">
+          <div className="flex items-center justify-center gap-2 text-sm font-medium text-white/75">
+            <CalendarClock className="h-4 w-4 text-cyan-300" />
+            Yeni Mini deneyimine kalan süre
+          </div>
+          <Countdown />
+          <p className="mt-5 text-xs text-white/35">
+            Sayaç sunucuya veya sayfaya bağlı değil; gerçek zamana göre ilerler. Sayfayı kapatsan bile süre ilerlemeye devam eder.
+          </p>
         </div>
 
-        {/* Floating preview card */}
-        <div
-          className={`relative mx-auto mt-24 max-w-4xl transition-all delay-500 duration-1000 ${
-            mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-16"
-          }`}
-        >
-          <div className="absolute -inset-4 rounded-3xl bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-600 opacity-30 blur-2xl" />
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a0b12]/90 shadow-2xl backdrop-blur-xl">
-            <div className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-4 py-3">
-              <div className="h-3 w-3 rounded-full bg-red-400/80" />
-              <div className="h-3 w-3 rounded-full bg-yellow-400/80" />
-              <div className="h-3 w-3 rounded-full bg-green-400/80" />
-              <div className="ml-4 flex-1 truncate text-xs text-white/40">mini-ai.app</div>
-            </div>
-            <div className="space-y-3 p-6 text-left font-mono text-sm">
-              <div className="flex gap-2">
-                <span className="text-purple-400">›</span>
-                <span className="text-white/70">"kahve dükkanı için landing page yap"</span>
-              </div>
-              <div className="flex gap-2 text-cyan-300/80">
-                <span>✦</span>
-                <span className="animate-pulse">Mini-Coder X düşünüyor...</span>
-              </div>
-              <div className="flex gap-2 text-emerald-300/80">
-                <span>✓</span>
-                <span>HTML üretildi · 2.1s</span>
-              </div>
-              <div className="flex gap-2 text-emerald-300/80">
-                <span>✓</span>
-                <span>Doğrulandı · yayına hazır</span>
-              </div>
-            </div>
-          </div>
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Link to="/app">
+            <Button size="lg" className="h-13 rounded-full bg-white px-7 text-black shadow-[0_0_55px_rgba(255,255,255,.16)] hover:bg-white/90">
+              Mevcut Mini'yi Kullan
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </Link>
         </div>
       </section>
 
-      {/* How it works */}
-      <section id="nasil" className="relative z-10 mx-auto max-w-7xl px-6 py-32">
-        <h2 className="text-center text-4xl font-semibold tracking-tight md:text-6xl">
-          3 adım,{" "}
-          <span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">
-            sıfır kod
-          </span>
-        </h2>
-        <p className="mx-auto mt-4 max-w-xl text-center text-white/50">
-          Bilmen gereken tek şey ne istediğin.
-        </p>
-
-        <div className="mt-20 grid gap-6 md:grid-cols-3">
+      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <div className="grid gap-4 md:grid-cols-3">
           {[
-            { icon: Wand2, title: "Yaz", desc: "Sohbete istediğin siteyi anlat. Bir cümle yeter.", color: "from-cyan-400 to-blue-500" },
-            { icon: Zap, title: "Üret", desc: "AI saniyede tam sayfa modern bir HTML üretir, otomatik doğrular.", color: "from-blue-500 to-purple-500" },
-            { icon: Globe, title: "Yayınla", desc: "Tek tıkla canlı URL — herkes görebilir, anında.", color: "from-purple-500 to-pink-500" },
-          ].map((step, i) => (
-            <div
-              key={i}
-              className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] p-8 backdrop-blur-sm transition-all hover:border-white/20 hover:bg-white/[0.04]"
-            >
-              <div className={`absolute -right-20 -top-20 h-40 w-40 rounded-full bg-gradient-to-br ${step.color} opacity-20 blur-3xl transition-opacity group-hover:opacity-40`} />
-              <div className={`relative mb-6 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${step.color} shadow-lg`}>
-                <step.icon className="h-6 w-6 text-white" />
+            { icon: Sparkles, title: "Yepyeni arayüz", text: "Mini'nin mevcut kimliğini koruyan, daha temiz ve modern bir deneyim." },
+            { icon: Smartphone, title: "Mobil uygulama", text: "Mini'yi telefonda gerçek bir uygulama deneyimiyle kullanabileceğin sürüm." },
+            { icon: Monitor, title: "Masaüstü uygulaması", text: "Windows ve diğer masaüstü platformları için hazırlanacak yeni Mini." },
+          ].map((item) => (
+            <div key={item.title} className="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035] p-6 backdrop-blur-xl transition hover:-translate-y-1 hover:bg-white/[0.055]">
+              <div className="mb-5 grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/[0.05]">
+                <item.icon className="h-5 w-5 text-cyan-300" />
               </div>
-              <div className="relative mb-2 text-xs font-medium uppercase tracking-widest text-white/40">
-                {String(i + 1).padStart(2, "0")}
-              </div>
-              <h3 className="relative mb-3 text-2xl font-semibold">{step.title}</h3>
-              <p className="relative text-white/60">{step.desc}</p>
+              <h2 className="text-xl font-semibold">{item.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-white/45">{item.text}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="relative z-10 mx-auto max-w-4xl px-6 pb-32 text-center">
-        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.03] to-white/[0.01] p-12 backdrop-blur-xl md:p-20">
-          <div className="absolute inset-0 -z-10">
-            <div className="absolute left-1/2 top-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-cyan-500 to-purple-600 opacity-20 blur-3xl" />
+      <section className="relative z-10 mx-auto max-w-5xl px-5 pb-28 sm:px-8">
+        <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-gradient-to-br from-cyan-400/[0.08] via-white/[0.035] to-violet-500/[0.08] p-7 sm:p-12">
+          <div className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />
+          <div className="relative">
+            <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.2em] text-cyan-200/65">
+              <Zap className="h-4 w-4" />
+              Mini 2.0 hazırlıkları
+            </div>
+            <h2 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">
+              Bu sadece bir bekleme ekranı değil.
+            </h2>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-white/50">
+              Mini'nin arkasındaki sistem gelişmeye devam ediyor. Yeni arayüz,
+              mobil uygulama ve masaüstü uygulaması aynı deneyimin parçaları olacak.
+              Hedefimiz daha hızlı, daha güçlü ve daha bütünleşik bir Mini.
+            </p>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              {[
+                "Yepyeni Mini arayüzü",
+                "Mobil uygulama",
+                "Masaüstü uygulaması",
+                "Daha gelişmiş yapay zeka deneyimi",
+              ].map((text) => (
+                <div key={text} className="flex items-center gap-3 rounded-2xl border border-white/8 bg-black/10 px-4 py-3 text-sm text-white/65">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-cyan-300/10">
+                    <Check className="h-3.5 w-3.5 text-cyan-300" />
+                  </span>
+                  {text}
+                </div>
+              ))}
+            </div>
           </div>
-          <ShieldCheck className="mx-auto mb-6 h-10 w-10 text-cyan-300" />
-          <h3 className="text-4xl font-semibold tracking-tight md:text-5xl">
-            Hadi ilk siteni kur.
-          </h3>
-          <p className="mx-auto mt-4 max-w-md text-white/60">
-            Kart yok. Kayıt ücretsiz. Saniyede başlarsın.
-          </p>
-          <Link to="/auth">
-            <Button
-              size="lg"
-              className="mt-10 h-14 rounded-full bg-white px-10 text-base font-medium text-black hover:bg-white/90 shadow-[0_0_60px_rgba(255,255,255,0.3)]"
-            >
-              Şimdi Başla
-              <ArrowRight className="ml-1 h-4 w-4" />
-            </Button>
-          </Link>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-white/5 px-6 py-10 text-center text-sm text-white/40">
-        Mini AI Inc & MİNİ-AI tarafından özel geliştirildi · {new Date().getFullYear()}
+      <footer className="relative z-10 border-t border-white/5 px-5 py-8 text-center text-xs text-white/30">
+        <div className="flex items-center justify-center gap-2">
+          <Code2 className="h-3.5 w-3.5" />
+          Mini AI · Geliştirilmeye devam ediyor
+        </div>
+        <div className="mt-2">Yeni deneyim için geri sayım devam ediyor.</div>
       </footer>
-    </div>
+    </main>
   );
 }
