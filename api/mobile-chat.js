@@ -20,8 +20,8 @@ function allowed(ip) {
 }
 
 function getKey() {
-  if (process.env.POLARGRID_API_KEY) return process.env.POLARGRID_API_KEY.trim();
-  return (process.env.POLARGRID_API_KEYS || "").split(",").map((x) => x.trim()).filter(Boolean)[0] || "";
+  // Web sohbetiyle (api/chat.js) aynı anahtar kaynağı: POLARGRID_API_KEY
+  return String(process.env.POLARGRID_API_KEY || "").trim();
 }
 
 export default async function handler(req, res) {
@@ -55,7 +55,7 @@ export default async function handler(req, res) {
   if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
 
   try {
-    const upstream = await fetch("https://autorouter.polargrid.ai/v1/chat/completions", {
+    const upstream = await fetch("https://api.polargrid.ai/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -71,7 +71,8 @@ export default async function handler(req, res) {
 
     if (!upstream.ok || !upstream.body) {
       const detail = await upstream.text().catch(() => "");
-      return res.status(upstream.status || 502).set({ ...cors, "Content-Type": "application/json" }).json({
+      return res.status(upstream.status === 429 ? 429 : 502).set({ ...cors, "Content-Type": "application/json" }).json({
+        upstreamStatus: upstream.status,
         error: "PolarGrid request failed.",
         detail: detail.slice(0, 500),
       });
