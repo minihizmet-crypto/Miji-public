@@ -25,6 +25,13 @@ function getKey() {
 }
 
 export default async function handler(req, res) {
+  // Vercel'in res nesnesinde Express'in res.set() fonksiyonu yok; hata yollarının çökmemesi için ekle.
+  if (typeof res.set !== "function") {
+    res.set = (headers) => {
+      for (const [k, v] of Object.entries(headers || {})) res.setHeader(k, v);
+      return res;
+    };
+  }
   const cors = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
