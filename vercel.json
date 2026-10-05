@@ -1,7 +1,8 @@
 {
   "functions": {
     "api/agent.mjs": { "maxDuration": 60 },
-    "api/chat.js": { "maxDuration": 60 }
+    "api/chat.js": { "maxDuration": 60 },
+    "api/mobile-chat.js": { "maxDuration": 60 }
   },
   "routes": [
     { "handle": "filesystem" },

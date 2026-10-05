@@ -1,7 +1,8 @@
 const buckets = new Map();
 const WINDOW = 60_000;
 const LIMIT = 20;
-const MAX_BODY = 32 * 1024;
+const MAX_BODY = 160 * 1024;
+const MAX_TOKENS = 8192;
 
 function clientIp(req) {
   return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
@@ -55,19 +56,27 @@ export default async function handler(req, res) {
   if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
 
   try {
-    const upstream = await fetch("https://api.polargrid.ai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({
-        model: "qwen-3.8-27b",
-        messages,
-        stream: true,
-      }),
-    });
+    const call = (withMax) =>
+      fetch("https://api.polargrid.ai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model: "qwen-3.8-27b",
+          messages,
+          stream: true,
+          ...(withMax ? { max_tokens: MAX_TOKENS } : {}),
+        }),
+      });
+
+    // Uzun cevaplar yarıda kesilmesin diye max_tokens veriyoruz; sağlayıcı parametreyi reddederse onsuz tekrar dene.
+    let upstream = await call(true);
+    if ((upstream.status === 400 || upstream.status === 422) && upstream.body) {
+      upstream = await call(false);
+    }
 
     if (!upstream.ok || !upstream.body) {
       const detail = await upstream.text().catch(() => "");
