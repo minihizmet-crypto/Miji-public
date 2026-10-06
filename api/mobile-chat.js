@@ -1,3 +1,4 @@
+// Mini AI mobil sohbet proxy (SSE). Vercel Hobby, commit yazarı takım üyesi değilse dağıtımı BLOCKED yapar; bu dosyayı değiştiren commit hesabın kimliğiyle atılmalı.
 const buckets = new Map();
 const WINDOW = 60_000;
 const LIMIT = 20;
