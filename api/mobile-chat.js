@@ -1,8 +1,10 @@
+import { hasImages, streamVision } from "./_mobile-vision.js";
+
 // Mini AI mobil sohbet proxy (SSE). Vercel Hobby, commit yazarı takım üyesi değilse dağıtımı BLOCKED yapar; bu dosyayı değiştiren commit hesabın kimliğiyle atılmalı.
 const buckets = new Map();
 const WINDOW = 60_000;
 const LIMIT = 20;
-const MAX_BODY = 160 * 1024;
+const MAX_BODY = 4 * 1024 * 1024; // görselli (ödev fotoğrafı) istekler için; Vercel gövde sınırı 4,5 MB
 const MAX_TOKENS = 8192;
 
 function clientIp(req) {
@@ -50,11 +52,30 @@ export default async function handler(req, res) {
   const contentLength = Number(req.headers?.["content-length"] || 0);
   if (contentLength > MAX_BODY) return res.status(413).set(cors).json({ error: "Request too large." });
 
-  const key = getKey();
-  if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
-
   const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-40) : [];
   if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
+
+  // Görselli istek (ödev fotoğrafı vb.): görsel okuyabilen modele git (Gemini → NVIDIA vision).
+  if (hasImages(messages)) {
+    let started = false;
+    const write = (chunk) => {
+      if (!started) {
+        res.writeHead(200, { ...cors, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+        started = true;
+      }
+      res.write(chunk);
+    };
+    try {
+      const ok = await streamVision(messages, write);
+      if (!ok && !started) return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({ error: "Görsel okuyan model şu an yanıt vermedi." });
+    } catch (error) {
+      if (!started) return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({ error: error instanceof Error ? error.message : "Vision upstream failed." });
+    }
+    return res.end();
+  }
+
+  const key = getKey();
+  if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
 
   try {
     const call = (withMax) =>
