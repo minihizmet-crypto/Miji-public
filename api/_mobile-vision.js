@@ -112,16 +112,20 @@ async function pumpGemini(body, write) {
   return true;
 }
 
+// Düşünme bütçesi: sınırsız düşünme cevabı 40-60 sn geciktirip Vercel süre sınırına (60 sn) takılıyordu.
+const THINKING_BUDGET = 1536;
+
 async function tryGemini(messages, write) {
   const keys = shuffle(splitKeys(process.env.GEMINI_API_KEYS, process.env.GEMINI_API_KEY));
-  const body = JSON.stringify(toGemini(messages));
+  const payload = toGemini(messages);
+  const withBudget = JSON.stringify({ ...payload, generationConfig: { ...payload.generationConfig, thinkingConfig: { thinkingBudget: THINKING_BUDGET } } });
+  const plain = JSON.stringify(payload);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`;
   for (const key of keys.slice(0, 3)) {
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body,
-      });
+      const call = (body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body });
+      let r = await call(withBudget);
+      if (r.status === 400) r = await call(plain); // thinkingConfig reddedilirse onsuz dene
       if (!r.ok || !r.body) continue; // 429/403/5xx → sıradaki anahtar
       if (await pumpGemini(r.body, write)) return true;
     } catch {

@@ -56,20 +56,28 @@ export default async function handler(req, res) {
   if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
 
   // Görselli istek (ödev fotoğrafı vb.): görsel okuyabilen modele git (Gemini → NVIDIA vision).
+  // Başlıklar hemen gönderilir ve 8 sn'de bir ": ping" yazılır: model uzun düşünürken bağlantı sessiz kalıp kopmasın/donmuş görünmesin.
   if (hasImages(messages)) {
-    let started = false;
-    const write = (chunk) => {
-      if (!started) {
-        res.writeHead(200, { ...cors, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive", "X-Accel-Buffering": "no" });
-        started = true;
+    res.writeHead(200, { ...cors, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    res.write(": baslandi\n\n");
+    const ping = setInterval(() => {
+      try {
+        res.write(": ping\n\n");
+      } catch {
+        /* bağlantı kapandı */
       }
-      res.write(chunk);
-    };
+    }, 8000);
+    let ok = false;
     try {
-      const ok = await streamVision(messages, write);
-      if (!ok && !started) return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({ error: "Görsel okuyan model şu an yanıt vermedi." });
-    } catch (error) {
-      if (!started) return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({ error: error instanceof Error ? error.message : "Vision upstream failed." });
+      ok = await streamVision(messages, (chunk) => res.write(chunk));
+    } catch {
+      ok = false;
+    } finally {
+      clearInterval(ping);
+    }
+    if (!ok) {
+      const msg = "\n\nGörsel okuyan model şu an yanıt vermedi, birkaç saniye sonra tekrar dene.";
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: msg } }] })}\n\ndata: [DONE]\n\n`);
     }
     return res.end();
   }
