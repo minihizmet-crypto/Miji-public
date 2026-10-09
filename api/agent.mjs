@@ -37977,10 +37977,35 @@ function extractInlineToolCalls(text) {
   const cleaned = src.replace(re, "").trim();
   return { calls, cleaned };
 }
-async function analyzeScreen(imgB64) {
+async function analyzeScreen(imgB64, screen) {
+  const prompt = `Bu ${screen || "1024x768"} boyutunda bir Ubuntu masaüstü ekran görüntüsü. Yalnızca gerçekten görünen arayüz öğelerini analiz et. Tıklanabilir alanları ve yazı giriş alanlarını, piksel koordinatlarıyla belirt. Bir arama kutusu varsa merkez koordinatını ver. Metin veya sonuç görünmüyorsa uydurma. Kısa, somut Türkçe cevap ver.`;
+  const keys = keysOf("GEMINI_API_KEY", "GEMINI_API_KEYS");
+  const payload = {
+    contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: "image/png", data: imgB64 } }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 700 }
+  };
+  for (const key of keys.slice(0, 3)) {
+    if (!key) continue;
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25e3)
+      });
+      const j = await r.json().catch(() => ({}));
+      const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || "").join("").trim();
+      if (r.ok && text) return { text, err: null, provider: "vision", detections: null };
+    } catch (_) {
+    }
+  }
   const det = await roboflowDetect(imgB64);
-  const text = det && det.length ? det.map((d) => `${tr(d.class)} (merkez ${d.x},${d.y} \xB7 %${d.conf})`).join("; ") : "Tespit edilen nesne yok (Roboflow).";
-  return { text, err: null, provider: "roboflow", detections: det };
+  const text = det && det.length ? det.map((d) => `${tr(d.class)} (merkez ${d.x},${d.y} \xB7 %${d.conf})`).join("; ") : "Görsel analiz kullanılamadı; ekrandaki öğe koordinatları doğrulanamadı.";
+  return { text, err: "görsel model yanıt vermedi", provider: "fallback", detections: det };
+}
+function serialDesktopCalls(calls) {
+  const desktop = (calls || []).find((tc) => String(tc?.function?.name || tc?.name || "").startsWith("desktop_"));
+  return desktop ? [desktop] : calls;
 }
 async function runDesktop(name, args, res) {
   const s = await getDesktop(desiredId);
@@ -37993,9 +38018,9 @@ async function runDesktop(name, args, res) {
       lastShot = `data:image/png;base64,${img}`;
       send(res, { type: "desktop_screenshot", data: { image: lastShot, screen: size || "1024x768", label: "Ubuntu masa\xFCst\xFC" } });
       const wins = await s.commands.run(D('xdotool search --onlyvisible --name "." 2>/dev/null | while read w; do xdotool getwindowname $w 2>/dev/null; done | sort -u | head -20'), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
-      send(res, { type: "desktop_analysis", data: { text: "Ekran görüntüsü ajanın görsel incelemesine eklendi.", provider: "model-vision" } });
-      out = `Ekran görüntüsü ajana görsel olarak iletildi. Ekran: ${size || "1024x768"}. Açık pencereler:
-${wins || "(yok)"}`;
+      const analysis = await analyzeScreen(img, size || "1024x768");
+      send(res, { type: "desktop_analysis", data: { text: analysis.text, provider: analysis.provider, error: analysis.err || undefined } });
+      out = `Görsel ekran analizi (${analysis.provider}): ${analysis.text}\nEkran: ${size || "1024x768"}. Açık pencereler: ${wins || "(yok)"}`;
     } else if (name === "desktop_click") {
       const size = await s.commands.run(D("xrandr | grep -oE '[0-9]{3,4}x[0-9]{3,4}' | head -1"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
       const [, sw, sh] = size.match(/(\d+)x(\d+)/) || [];
@@ -38225,17 +38250,10 @@ async function publishSite(html, host) {
     return null;
   }
 }
-function feedShot(messages) {
-  if (!lastShot) return;
-  const image = lastShot;
+function feedShot(_messages) {
+  // Görsel modelin koordinatlı analizi tool sonucuna eklenir. Ana araç modeli
+  // görsel desteklemeyebileceği için ham resmi tekrar göndermiyoruz.
   lastShot = null;
-  messages.push({
-    role: "user",
-    content: [
-      { type: "text", text: "Güncel masaüstü ekran görüntüsü. Görselde gerçekten görünen öğeleri incele; görünmeyen metin veya sonuçları varsayma." },
-      { type: "image_url", image_url: { url: image } }
-    ]
-  });
 }
 var STATE_PATH = "/tmp/mini-agent-state.json";
 function stripImages(messages) {
@@ -38359,6 +38377,7 @@ async function handler(req, res) {
         }
       }
       if (prop.toolCalls && prop.toolCalls.length) {
+        prop.toolCalls = serialDesktopCalls(prop.toolCalls);
         const commands = prop.toolCalls.map((tc, i) => {
           let args = {};
           try {
@@ -38382,12 +38401,13 @@ async function handler(req, res) {
       return res.end();
     }
     if (approved && approved.length && !isResume) {
+      const approvedNow = serialDesktopCalls(approved);
       messages.push({
         role: "assistant",
         content: "",
-        tool_calls: approved.map((tc, i) => ({ id: tc.id || `call_${i}`, type: "function", function: { name: String(tc.name), arguments: JSON.stringify(tc.args || {}) } }))
+        tool_calls: approvedNow.map((tc, i) => ({ id: tc.id || `call_${i}`, type: "function", function: { name: String(tc.name), arguments: JSON.stringify(tc.args || {}) } }))
       });
-      for (const tc of approved) {
+      for (const tc of approvedNow) {
         const args = tc.args || {};
         send(res, { type: "tool_call", data: { name: tc.name, args } });
         const out = await runTool(String(tc.name), args, res);
@@ -38418,6 +38438,7 @@ async function handler(req, res) {
         }
       }
       if (r.toolCalls && r.toolCalls.length) {
+        r.toolCalls = serialDesktopCalls(r.toolCalls);
         if (r.text && r.text.trim()) send(res, { type: "thinking", data: { text: stripCode(String(r.text).trim()).slice(0, 600) } });
         messages.push({ role: "assistant", content: r.text || "", tool_calls: r.toolCalls });
         for (const tc of r.toolCalls) {
@@ -38440,6 +38461,7 @@ async function handler(req, res) {
       if (toolMode && finalText && !verified && step < MAX_STEPS - 1) {
         const v = await llm([...messages, { role: "assistant", content: finalText }, { role: "system", content: "Yukar\u0131daki g\xF6rev TAM olarak tamamland\u0131 m\u0131? Yan\u0131t SADECE 'TAMAM' ya da 'EKSIK: <k\u0131sa a\xE7\u0131klama>' olsun. Eksikse gereken ara\xE7 \xE7a\u011Fr\u0131lar\u0131n\u0131 da \xFCret." }], { tools: TOOLS, max_tokens: 800 });
         if (v.toolCalls && v.toolCalls.length) {
+          v.toolCalls = serialDesktopCalls(v.toolCalls);
           messages.push({ role: "assistant", content: v.text || "", tool_calls: v.toolCalls });
           send(res, { type: "verify", data: { ok: false, output: "Eksik bulundu, tamamlan\u0131yor\u2026" } });
           for (const tc of v.toolCalls) {
