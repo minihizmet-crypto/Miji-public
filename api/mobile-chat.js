@@ -1,7 +1,10 @@
+import { hasImages, streamVision } from "./_mobile-vision.js";
+
+// Mini AI mobil sohbet proxy (SSE). Vercel Hobby, commit yazarı takım üyesi değilse dağıtımı BLOCKED yapar; bu dosyayı değiştiren commit hesabın kimliğiyle atılmalı.
 const buckets = new Map();
 const WINDOW = 60_000;
 const LIMIT = 20;
-const MAX_BODY = 160 * 1024;
+const MAX_BODY = 4 * 1024 * 1024; // görselli (ödev fotoğrafı) istekler için; Vercel gövde sınırı 4,5 MB
 const MAX_TOKENS = 8192;
 
 function clientIp(req) {
@@ -49,11 +52,38 @@ export default async function handler(req, res) {
   const contentLength = Number(req.headers?.["content-length"] || 0);
   if (contentLength > MAX_BODY) return res.status(413).set(cors).json({ error: "Request too large." });
 
-  const key = getKey();
-  if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
-
   const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-40) : [];
   if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
+
+  // Görselli istek (ödev fotoğrafı vb.): görsel okuyabilen modele git (Gemini → NVIDIA vision).
+  // Başlıklar hemen gönderilir ve 8 sn'de bir ": ping" yazılır: model uzun düşünürken bağlantı sessiz kalıp kopmasın/donmuş görünmesin.
+  if (hasImages(messages)) {
+    res.writeHead(200, { ...cors, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    res.write(": baslandi\n\n");
+    const ping = setInterval(() => {
+      try {
+        res.write(": ping\n\n");
+      } catch {
+        /* bağlantı kapandı */
+      }
+    }, 8000);
+    let ok = false;
+    try {
+      ok = await streamVision(messages, (chunk) => res.write(chunk));
+    } catch {
+      ok = false;
+    } finally {
+      clearInterval(ping);
+    }
+    if (!ok) {
+      const msg = "\n\nGörsel okuyan model şu an yanıt vermedi, birkaç saniye sonra tekrar dene.";
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: msg } }] })}\n\ndata: [DONE]\n\n`);
+    }
+    return res.end();
+  }
+
+  const key = getKey();
+  if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
 
   try {
     const call = (withMax) =>
