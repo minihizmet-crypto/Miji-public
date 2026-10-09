@@ -37841,6 +37841,8 @@ var desiredId = null;
 var currentRes = null;
 var announced = false;
 var lastShot = null;
+var desktopObserved = false;
+var desktopNeedsScreenshot = false;
 function announceSandbox() {
   if (currentRes && !announced && activeId) {
     send(currentRes, { type: "sandbox", data: { id: activeId } });
@@ -38012,6 +38014,12 @@ async function runDesktop(name, args, res) {
   const t0 = Date.now();
   let out = "";
   try {
+    const coordinateAction = ["desktop_click", "desktop_type", "desktop_key", "desktop_scroll"].includes(name);
+    if (coordinateAction && (!desktopObserved || desktopNeedsScreenshot)) {
+      out = "REDDEDİLDİ: Bu eylem için önce güncel ekran görüntüsünün görsel analizi gerekir. desktop_screenshot al, analizi bekle ve yalnızca görünen hedefe göre tekrar dene.";
+      send(res, { type: "tool_result", data: { name, output: out, error: true } });
+      return out;
+    }
     if (name === "desktop_screenshot") {
       const img = await desktopScreenshotB64(s);
       const size = await s.commands.run(D("xrandr | grep -oE '[0-9]{3,4}x[0-9]{3,4}' | head -1"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
@@ -38019,6 +38027,8 @@ async function runDesktop(name, args, res) {
       send(res, { type: "desktop_screenshot", data: { image: lastShot, screen: size || "1024x768", label: "Ubuntu masa\xFCst\xFC" } });
       const wins = await s.commands.run(D('xdotool search --onlyvisible --name "." 2>/dev/null | while read w; do xdotool getwindowname $w 2>/dev/null; done | sort -u | head -20'), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
       const analysis = await analyzeScreen(img, size || "1024x768");
+      desktopObserved = analysis.provider === "vision";
+      desktopNeedsScreenshot = !desktopObserved;
       send(res, { type: "desktop_analysis", data: { text: analysis.text, provider: analysis.provider, error: analysis.err || undefined } });
       out = `Görsel ekran analizi (${analysis.provider}): ${analysis.text}\nEkran: ${size || "1024x768"}. Açık pencereler: ${wins || "(yok)"}`;
     } else if (name === "desktop_click") {
@@ -38034,6 +38044,8 @@ async function runDesktop(name, args, res) {
         await s.commands.run(D(`xdotool mousemove --sync ${x} ${y} && xdotool click --clearmodifiers ${code}`), { timeoutMs: 15e3 });
       }
       await sleep(350);
+      desktopObserved = false;
+      desktopNeedsScreenshot = true;
       const pointer = await s.commands.run(D("xdotool getmouselocation --shell"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
       out = `(${x},${y}) noktasına ${btn} tıklandı; ekran ${maxX}x${maxY}. İmleç: ${pointer || "okunamadı"}. Tıklama etkisini doğrulamak için ekran görüntüsü al.`;
     } else if (name === "desktop_type") {
@@ -38041,6 +38053,8 @@ async function runDesktop(name, args, res) {
       const before = await s.commands.run(D("xdotool getwindowfocus getwindowname"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
       await s.commands.run(D(`xdotool type --clearmodifiers --delay 15 -- ${sq(txt)}`), { timeoutMs: 6e4 });
       await sleep(250);
+      desktopObserved = false;
+      desktopNeedsScreenshot = true;
       const after = await s.commands.run(D("xdotool getwindowfocus getwindowname"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
       out = `Yazma komutu tamamlandı (${txt.length} karakter); odak penceresi: ${after || "bilinmiyor"}${before && before !== after ? ` (önce: ${before})` : ""}. Yazının alana girdiğini doğrulamak için ekran görüntüsü al.`;
     } else if (name === "desktop_key") {
@@ -38048,12 +38062,16 @@ async function runDesktop(name, args, res) {
       if (!/^[A-Za-z0-9+_-]{1,80}$/.test(keys)) throw new Error("geçersiz tuş adı");
       await s.commands.run(D(`xdotool key --clearmodifiers ${keys}`), { timeoutMs: 15e3 });
       await sleep(350);
+      desktopObserved = false;
+      desktopNeedsScreenshot = true;
       const focus = await s.commands.run(D("xdotool getwindowfocus getwindowname"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
       out = `Tuş komutu gönderildi: ${keys}; odak penceresi: ${focus || "bilinmiyor"}. İşlemin sonucunu doğrulamak için ekran görüntüsü al.`;
     } else if (name === "desktop_scroll") {
       const dir = String(args.direction || "down") === "up" ? 4 : 5;
       const amt = Math.max(1, Math.min(20, Math.round(Number(args.amount) || 3)));
       await s.commands.run(D(`xdotool click --repeat ${amt} ${dir}`), { timeoutMs: 15e3 });
+      desktopObserved = false;
+      desktopNeedsScreenshot = true;
       out = `${amt} ad\u0131m ${dir === 4 ? "yukar\u0131" : "a\u015Fa\u011F\u0131"} kayd\u0131r\u0131ld\u0131.`;
     } else if (name === "desktop_open") {
       const target = String(args.target || "");
@@ -38065,11 +38083,15 @@ async function runDesktop(name, args, res) {
         out = `A\xE7\u0131ld\u0131: ${target}`;
       }
       await sleep(6e3);
+      desktopObserved = false;
+      desktopNeedsScreenshot = true;
     } else if (name === "desktop_launch") {
       const app = String(args.app || "");
       const uri = args.uri ? " " + sq(String(args.uri)) : "";
       const r = await s.commands.run(D(`nohup ${app}${uri} >/tmp/launch-${app.replace(/[^a-z0-9]/gi, "_")}.log 2>&1 &`), { timeoutMs: 15e3 }).catch((e) => ({ stderr: String(e?.message || e) }));
       await sleep(4e3);
+      desktopObserved = false;
+      desktopNeedsScreenshot = true;
       const pid = await s.commands.run(D(`pgrep -f ${sq(app)} | head -1`), { timeoutMs: 8e3 }).then((x) => String(x.stdout || "").trim()).catch(() => "");
       out = `Uygulama ba\u015Flat\u0131ld\u0131: ${app}${pid ? ` (PID ${pid})` : " (\u26A0 \xE7al\u0131\u015Fan s\xFCre\xE7 bulunamad\u0131)"}` + (r?.stderr ? ` | ${String(r.stderr).slice(0, 120)}` : "");
     } else if (name === "desktop_windows") {
