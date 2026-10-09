@@ -37674,7 +37674,7 @@ var send = (res, obj) => {
 var TOOLS = [
   { type: "function", function: { name: "run_command", description: "Masa\xFCst\xFC Linux'ta komut \xE7al\u0131\u015Ft\u0131r\u0131r. \u0130nternetten \u0130ND\u0130RME yapamaz (wget/apt/pip/npm/git clone engelli); sadece g\xF6r\xFCnt\xFCleme serbest.", parameters: { type: "object", properties: { command: { type: "string" }, cwd: { type: "string" } }, required: ["command"] } } },
   { type: "function", function: { name: "write_file", description: "Dosya olu\u015Fturur veya \xFCzerine yazar.", parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } } },
-  { type: "function", function: { name: "edit_file", description: "Var olan dosyada bir metni ba\u015Fka bir metinle de\u011Fi\u015Ftirir.", parameters: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" } }, required: ["path", "find", "replace"] } } },
+  { type: "function", function: { name: "edit_file", description: "Önce oku. Var olan dosyada benzersiz metin bloğunu değiştirir; eşleşme birden fazlaysa daha geniş bağlam seç.", parameters: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" } }, required: ["path", "find", "replace"] } } },
   { type: "function", function: { name: "read_file", description: "Dosya okur.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } } },
   { type: "function", function: { name: "list_directory", description: "Dizin listeler.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } } },
   { type: "function", function: { name: "web_search", description: "\u0130nternette arama yapar (terminalden curl ile DuckDuckGo). Sonu\xE7lar\u0131 ba\u015Fl\u0131k+link+\xF6zet olarak d\xF6nd\xFCr\xFCr. Ara\u015Ft\u0131rma/soru i\xE7in \xF6nce bunu kullan.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
@@ -37993,33 +37993,38 @@ async function runDesktop(name, args, res) {
       lastShot = `data:image/png;base64,${img}`;
       send(res, { type: "desktop_screenshot", data: { image: lastShot, screen: size || "1024x768", label: "Ubuntu masa\xFCst\xFC" } });
       const wins = await s.commands.run(D('xdotool search --onlyvisible --name "." 2>/dev/null | while read w; do xdotool getwindowname $w 2>/dev/null; done | sort -u | head -20'), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
-      const a = await analyzeScreen(img);
-      if (a.detections && a.detections.length) send(res, { type: "desktop_detection", data: { detections: a.detections } });
-      const aErr = a.text ? null : a.err || "bo\u015F yan\u0131t";
-      send(res, { type: "desktop_analysis", data: a.text ? { text: a.text, provider: a.provider } : { text: "(g\xF6rsel analiz yap\u0131lamad\u0131)", error: aErr } });
-      const detTxt = a.detections && a.detections.length ? "\nRoboflow tespitleri: " + a.detections.map((d) => `${d.class}(${d.x},${d.y} %${d.conf})`).join(", ") : "";
-      out = `Ekran analizi${a.provider ? ` (${a.provider})` : ""}${aErr ? " [HATA: " + aErr + "]" : ""}:
-${a.text || "(model g\xF6rsel analiz yapamad\u0131)"}${detTxt}
-
-Ekran: ${size || "1024x768"}. A\xE7\u0131k pencereler:
+      send(res, { type: "desktop_analysis", data: { text: "Ekran görüntüsü ajanın görsel incelemesine eklendi.", provider: "model-vision" } });
+      out = `Ekran görüntüsü ajana görsel olarak iletildi. Ekran: ${size || "1024x768"}. Açık pencereler:
 ${wins || "(yok)"}`;
     } else if (name === "desktop_click") {
-      const x = Math.round(Number(args.x) || 0), y = Math.round(Number(args.y) || 0);
+      const size = await s.commands.run(D("xrandr | grep -oE '[0-9]{3,4}x[0-9]{3,4}' | head -1"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
+      const [, sw, sh] = size.match(/(\d+)x(\d+)/) || [];
+      const maxX = Math.max(1, Number(sw) || 1024), maxY = Math.max(1, Number(sh) || 768);
+      const x = Math.max(0, Math.min(maxX - 1, Math.round(Number(args.x) || 0)));
+      const y = Math.max(0, Math.min(maxY - 1, Math.round(Number(args.y) || 0)));
       const btn = String(args.button || "left");
-      if (btn === "double") await s.commands.run(D(`xdotool mousemove --sync ${x} ${y} && xdotool click --repeat 2 1`), { timeoutMs: 15e3 });
+      if (btn === "double") await s.commands.run(D(`xdotool mousemove --sync ${x} ${y} && xdotool click --repeat 2 --delay 120 1`), { timeoutMs: 15e3 });
       else {
         const code = btn === "right" ? 3 : btn === "middle" ? 2 : 1;
-        await s.commands.run(D(`xdotool mousemove --sync ${x} ${y} && xdotool click ${code}`), { timeoutMs: 15e3 });
+        await s.commands.run(D(`xdotool mousemove --sync ${x} ${y} && xdotool click --clearmodifiers ${code}`), { timeoutMs: 15e3 });
       }
-      out = `(${x},${y}) noktas\u0131na ${btn} t\u0131kland\u0131.`;
+      await sleep(350);
+      const pointer = await s.commands.run(D("xdotool getmouselocation --shell"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
+      out = `(${x},${y}) noktasına ${btn} tıklandı; ekran ${maxX}x${maxY}. İmleç: ${pointer || "okunamadı"}. Tıklama etkisini doğrulamak için ekran görüntüsü al.`;
     } else if (name === "desktop_type") {
       const txt = String(args.text ?? "");
-      await s.commands.run(D(`xdotool type --delay 40 -- ${sq(txt)}`), { timeoutMs: 6e4 });
-      out = `Yaz\u0131ld\u0131: ${txt.slice(0, 120)}`;
+      const before = await s.commands.run(D("xdotool getwindowfocus getwindowname"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
+      await s.commands.run(D(`xdotool type --clearmodifiers --delay 15 -- ${sq(txt)}`), { timeoutMs: 6e4 });
+      await sleep(250);
+      const after = await s.commands.run(D("xdotool getwindowfocus getwindowname"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
+      out = `Yazma komutu tamamlandı (${txt.length} karakter); odak penceresi: ${after || "bilinmiyor"}${before && before !== after ? ` (önce: ${before})` : ""}. Yazının alana girdiğini doğrulamak için ekran görüntüsü al.`;
     } else if (name === "desktop_key") {
       const keys = String(args.keys || "Return");
-      await s.commands.run(D(`xdotool key ${keys}`), { timeoutMs: 15e3 });
-      out = `Tu\u015Fa bas\u0131ld\u0131: ${keys}`;
+      if (!/^[A-Za-z0-9+_-]{1,80}$/.test(keys)) throw new Error("geçersiz tuş adı");
+      await s.commands.run(D(`xdotool key --clearmodifiers ${keys}`), { timeoutMs: 15e3 });
+      await sleep(350);
+      const focus = await s.commands.run(D("xdotool getwindowfocus getwindowname"), { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").trim()).catch(() => "");
+      out = `Tuş komutu gönderildi: ${keys}; odak penceresi: ${focus || "bilinmiyor"}. İşlemin sonucunu doğrulamak için ekran görüntüsü al.`;
     } else if (name === "desktop_scroll") {
       const dir = String(args.direction || "down") === "up" ? 4 : 5;
       const amt = Math.max(1, Math.min(20, Math.round(Number(args.amount) || 3)));
@@ -38091,12 +38096,17 @@ async function runTool(name, args, res) {
       } else {
         const find = String(args.find ?? "");
         if (!existed) throw new Error(`dosya yok: ${path}`);
-        if (!before.includes(find)) throw new Error("aranan metin dosyada bulunamad\u0131");
+        if (!find) throw new Error("aranan metin boş olamaz");
+        const matches = before.split(find).length - 1;
+        if (!matches) throw new Error("aranan metin dosyada bulunamadı");
+        if (matches !== 1) throw new Error(`aranan metin ${matches} kez bulundu; yalnızca bir kez eşleşen daha geniş bağlam seç`);
         after = before.replace(find, String(args.replace ?? ""));
         await s.files.write(path, after);
       }
+      const saved = String(await s.files.read(path));
+      if (saved !== after) throw new Error("dosyaya yazılan içerik geri okununca eşleşmedi");
       const d = lineDiff(before, after);
-      out = `${name === "write_file" ? "yaz\u0131ld\u0131" : "d\xFCzenlendi"}: ${path} (+${d.added} -${d.removed})`;
+      out = `${name === "write_file" ? "yazıldı" : "düzenlendi"}: ${path} (+${d.added} -${d.removed})`;
       if (!existed) send(res, { type: "file_created", data: { path, content: after.slice(0, 2e4), lines: after.split("\n").length } });
       else send(res, { type: "file_edited", data: { path, diffRows: d.rows, added: d.added, removed: d.removed } });
     } else if (name === "read_file") {
@@ -38215,8 +38225,17 @@ async function publishSite(html, host) {
     return null;
   }
 }
-function feedShot(_messages) {
+function feedShot(messages) {
+  if (!lastShot) return;
+  const image = lastShot;
   lastShot = null;
+  messages.push({
+    role: "user",
+    content: [
+      { type: "text", text: "Güncel masaüstü ekran görüntüsü. Görselde gerçekten görünen öğeleri incele; görünmeyen metin veya sonuçları varsayma." },
+      { type: "image_url", image_url: { url: image } }
+    ]
+  });
 }
 var STATE_PATH = "/tmp/mini-agent-state.json";
 function stripImages(messages) {
@@ -38306,7 +38325,12 @@ async function handler(req, res) {
       }
     }
     const userContent = imgs.length ? task + imgNote : task;
-    const messages = [{ role: "system", content: SYS }, ...hist, { role: "user", content: userContent }];
+    const messages = [
+      { role: "system", content: SYS },
+      { role: "system", content: "Masaüstü doğrulama kuralı: screenshot aracından gelen görseli doğrudan incele. Roboflow nesne tespitini arayüz veya OCR kanıtı sayma. Tıklama/yazma/Enter komutunun çalışması hedefin tuttuğunu kanıtlamaz; her eylemden sonra yeni ekran görüntüsündeki görünür sonucu kontrol et. Sonuçlar görünmüyorsa arama/işlem başarılı deme ve içerik uydurma; belirsizliği açıkça belirt. Küçük hedeflerde görseldeki kontrolün merkezine tıkla, başarısızsa son görüntüye göre bir kez düzelt. Dosya işi: önce mevcut dosyayı oku, yalnızca istenen bölgeyi değiştir; mevcut dosyanın tamamını bilmeden üzerine yazma. Yazma/düzenleme sonrasında dosyayı geri oku ve diff'i doğrula. Yapılmayan veya başarıyla geri okunmayan değişikliği tamamlandı diye sunma; kod çalıştırdığını söylemeden önce gerçekten çalıştır." },
+      ...hist,
+      { role: "user", content: userContent }
+    ];
     const toolMode = toolModeNow;
     let lastProviderErr = "";
     let lastToolOut = "";
