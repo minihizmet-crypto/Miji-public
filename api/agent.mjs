@@ -38480,6 +38480,11 @@ async function handler(req, res) {
         continue;
       }
       finalText = toolMode ? stripCode(r.text || "") : r.text || "";
+      if (toolMode && desktopNeedsScreenshot) {
+        messages.push({ role: "system", content: "Son masaüstü eylemi henüz doğrulanmadı. Tamamlandı diye cevap verme; önce desktop_screenshot çağır, görsel analizde sonuç görünüyorsa ancak sonra devam et." });
+        finalText = "";
+        continue;
+      }
       if (toolMode && finalText && !verified && step < MAX_STEPS - 1) {
         const v = await llm([...messages, { role: "assistant", content: finalText }, { role: "system", content: "Yukar\u0131daki g\xF6rev TAM olarak tamamland\u0131 m\u0131? Yan\u0131t SADECE 'TAMAM' ya da 'EKSIK: <k\u0131sa a\xE7\u0131klama>' olsun. Eksikse gereken ara\xE7 \xE7a\u011Fr\u0131lar\u0131n\u0131 da \xFCret." }], { tools: TOOLS, max_tokens: 800 });
         if (v.toolCalls && v.toolCalls.length) {
@@ -38566,7 +38571,9 @@ async function handler(req, res) {
       } catch (_) {
       }
     }
-    if (!finalText) {
+    if (toolMode && desktopNeedsScreenshot) {
+      finalText = "Son masaüstü eylemi yeni ekran görüntüsüyle doğrulanamadı. İşlem tamamlandı olarak bildirilmedi.";
+    } else if (!finalText) {
       if (lastToolOut && lastToolOut.replace(/\s/g, "").length > 20) {
         finalText = lastToolOut.trim().slice(0, 1500);
       } else {
