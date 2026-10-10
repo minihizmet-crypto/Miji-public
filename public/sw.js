@@ -1,5 +1,5 @@
 /* Mini AI Service Worker — PWA kurulumu için */
-const CACHE = "miniai-v2";
+const CACHE = "miniai-v3";
 const CORE = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/mini-favicon.png"];
 
 self.addEventListener("install", (ev) => {
