@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { getCredits, isUnlimited, setUnlimited, initDemoCredits, addCredits, isProCampaignActive, getCampaignCountdown, getVideoQuota, recordVideoGeneration } from "@/lib/credits";
+import { getCredits, isUnlimited, setUnlimited, initDemoCredits, addCredits, isProCampaignActive, getVideoQuota, recordVideoGeneration } from "@/lib/credits";
 import { getUserMemory, appendUserMemory, buildMemoryPrompt, getMemoryKey } from "@/lib/memory";
 import { getTokenState, recordTokenUsage, showQuotaExhaustedToast } from "@/lib/tokens";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
