@@ -1,53 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Monitor, Smartphone } from "lucide-react";
-
-const RELEASE_AT = new Date("2026-11-05T21:31:00+03:00").getTime();
-
-function getRemaining() {
-  return Math.max(0, RELEASE_AT - Date.now());
-}
-
-function Countdown() {
-  const [remaining, setRemaining] = useState(getRemaining);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setRemaining(getRemaining()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const parts = useMemo(() => {
-    const total = Math.floor(remaining / 1000);
-    return {
-      days: Math.floor(total / 86400),
-      hours: Math.floor((total % 86400) / 3600),
-      minutes: Math.floor((total % 3600) / 60),
-      seconds: total % 60,
-    };
-  }, [remaining]);
-
-  return (
-    <div className="mt-4 flex items-center justify-center gap-2 sm:gap-3">
-      {[
-        [parts.days, "gün"],
-        [parts.hours, "saat"],
-        [parts.minutes, "dakika"],
-        [parts.seconds, "saniye"],
-      ].map(([value, label], index) => (
-        <div key={label} className="flex items-center gap-2 sm:gap-3">
-          <div className="min-w-[58px] text-center sm:min-w-[72px]">
-            <div className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              {String(value).padStart(2, "0")}
-            </div>
-            <div className="mt-0.5 text-[9px] text-muted-foreground sm:text-[10px]">
-              {label}
-            </div>
-          </div>
-          {index < 3 && <span className="text-muted-foreground/40">:</span>}
-        </div>
-      ))}
-    </div>
-  );
-}
+import { useEffect, useState } from "react";
+import { Monitor, Smartphone } from "lucide-react";
 
 export default function Landing() {
   const [mounted, setMounted] = useState(false);
@@ -80,16 +32,7 @@ export default function Landing() {
               Daha sade, daha güçlü ve Mini'nin yeni deneyimine uygun bir arayüz
               üzerinde çalışıyoruz. Mobil ve masaüstü uygulamalarımız da geliyor.
             </p>
-
-            <div className="mx-auto mt-5 w-full max-w-md">
-              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                <CalendarClock className="h-3.5 w-3.5" />
-                Yayına kalan süre
-              </div>
-              <Countdown />
-            </div>
-
-            <div className="mx-auto mt-5 w-full max-w-[260px] sm:max-w-[285px]">
+<div className="mx-auto mt-5 w-full max-w-[260px] sm:max-w-[285px]">
               <div className="mb-2 text-xs text-muted-foreground">
                 Mobil arayüzümüz
               </div>
@@ -120,7 +63,7 @@ export default function Landing() {
             </div>
 
             <p className="mt-3 text-[10px] text-muted-foreground/70">
-              Yaklaşık 1 ay sonra yeni Mini deneyimiyle buradayız.
+              Yeni Mini deneyimi üzerinde çalışmaya devam ediyoruz.
             </p>
           </div>
         </section>
