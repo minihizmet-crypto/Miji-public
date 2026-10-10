@@ -91,9 +91,23 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   const [copied, setCopied] = useState(false);
   const [userCopied, setUserCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isGlobalMuted, setIsGlobalMuted] = useState(() => typeof window !== "undefined" && localStorage.getItem("mini_ai_muted") === "1");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editText, setEditText] = useState(m.chat || "");
+
+  useEffect(() => {
+    const handleMuteChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ muted?: boolean }>).detail;
+      setIsGlobalMuted(Boolean(detail?.muted));
+      if (detail?.muted) {
+        stopNeuralSpeech();
+        setIsSpeaking(false);
+      }
+    };
+    window.addEventListener("mini:mute-changed", handleMuteChange);
+    return () => window.removeEventListener("mini:mute-changed", handleMuteChange);
+  }, []);
 
   const hasMultiFiles = m.projectFiles && m.projectFiles.length > 0;
   const hasSql = m.databaseQueries && m.databaseQueries.length > 0;
@@ -179,6 +193,10 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   };
 
   const handleToggleSpeak = async () => {
+    if (isGlobalMuted) {
+      toast.info("Ses kapalı. Üstteki ses düğmesinden açabilirsin.");
+      return;
+    }
     if (isSpeaking) {
       stopNeuralSpeech();
       setIsSpeaking(false);
@@ -457,7 +475,6 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   }
 
   // ── 2. ASİSTAN / YAPAY ZEKA MESAJI ──
-  const thoughtDuration = m.thoughtDuration || 13;
   const toolFiles = m.projectFiles || [];
 
   return (
@@ -489,7 +506,6 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         {thoughtContent && (
           <details className="text-xs group">
             <summary className="cursor-pointer select-none inline-flex items-center gap-1.5 text-neutral-500 hover:text-neutral-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors font-medium text-[13.5px] py-0.5">
-              <span>{thoughtDuration} saniye düşünüldü</span>
               <ChevronDown className="w-3.5 h-3.5 text-neutral-400 group-open:rotate-180 transition-transform duration-200" />
             </summary>
             <div className="relative mt-2 pl-4 border-l-2 border-neutral-300 dark:border-zinc-700 text-neutral-600 dark:text-zinc-300 text-[13px] leading-relaxed">
