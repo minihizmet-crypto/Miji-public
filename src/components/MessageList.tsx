@@ -23,20 +23,6 @@ export type MessageListProps = {
 };
 
 export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, attachments, onRemoveAttachment, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  useEffect(() => {
-    if (!isLoading) {
-      setElapsedSeconds(0);
-      return;
-    }
-    const start = Date.now();
-    const interval = setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - start) / 1000));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isLoading]);
-
   if (messages.length === 0) {
     return (
       <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-8 px-4 select-none">
