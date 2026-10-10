@@ -7,6 +7,15 @@ const LIMIT = 20;
 const MAX_BODY = 4 * 1024 * 1024; // görselli (ödev fotoğrafı) istekler için; Vercel gövde sınırı 4,5 MB
 const MAX_TOKENS = 8192;
 
+// İstemcinin model adını sağlayıcı modeline çevir. PolarGrid'de test edilmiş tek model
+// qwen-3.8-27b'dir (web chat.js'te de fast/pro/joy hep bunu kullanır); kalite farkı
+// istemcinin sistem mesajındaki model/çaba promptlarından gelir. Bilinmeyen ad varsayılana düşer.
+const MODEL_MAP = {
+  fast: "qwen-3.8-27b",
+  joy: "qwen-3.8-27b",
+  pro: "qwen-3.8-27b",
+};
+
 function clientIp(req) {
   return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
 }
@@ -85,38 +94,67 @@ export default async function handler(req, res) {
   const key = getKey();
   if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
 
+  // "pro" seçimi önce hcnsec (glm-5.3) sağlayıcısına gider; anahtar yoksa/hata verirse PolarGrid yedekler.
+  const hcnKey = String(process.env.HCN_SEC_API_KEY || "").trim();
+  const wantPro = String(req.body?.model || "").trim() === "pro";
+  const upstreamModel = MODEL_MAP[String(req.body?.model || "").trim()] || "qwen-3.8-27b";
+
+  const makeCall = (provider, withMax) =>
+    provider === "hcnsec"
+      ? fetch("https://api.hcnsec.cn/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+            Authorization: `Bearer ${hcnKey}`,
+          },
+          body: JSON.stringify({
+            model: "glm-5.3",
+            messages,
+            stream: true,
+            ...(withMax ? { max_tokens: MAX_TOKENS } : {}),
+          }),
+        })
+      : fetch("https://api.polargrid.ai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model: upstreamModel,
+            messages,
+            stream: true,
+            ...(withMax ? { max_tokens: MAX_TOKENS } : {}),
+          }),
+        });
+
+  // Sıra: pro + hcnsec anahtarı varsa hcnsec → PolarGrid; aksi halde doğrudan PolarGrid.
+  const chain = wantPro && hcnKey ? ["hcnsec", "polargrid"] : ["polargrid"];
+  let upstream = null;
+  let lastDetail = "";
+  for (const provider of chain) {
+    let attempt = await makeCall(provider, true);
+    // Sağlayıcı max_tokens parametresini reddederse onsuz tekrar dene.
+    if ((attempt.status === 400 || attempt.status === 422) && attempt.body) {
+      attempt = await makeCall(provider, false);
+    }
+    if (attempt.ok && attempt.body) {
+      upstream = attempt;
+      break;
+    }
+    lastDetail = await attempt.text().catch(() => "");
+  }
+
+  if (!upstream) {
+    return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({
+      error: "Upstream request failed.",
+      detail: lastDetail.slice(0, 500),
+    });
+  }
+
   try {
-    const call = (withMax) =>
-      fetch("https://api.polargrid.ai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model: "qwen-3.8-27b",
-          messages,
-          stream: true,
-          ...(withMax ? { max_tokens: MAX_TOKENS } : {}),
-        }),
-      });
-
-    // Uzun cevaplar yarıda kesilmesin diye max_tokens veriyoruz; sağlayıcı parametreyi reddederse onsuz tekrar dene.
-    let upstream = await call(true);
-    if ((upstream.status === 400 || upstream.status === 422) && upstream.body) {
-      upstream = await call(false);
-    }
-
-    if (!upstream.ok || !upstream.body) {
-      const detail = await upstream.text().catch(() => "");
-      return res.status(upstream.status === 429 ? 429 : 502).set({ ...cors, "Content-Type": "application/json" }).json({
-        upstreamStatus: upstream.status,
-        error: "PolarGrid request failed.",
-        detail: detail.slice(0, 500),
-      });
-    }
-
     res.writeHead(200, {
       ...cors,
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -125,8 +163,6 @@ export default async function handler(req, res) {
     });
 
     const reader = upstream.body.getReader();
-    const decoder = new TextDecoder();
-    const encoder = new TextEncoder();
 
     while (true) {
       const { done, value } = await reader.read();
