@@ -6,12 +6,22 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import * as store from "./_store.js";
 
 // ---- Config (env-overridable) ----
+// Owner IP listesi env'den okunur. Varsayılan IP bir SIR DEĞİLDİR (tek başına yetki vermez,
+// bkz. gate(): adminOk artık checkAdmin ister); env tanımlanmadan silinirse OWNER_ONLY=1
+// modunda sahibin kendi sohbeti de 403 alacağı için varsayılan korunmuştur. Vercel'e OWNER_IPS
+// eklenip doğrulandıktan sonra bu varsayılan kaldırılabilir.
 const OWNER_IPS = new Set((process.env.OWNER_IPS || "84.51.9.83").split(",").map((s) => s.trim()).filter(Boolean));
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "ZLF7Jj7Epo2QVafF";
+// Gizli değerler YALNIZCA ortam değişkenlerinden gelir; kod içi varsayılan yoktur.
+// (Eskiden burada gömülü duran yönetici şifresi/API anahtarı ifşa olmuş sayılır ve yenilenmelidir.)
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "");
 // Raw 32-byte digest used for BOTH constant-time password compare and HMAC session signing.
+// Env tanımlı değilse admin yolu tamamen kapalıdır (fail-closed).
 const ADMIN_HASH = process.env.ADMIN_PASSWORD_HASH
   ? Buffer.from(String(process.env.ADMIN_PASSWORD_HASH), "hex")
-  : createHash("sha256").update(ADMIN_PASSWORD).digest();
+  : ADMIN_PASSWORD
+    ? createHash("sha256").update(ADMIN_PASSWORD).digest()
+    : null;
+if (!ADMIN_HASH) console.warn("[security] ADMIN_PASSWORD/ADMIN_PASSWORD_HASH tanimli degil - yonetici girisi kapali.");
 
 const GUEST_RATE_MIN = Number(process.env.GUEST_RATE_PER_MIN || 3);
 const GUEST_MAX_BODY = Number(process.env.GUEST_MAX_BODY_BYTES || 1024);
@@ -19,11 +29,11 @@ const OWNER_RATE_MIN = Number(process.env.OWNER_RATE_PER_MIN || 100000);
 // CLOSED mode: only owner IPs are ever allowed; every other request is scored and auto-banned.
 // Set OWNER_ONLY=0 to fall back to the API-key mode (owner + key-rate-limited guests).
 const OWNER_ONLY = (process.env.OWNER_ONLY || "1") !== "0";
-const BAN_RISK_THRESHOLD = 5;
+const BAN_RISK_THRESHOLD = Number(process.env.BAN_RISK_THRESHOLD || 5);
 const WINDOW_MS = 60_000;
 
 // ---- API key auth: every non-owner request must carry a valid key (x-api-key or Bearer) ----
-const API_KEYS = (process.env.API_KEYS || "mk_6LVtmuCgD9YiGG_PSw_VGw").split(",").map((s) => s.trim()).filter(Boolean);
+const API_KEYS = (process.env.API_KEYS || "").split(",").map((s) => s.trim()).filter(Boolean);
 const API_KEY_RATE_MIN = Number(process.env.API_KEY_RATE_PER_MIN || 30);
 const KEY_MAX_BODY = Number(process.env.KEY_MAX_BODY_BYTES || GUEST_MAX_BODY);
 function apiKeyOk(req) {
@@ -57,8 +67,9 @@ export function getClientIp(req) {
 
 // ---- Admin authentication: header x-admin:<password> OR bearer session token ----
 function day() { return Math.floor(Date.now() / 86_400_000); }
-export function mintAdminToken(ip) { return `${ip}.${day()}.${hex(hmac(ADMIN_HASH, `${ip}:${day()}`))}`; }
+export function mintAdminToken(ip) { return ADMIN_HASH ? `${ip}.${day()}.${hex(hmac(ADMIN_HASH, `${ip}:${day()}`))}` : ""; }
 export function verifyAdminToken(req, ip) {
+  if (!ADMIN_HASH) return false;
   const auth = String(req.headers?.["authorization"] || "");
   if (!auth.toLowerCase().startsWith("bearer ")) return false;
   const tok = auth.slice(7).trim();
@@ -69,6 +80,7 @@ export function verifyAdminToken(req, ip) {
   return false;
 }
 export function checkAdmin(req, ip) {
+  if (!ADMIN_HASH) return false;
   const pw = req.headers?.["x-admin"] || req.body?.adminPassword || req.body?.password;
   if (typeof pw === "string" && pw && safeEqualBuff(sha256(pw), ADMIN_HASH)) return true;
   return verifyAdminToken(req, ip);
@@ -88,9 +100,15 @@ function rlOk(key, limit) {
 
 // ---- Attack pattern detection (SQLi, XSS, traversal, injection) ----
 const ATTACK_RE = /(union\s+(all\s+)?select|\bdrop\s+(table|database|schema|column)|\binformation_schema\b|pg_catalog|sqlite_master|\bexec\s*\(|['"]\s*--|;\s*--|xp_cmdshell|pg_sleep|sleep\s*\(\s*\d{3,}|\bor\b\s+\d+\s*=\s*\d+|[/][*][*][/]|<\/script|\bon\w+\s*=|javascript:|data:\s*text[/]html|eval\s*\(|\binput\b[^<]*autofocus|\.\.[/\\]|(\$|%24)\{|\btry\s*\{|\bWAITFOR\b|@@version|into[\s]*(out)?file\b|load_file\s*\(|benchmark\s*\(|char\s*\(|\.\.[%][0-9a-f]{2})/i;
+// Kullanıcı serbest metni taşıyan sohbet uç noktalarında GÖVDE taranmaz: "2 or 3 = 3" gibi
+// sıradan cümleler geniş kalıplara takılıp risk biriktirip meşru kullanıcıyı banlardı
+// (kendi kendine DoS). Sohbette yalnızca URL ve başlıklar taranır; yürütme yüzeyleri için
+// gövde taraması sürer.
+const CHAT_BODY_PATHS = /\/api\/(chat|mobile-chat|agent|mobile-search)\b/;
 function attackDetect(req) {
+  const chatBody = CHAT_BODY_PATHS.test(String(req.url || ""));
   const s = [req.url, req.method].join(" ") + " " +
-    JSON.stringify(req.headers) + " " + JSON.stringify(req.body || {});
+    JSON.stringify(req.headers) + (chatBody ? "" : " " + JSON.stringify(req.body || {}));
   return ATTACK_RE.test(s.toLowerCase());
 }
 
@@ -110,11 +128,14 @@ export async function gate(req) {
   if (banned) return { allow: false, code: 403, message: "Access denied.", ip, owned: false, adminOk: false, banned: true };
 
   const owned = OWNER_IPS.has(ip);
-  // Owner IP is trusted and fully provisioned — bypass attack scan / rate / body limits.
+  // Owner IP sohbet için sınırsız erişim alır (attack scan / rate / body limitleri atlanır),
+  // ama YÖNETİCİ hakları (adminOk) artık yönetici şifresi ya da imzalı token gerektirir:
+  // taklit edilebilir bir başlık (X-Forwarded-For) tek başına yönetici yetkisi vermemeli.
   if (owned) {
     rlOk(`ip:${ip}`, OWNER_RATE_MIN);
-    await store.audit(ip, "access", "owner granted", "info");
-    return { allow: true, code: 200, message: "", ip, owned: true, adminOk: true, rateLimit: OWNER_RATE_MIN };
+    const adminOk = checkAdmin(req, ip);
+    await store.audit(ip, "access", adminOk ? "owner+admin granted" : "owner granted", "info");
+    return { allow: true, code: 200, message: "", ip, owned: true, adminOk, rateLimit: OWNER_RATE_MIN };
   }
 
   // CLOSED policy: the API is shut to everyone except owner IPs. Any non-owner request is

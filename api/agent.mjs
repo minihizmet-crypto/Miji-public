@@ -38305,10 +38305,40 @@ async function clearState() {
   } catch (_) {
   }
 }
+// ---- Kimliksiz uç nokta koruması: IP başına dakikalık istek sınırı + gövde boyu sınırı ----
+// /api/agent ücretli E2B masaüstü ve LLM kaynağı açıyor. İstemci kimlik doğrulaması göndermediği
+// için (uygulama 'anon' başlığı kullanır) anahtar zorunluluğu eklenmedi; toplu kota tüketimini
+// durduran sınır bu. Değerler env ile ayarlanabilir (AGENT_RATE_PER_MIN, AGENT_MAX_BODY_BYTES).
+const AGENT_RATE_WINDOW_MS = 60_000;
+const AGENT_RATE_PER_MIN = Number(process.env.AGENT_RATE_PER_MIN || 30);
+const AGENT_MAX_BODY_BYTES = Number(process.env.AGENT_MAX_BODY_BYTES || 4 * 1024 * 1024);
+const agentRateBuckets = new Map();
+function agentRateOk(ip) {
+  const now = Date.now();
+  const b = agentRateBuckets.get(ip);
+  if (!b || now - b.start > AGENT_RATE_WINDOW_MS) { agentRateBuckets.set(ip, { start: now, count: 1 }); return true; }
+  if (b.count >= AGENT_RATE_PER_MIN) return false;
+  b.count += 1;
+  if (agentRateBuckets.size > 5000) { const cut = now - AGENT_RATE_WINDOW_MS; for (const [k, v] of agentRateBuckets) if (v.start < cut) agentRateBuckets.delete(k); }
+  return true;
+}
+function agentClientIp(req) {
+  return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim().slice(0, 64) || "unknown";
+}
+
 async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Only POST is supported." });
+  }
+  // Gövde okunmadan önce sınırlar: kötüye kullanım reddedilir, istek hiç işlenmez.
+  if (!agentRateOk(agentClientIp(req))) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ error: "Rate limit exceeded." });
+  }
+  const agentBodyLen = Number(req.headers?.["content-length"] || 0);
+  if (Number.isFinite(agentBodyLen) && agentBodyLen > AGENT_MAX_BODY_BYTES) {
+    return res.status(413).json({ error: "Request too large." });
   }
   let body = "";
   for await (const c of req) body += c;
