@@ -68,6 +68,7 @@ import { WorkspaceSettingsDrawer } from "../components/WorkspaceSettingsDrawer";
 import { UserProfileMenuDrawer } from "../components/UserProfileMenuDrawer";
 import { SettingsModal } from "../components/SettingsModal";
 import { generateImageWithStableHorde } from "../lib/stableHordeService";
+import { stopNeuralSpeech } from "@/services/neuralVoiceService";
 
 const GOOGLE_CLIENT_ID = env.googleClientId;
 
@@ -341,7 +342,7 @@ export default function Index() {
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [credits, setCredits] = useState(getCredits());
-  const [campaignCountdown, setCampaignCountdown] = useState(() => getCampaignCountdown().formatted);
+  const [muted, setMuted] = useState(() => localStorage.getItem("mini_ai_muted") === "1");
   const [theme, setTheme] = useState<"light" | "dark">(() => (localStorage.getItem("mini_theme") as any) || "light");
   const [editing, setEditing] = useState(false);
   const [editedCode, setEditedCode] = useState("");
@@ -589,12 +590,21 @@ export default function Index() {
     return () => { clearTimeout(initialTimer); clearInterval(interval); };
   }, []);
 
+  const toggleMute = useCallback(() => {
+    setMuted((current) => {
+      const next = !current;
+      localStorage.setItem("mini_ai_muted", next ? "1" : "0");
+      window.dispatchEvent(new CustomEvent("mini:mute-changed", { detail: { muted: next } }));
+      if (next) stopNeuralSpeech();
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     initDemoCredits();
     setCredits(getCredits());
     const creditTimer = setInterval(() => {
       setCredits(getCredits());
-      setCampaignCountdown(getCampaignCountdown().formatted);
     }, 1000);
 
     // Giriş kapısı artık sayfa açılışında değil, gönderme anında açılıyor.
@@ -1610,8 +1620,7 @@ export default function Index() {
       let aiTextResponse = "";
       let lastUsageTotal: number | undefined;
       let providerReasoning = "";
-      const requestStartTime = Date.now();
-      let calculatedThoughtDuration = 1;
+
       let streamPlaceholderId: number | null = null;
       let streamActive = false;
 
@@ -1661,8 +1670,7 @@ export default function Index() {
             aiTextResponse = streamed.text || "";
             if (streamed.usage?.total) lastUsageTotal = streamed.usage.total;
             providerReasoning = streamed.reasoning || "";
-            calculatedThoughtDuration = Math.max(1, Math.round((Date.now() - requestStartTime) / 1000));
-            log("ai", `⚡ Yanıt akışla üretildi (${calculatedThoughtDuration}s).`);
+
           } catch (streamErr) {
             console.warn("Stream failed; fallback to normal.", streamErr);
             streamActive = false;
@@ -1677,8 +1685,7 @@ export default function Index() {
               aiTextResponse = providerResult.text;
               if (providerResult.usage?.total) lastUsageTotal = providerResult.usage.total;
               providerReasoning = providerResult.reasoning || "";
-              calculatedThoughtDuration = Math.max(1, Math.round((Date.now() - requestStartTime) / 1000));
-              log("ai", `⚡ Yanıt üretildi (${calculatedThoughtDuration}s).`);
+
             }
           } catch (e2) {
             console.warn("Direct provider failed; generate-site fallback...", e2);
@@ -1821,7 +1828,6 @@ export default function Index() {
         webSearchQuery: capturedWebQuery,
         webSearchSources: capturedWebSources,
         effort: opts?.effort || "Medium",
-        thoughtDuration: providerReasoning ? calculatedThoughtDuration : undefined,
         thought: providerReasoning || undefined,
         agentCandidates: allCandidates,
         siteEngine: isSiteOutput ? siteEngine : undefined,
@@ -1853,7 +1859,6 @@ export default function Index() {
           ...(processedFiles && processedFiles.length > 0 ? { projectFiles: processedFiles, projectApiKey: projApiKey } : {}),
           siteEngine: isSiteOutput ? siteEngine : undefined,
           thought: providerReasoning || msg.thought,
-          thoughtDuration: providerReasoning ? calculatedThoughtDuration : msg.thoughtDuration,
           webSearchQuery: capturedWebQuery,
           webSearchSources: capturedWebSources,
           effort: opts?.effort || "Medium",
