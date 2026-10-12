@@ -164,10 +164,38 @@ export default async function handler(req, res) {
 
     const reader = upstream.body.getReader();
 
+    // Akış içinde sağlayıcının `usage` alanı geçerse istemciye ayrı bir `usage` olayı olarak
+    // iletilir (günlük token kotası istemcide bu değerle düşülür). Sağlayıcı göndermezse
+    // istemci karakterden tahmin eder.
+    const decoder = new TextDecoder();
+    let tail = "";
+
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      res.write(Buffer.from(value));
+      const chunk = Buffer.from(value);
+      tail += decoder.decode(chunk, { stream: true });
+      let nl;
+      while ((nl = tail.indexOf("\n")) >= 0) {
+        const line = tail.slice(0, nl);
+        tail = tail.slice(nl + 1);
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const j = JSON.parse(payload);
+          // OpenAI biçiminde usage genelde son parçada üst düzeyde gelir; bazı sağlayıcılar
+          // choices[0].usage içine koyar. İkisini de tara.
+          const u = (j.usage && typeof j.usage === "object" ? j.usage : null) || (j.choices?.[0]?.usage && typeof j.choices[0].usage === "object" ? j.choices[0].usage : null);
+          if (u) {
+            res.write(`data: {"usage":${JSON.stringify(u)}}\n\n`);
+          }
+        } catch {
+          /* JSON değil: normal akış, dokunma */
+        }
+      }
+      res.write(chunk);
     }
 
     res.end();
