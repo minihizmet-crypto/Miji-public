@@ -37774,46 +37774,72 @@ var b64 = (u8) => {
   }
 };
 var sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+var LLM_LAT = {};
+function providersBySpeed(list) {
+  return [...list].sort((a, b) => (LLM_LAT[a.name] == null ? 1500 : LLM_LAT[a.name]) - (LLM_LAT[b.name] == null ? 1500 : LLM_LAT[b.name]));
+}
+// EN HIZLI KAZANIR: sağlayıcılar sırayla değil, gecikmesi en düşük olanlar ÖNCE ve PARALEL denenir.
+// İlk geçerli yanıt kullanılır, diğerleri iptal edilir. Böylece cevap süresi en yavaş sağlayıcıya
+// takılmaz (eskiden 150 sn'ye kadar bekliyordu).
 async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 2e4, providers = PROVIDERS } = {}) {
+  const list = providers.filter((p) => p.key());
+  if (!list.length) return { text: "", toolCalls: null, __err: "saglayici yok" };
   const errs = [];
-  for (const p of providers) {
-    const key = p.key();
-    if (!key) continue;
-    // Araç şemasını kabul etmeyen sağlayıcılar sessizce BOŞ yanıt döndürebiliyor; o durumda
-    // araçsız tekrar denenir (model tool_call'ı metin içinde de üretebilir).
-    for (const withTools of tools ? [true, false] : [false]) {
-      const ac = new AbortController();
-      const t = setTimeout(() => ac.abort(), timeoutMs);
-      try {
-        let r, j;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          r = await fetch(p.url, {
-            method: "POST",
-            headers: { "content-type": "application/json", Authorization: `Bearer ${key}` },
-            body: JSON.stringify({ model: p.model, messages, max_tokens, ...withTools ? { tools, tool_choice: "auto" } : {} }),
-            signal: ac.signal
-          });
-          j = await r.json().catch(() => ({}));
-          if (r.ok && j?.choices?.[0]) break;
-          if ((r.status === 429 || r.status >= 500) && attempt < 1) {
-            await sleep(1200);
-            continue;
-          }
-          break;
-        }
-        const m = r && r.ok ? j?.choices?.[0]?.message || {} : null;
-        const text = m ? String(m.content || m.reasoning_content || "") : "";
-        const toolCalls = m && Array.isArray(m.tool_calls) ? m.tool_calls : null;
-        if (m && (text.trim() || (toolCalls && toolCalls.length))) {
-          clearTimeout(t);
-          return { text, toolCalls, provider: p.name };
-        }
-        errs.push(`${p.name} HTTP ${r ? r.status : "?"}${withTools ? " aracli" : ""}${m ? " bos-yanit" : ""}`);
-      } catch (e) {
-        errs.push(`${p.name}: ${String(e?.message || e).slice(0, 80)}`);
-      } finally {
-        clearTimeout(t);
+  const ordered = providersBySpeed(list);
+
+  const attempt = async (p, withTools) => {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), timeoutMs);
+    const t0 = Date.now();
+    try {
+      const r = await fetch(p.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${p.key()}` },
+        body: JSON.stringify({ model: p.model, messages, max_tokens, ...withTools ? { tools, tool_choice: "auto" } : {} }),
+        signal: ac.signal
+      });
+      const j = await r.json().catch(() => ({}));
+      const m = r.ok ? j?.choices?.[0]?.message || {} : null;
+      const text = m ? String(m.content || m.reasoning_content || "") : "";
+      const toolCalls = m && Array.isArray(m.tool_calls) ? m.tool_calls : null;
+      if (m && (text.trim() || (toolCalls && toolCalls.length))) {
+        LLM_LAT[p.name] = Math.round((Date.now() - t0) * 0.5 + (LLM_LAT[p.name] || Date.now() - t0) * 0.5);
+        return { text, toolCalls, provider: p.name, __ac: ac };
       }
+      errs.push(`${p.name} HTTP ${r.status}${withTools ? " aracli" : ""}${m ? " bos" : ""}`);
+      return null;
+    } catch (e) {
+      errs.push(`${p.name}: ${String(e?.message || e).slice(0, 60)}`);
+      return null;
+    } finally {
+      clearTimeout(t);
+    }
+  };
+
+  // 2'li gruplar halinde yarış: önce en hızlı 2 sağlayıcı, olmazsa sonrakiler.
+  for (let i = 0; i < ordered.length; i += 2) {
+    const group = ordered.slice(i, i + 2);
+    const running = [];
+    for (const p of group) {
+      running.push(attempt(p, !!tools));
+      if (tools) running.push(attempt(p, false));
+    }
+    const winner = await new Promise((resolve) => {
+      let pending = running.length, done = false;
+      running.forEach((pr) =>
+        pr.then((v) => {
+          if (done) return;
+          if (v) {
+            done = true;
+            resolve(v);
+          } else if (--pending === 0) resolve(null);
+        })
+      );
+    });
+    if (winner) {
+      running.forEach((pr) => pr.then((v) => v && v.__ac && v.__ac.abort()));
+      const out = { text: winner.text, toolCalls: winner.toolCalls, provider: winner.provider };
+      return out;
     }
   }
   return { text: "", toolCalls: null, __err: errs.join(" | ") || "saglayici yok" };
