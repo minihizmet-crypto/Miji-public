@@ -38456,11 +38456,15 @@ async function handler(req, res) {
         messages.push(...st.messages);
       }
     }
-    const shouldPlan = toolMode && !isResume && b.effort !== "Low" && b.think !== false;
+    // HIZ: planlama yalnızca yüksek çabada yapılır (varsayılan "medium"da 2 LLM turu atlanır).
+    const shouldPlan = toolMode && !isResume && ["high", "xhigh", "max"].includes(b.effort) && b.think !== false;
     if (shouldPlan) {
-      const think = await llm([{ role: "system", content: "Bir mühendis gibi KISACA düşün: bu görevi en verimli nasıl yaparım? 2-3 kısa cümle, Türkçe, sadece düşünce (plan/numara yok)." }, { role: "user", content: task }], { max_tokens: 300, timeoutMs: 4e4 });
+      // Düşünme ve plan bağımsızdır: PARALEL üretilir (sırayla beklemek yerine).
+      const [think, plan] = await Promise.all([
+        llm([{ role: "system", content: "Bir mühendis gibi KISACA düşün: bu görevi en verimli nasıl yaparım? 2-3 kısa cümle, Türkçe, sadece düşünce (plan/numara yok)." }, { role: "user", content: task }], { max_tokens: 300, timeoutMs: 2e4 }),
+        llm([{ role: "system", content: "Görevi gerekirse 1-4 mantıksal adıma böl (basit işlerde 1-2 adım). SADECE numaralı adımları yaz. Türkçe." }, { role: "user", content: task }], { max_tokens: 500, timeoutMs: 2e4 })
+      ]);
       if (think.text) send(res, { type: "thinking", data: { text: stripCode(think.text) } });
-      const plan = await llm([{ role: "system", content: "Görevi gerekirse 1-4 mantıksal adıma böl (basit işlerde 1-2 adım). SADECE numaralı adımları yaz. Türkçe." }, { role: "user", content: task }], { max_tokens: 500, timeoutMs: 5e4 });
       if (plan.text) send(res, { type: "plan", data: { text: plan.text } });
     }
     send(res, { type: "step", data: { title: toolMode ? "Görev yürütülüyor" : "Yanıtlıyor" } });
