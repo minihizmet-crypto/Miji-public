@@ -14,6 +14,7 @@ import { speakNeuralUtterance, stopNeuralSpeech } from "@/services/neuralVoiceSe
 import { PresentationPreview } from "./PresentationPreview";
 import DevinAgentView from "./DevinAgentView";
 import { HighlightText } from "@/components/ui/highlight-text";
+import { MarkdownRenderer, copyTextToClipboard } from "./MarkdownRenderer";
 
 export type MessageItemProps = {
   message: Msg;
@@ -153,33 +154,49 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   const imageUrl = mdImageMatch ? mdImageMatch[1] : m.attachments?.find(a => a.kind === "image")?.data;
   const cleanChatText = rawChatWithoutThink ? rawChatWithoutThink.replace(/!\[.*?\]\(.*?\)/g, "").trim() : "";
 
+  // Ajan mesajlarındaki gerçek asistan metnini ayıkla (m.chat boş olsa bile çalışsın)
+  const agentResponseText = React.useMemo(() => {
+    if (!m.autoEvents || !m.autoEvents.length) return "";
+    let text = "";
+    for (const ev of m.autoEvents) {
+      const d: any = ev.data || ev;
+      if (ev.type === "response_delta" && d.text) text += d.text;
+      else if (ev.type === "response" && d.text) text = d.text;
+      else if (ev.type === "task_complete" && d.response) text = d.response;
+    }
+    return text.trim();
+  }, [m.autoEvents]);
+
+  const effectiveAssistantText = cleanChatText || agentResponseText || m.chat || "";
+
   const handleCopy = async () => {
-    const textToCopy = cleanChatText || m.chat || "";
+    const textToCopy = effectiveAssistantText;
     if (!textToCopy) return;
-    try {
-      await navigator.clipboard.writeText(textToCopy);
+    const ok = await copyTextToClipboard(textToCopy);
+    if (ok) {
       setCopied(true);
       toast.success("Metin panoya kopyalandı");
       setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       toast.error("Kopyalama başarısız oldu");
     }
   };
 
   const handleCopyUserText = async () => {
     if (!m.chat) return;
-    try {
-      await navigator.clipboard.writeText(m.chat);
+    const ok = await copyTextToClipboard(m.chat);
+    if (ok) {
       setUserCopied(true);
       toast.success("Kopyalandı");
       setTimeout(() => setUserCopied(false), 2000);
-    } catch {
+    } else {
       toast.error("Kopyalama başarısız oldu");
     }
   };
 
   const handleShare = async () => {
-    const textToShare = cleanChatText || m.chat || "";
+    const textToShare = effectiveAssistantText;
+    if (!textToShare) return;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -202,7 +219,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
       setIsSpeaking(false);
       return;
     }
-    const textToSpeak = cleanChatText || m.chat || "";
+    const textToSpeak = effectiveAssistantText;
     if (!textToSpeak) return;
 
     setIsSpeaking(true);
@@ -555,7 +572,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         <div className="space-y-2 text-neutral-900 dark:text-zinc-100">
           {cleanChatText && (
             <div className="space-y-1.5 leading-relaxed">
-              {renderRichChatContent(cleanChatText)}
+              <MarkdownRenderer content={cleanChatText} />
             </div>
           )}
         </div>

@@ -21,7 +21,8 @@ const AIChatInput = ({
   onDeepSearchChange,
   variant = 'center',
   attachments = [],
-  onRemoveAttachment
+  onRemoveAttachment,
+  onFileDrop
 }: {
   onSend?: (value: string, options: { think: boolean; deepSearch: boolean }) => void
   onAttach?: () => void
@@ -31,6 +32,7 @@ const AIChatInput = ({
   onDeepSearchChange?: (active: boolean) => void
   variant?: 'center' | 'bottom'
   attachments?: { kind: 'image' | 'file'; name: string; data: string }[]
+  onFileDrop?: (files: File[]) => void
 }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [showPlaceholder, setShowPlaceholder] = useState(true)
@@ -38,6 +40,7 @@ const AIChatInput = ({
   const [thinkActive, setThinkActive] = useState(false)
   const [deepSearchActive, setDeepSearchActive] = useState(false)
   const [inputValue, setInputValue] = useState('')
+  const [isDragging, setIsDragging] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -106,16 +109,46 @@ const AIChatInput = ({
     setIsActive(false)
   }
 
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+    const files = Array.from(e.dataTransfer?.files || [])
+    if (files.length > 0) {
+      setIsActive(true)
+      onFileDrop?.(files)
+    }
+  }
+
   return (
     <div className="w-full flex justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
-        className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm`}
+        className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border ${
+          isDragging
+            ? 'border-blue-500 ring-2 ring-blue-400/50 bg-blue-50/20 dark:bg-blue-950/20'
+            : 'border-stone-200 dark:border-stone-800'
+        } shadow-sm transition-colors`}
         initial={false}
         animate={{ height: isActive || inputValue || attachments.length > 0 ? 'auto' : 68 }}
         transition={{ type: 'spring', stiffness: 120, damping: 18 }}
         style={{ overflow: 'hidden', borderRadius: 32, minHeight: 68 }}
         onClick={handleActivate}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
       >
         <div className="flex flex-col items-stretch w-full h-full">
           {attachments.length > 0 && (
@@ -238,24 +271,24 @@ const AIChatInput = ({
 
           {/* Expanded Controls */}
           <motion.div
-            className="w-full flex justify-start px-4 items-center text-sm"
+            className="w-full flex justify-start px-4 pb-3.5 items-center text-sm"
             variants={{
               hidden: {
                 opacity: 0,
-                y: 20,
+                y: 10,
                 pointerEvents: 'none' as const,
-                transition: { duration: 0.25 }
+                transition: { duration: 0.2 }
               },
               visible: {
                 opacity: 1,
                 y: 0,
                 pointerEvents: 'auto' as const,
-                transition: { duration: 0.35, delay: 0.08 }
+                transition: { duration: 0.3, delay: 0.05 }
               }
             }}
             initial="hidden"
             animate={isActive || inputValue ? 'visible' : 'hidden'}
-            style={{ marginTop: 8 }}
+            style={{ marginTop: 6 }}
           >
             <div className="flex gap-3 items-center">
               <button

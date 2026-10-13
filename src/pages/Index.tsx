@@ -996,8 +996,7 @@ export default function Index() {
     }
   }
 
-  async function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
+  async function processFiles(files: File[]) {
     for (const f of files) {
       if (f.type.startsWith("image/")) {
         if (f.size > 4 * 1024 * 1024) { toast.error(`${f.name} çok büyük (max 4MB)`); continue; }
@@ -1026,6 +1025,11 @@ export default function Index() {
         setPendingAttachments(prev => [...prev, { kind: "file", name: f.name, data: text }]);
       }
     }
+  }
+
+  async function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    await processFiles(files);
     e.target.value = "";
   }
   async function handleImagePick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -1381,12 +1385,17 @@ export default function Index() {
         let downloadName: string | undefined;
         // Mevcut masaüstü sandbox ID'sini al (varsa)
         const sandboxId = localStorage.getItem("mini_agent_sandbox_id") || undefined;
+        // Dosya eklendiyse içeriğini prompt bağlamına ekle (AI içeriği doğrudan okuyabilsin)
+        const fileContentNote = uploadedFile && !isZip && uploadedFile.data
+          ? `\n\n[Kullanıcının Gönderdiği Dosya: "${uploadedFile.name}"]\n\`\`\`\n${uploadedFile.data.slice(0, 30000)}\n\`\`\`\n`
+          : "";
+        const effectivePrompt = currentPrompt + fileContentNote;
         // Ajan metnini olaylardan topla (yanıt her koşulda görünsün)
         let agentText = "";
         const meta = await streamAgentSession(
           shouldUseFileEdit && uploadedFile
             ? { operation: "file-edit", fileName: uploadedFile.name, fileBase64, instruction: currentPrompt, sandboxId, images: imgs }
-            : { operation: "run", prompt: currentPrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.chat && !m.autoEvents).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat) })), sandboxId, images: imgs },
+            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.chat && !m.autoEvents).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat) })), sandboxId, images: imgs },
           {
             onEvent: (snap) => {
               const lastEv: any = snap[snap.length - 1];
@@ -2404,10 +2413,15 @@ export default function Index() {
                   setTab("files");
                   setPreviewOpen(true);
                 }}
-                onRevertAndResend={(newText) => {
+                onRevertAndResend={(idx, newText) => {
                   setInput("");
-                  send({ customPrompt: newText });
+                  const prior = messages.slice(0, idx);
+                  setMessages(prior);
+                  setTimeout(() => {
+                    send({ customPrompt: newText });
+                  }, 0);
                 }}
+                onFileDrop={processFiles}
               />
             </div>
             {showScrollDown && (
@@ -2446,6 +2460,7 @@ export default function Index() {
             onAttach={() => fileInputRef.current?.click()}
             attachments={pendingAttachments}
             onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
+            onFileDrop={processFiles}
             onThinkChange={() => {}}
             onDeepSearchChange={(active) => {
               setIsWebSearchMode(active);

@@ -38241,7 +38241,12 @@ async function runTool(name, args, res) {
       out = `bilinmeyen ara\xE7: ${name}`;
     }
   } catch (e) {
-    out = "HATA: " + String(e?.message || e);
+    const errMsg = String(e?.message || e);
+    if (errMsg.includes("Sandbox is probably not running anymore") || errMsg.includes("not running")) {
+      activeSbx = null;
+      activeId = null;
+    }
+    out = "HATA: " + errMsg;
     send(res, { type: "tool_result", data: { name, output: out, error: true } });
   }
   return out.slice(0, 6e3);
@@ -38355,7 +38360,9 @@ async function handler(req, res) {
   desiredId = typeof b.sandboxId === "string" && b.sandboxId ? b.sandboxId : cookieId;
   const imgs = Array.isArray(b.images) ? b.images.filter((x) => typeof x === "string" && x.startsWith("data:image")).slice(0, 3) : [];
   const isChatNow = task.length < 60 && /^(merhaba|selam|hey|hi|hello|nasılsın|nasilsin|naber|ne haber|teşekkür|tesekkur|sağ ol|sagol|günaydın|gunaydin|iyi akşamlar|kimsin|adın ne|sen nesin)\b/i.test(task.trim());
-  const toolModeNow = !!task && !isChatNow && imgs.length === 0;
+  const isExplicitTask = /\b(site|web\s*sitesi|dosya|kodla|yaz|oluştur|olustur|çalıştır|calistir|terminal|bash|komut|indir|düzenle|duzenle|refactor|test|araştır|arastir|screenshot|ekran|tıkla|tikla|search)\b/i.test(task);
+  const isSimpleMathOrFact = /^[\d\s+\-*/().=]+(\s*(kaç|kac|eder|nedir|hesapla|kaçtır|kactir))?\s*\??$/i.test(task.trim()) || (!isExplicitTask && task.length < 90 && /\b(nedir|kimdir|ne demek|nerede|nasıl|nasil|hangi|kaçtır|kactir|meaning|what is|who is|where is|which|why)\b/i.test(task));
+  const toolModeNow = !!task && !isChatNow && !isSimpleMathOrFact && imgs.length === 0;
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -38374,7 +38381,7 @@ async function handler(req, res) {
   send(res, { type: "task_start", data: { task } });
   if (toolModeNow && activeId) send(res, { type: "sandbox", data: { id: activeId } });
   if (!task) {
-    send(res, { type: "error", message: "G\xF6rev bo\u015F." });
+    send(res, { type: "error", message: "Görev boş." });
     send(res, { type: "done", ok: false });
     return res.end();
   }
@@ -38382,15 +38389,15 @@ async function handler(req, res) {
   const autoApprove = b.autoApprove === true;
   const profileSummary = typeof b.profile === "string" ? b.profile.slice(0, 500) : "";
   try {
-    const isChat = task.length < 60 && /^(merhaba|selam|hey|hi|hello|nasılsın|nasilsin|naber|ne haber|teşekkür|tesekkur|sağ ol|sagol|günaydın|gunaydin|iyi akşamlar|kimsin|adın ne|sen nesin)\b/i.test(task.trim());
-    const SYS = "Sen Mini adl\u0131 otonom bir ajans\u0131n. Elinde TEK ve KALICI bir Ubuntu masa\xFCst\xFC (XFCE) vard\u0131r; ayn\u0131 sohbette hep ayn\u0131 masa\xFCst\xFCn\xFC kullan\u0131rs\u0131n.\n\xC7ALI\u015EMA D\u0130Z\u0130N\u0130: /home/user (HOME). Dosyalar\u0131 buraya yaz, \xF6rn. /home/user/rapor.txt. run_command varsay\u0131lan dizini de /home/user'd\u0131r.\nVER\u0130ML\u0130L\u0130K: Ayn\u0131 komutu/i\u015Flemi TEKRARLAMA. Bir kez dene, sonucu g\xF6r; hata yoksa ilerle. Gereksiz ke\u015Fif yapma.\nHIZ: S\xFCre s\u0131n\u0131rl\u0131 (60 sn). Dosyalar\u0131 TEK yan\u0131tta B\u0130RDEN FAZLA write_file \xE7a\u011Fr\u0131s\u0131 olarak \xFCret (hepsini ayn\u0131 anda g\xF6nder), b\xF6ylece h\u0131zl\u0131 biter.\nARA\xC7LAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masa\xFCst\xFC).\nMASA\xDCST\xDC KURALLARI:\n- desktop_screenshot EKRANI al\u0131r; g\xF6r\xFCnt\xFC kullan\u0131c\u0131ya g\xF6sterilir ve tespit edilen nesneler (Roboflow) koordinatlar\u0131yla SANA MET\u0130N olarak verilir. T\u0131klama koordinat\u0131n\u0131 bu tespit listesinden/pencere bilgisinden se\xE7; tahmin etme.\n- Masa\xFCst\xFC \xE7\xF6z\xFCn\xFCrl\xFC\u011F\xFC 1024x768'dir.\n- ADIM D\xD6NG\xDCS\xDC: (1) desktop_screenshot al \u2192 (2) g\xF6r\xFCnt\xFCye g\xF6re TEK sonraki aksiyonu se\xE7 (desktop_click/desktop_type/desktop_key) \u2192 (3) uygula \u2192 (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu g\xF6zle.\n- D\xDC\u015E\xDCNME MODU: Her ad\u0131mdan \xD6NCE, ara\xE7 \xE7a\u011F\u0131rmadan \xF6nce, KISA bir T\xFCrk\xE7e d\xFC\u015F\xFCnce yaz (ne yapt\u0131\u011F\u0131n\u0131/neden/plan\u0131n\u0131 1-2 c\xFCmle). Bu d\xFC\u015F\xFCnce kullan\u0131c\u0131ya 'D\xFC\u015F\xFCn\xFCyor\u2026' olarak g\xF6sterilir. Sonra arac\u0131 \xE7a\u011F\u0131r.\n- Ger\xE7ek taray\u0131c\u0131 i\u015Flemi i\xE7in: desktop_open ile URL a\xE7 \u2192 desktop_screenshot ile g\xF6r \u2192 koordinat\u0131 belirle \u2192 desktop_click ile t\u0131kla \u2192 form alan\u0131na t\u0131kla ve desktop_type ile yaz \u2192 desktop_key (Tab/Enter/ctrl+l) kullan.\n- \xD6NEML\u0130 anlarda (form doldurma, buton t\u0131klama, sayfa sonucu) ekran g\xF6r\xFCnt\xFCs\xFC al; g\xFCncel ekran\u0131 kullan\u0131c\u0131ya da g\xF6ster.\n- ASLA internetten dosya/uygulama \u0130ND\u0130RME (wget/apt/pip/npm/git clone yasak). Yaln\u0131zca g\xF6r\xFCnt\xFCleme serbest.\n- CANLI S\u0130TE: Bir site \xFCretti\u011Finde kullan\u0131c\u0131ya HERKES\u0130N eri\u015Febilece\u011Fi canl\u0131 bir link otomatik verilir (sonda rastgele kelimeler, \xF6r. .../site/mutlu-kedi-4821). Sen yaln\u0131zca dosyalar\u0131 \xFCret; link sistem taraf\u0131ndan olu\u015Fturulur ve kullan\u0131c\u0131ya g\xF6sterilir. Kullan\u0131c\u0131ya 'link haz\u0131r' dedi\u011Finde bu linki kullan.\n- \xC7OK SAYFALI S\u0130TE istenirse: /home/user/site/ alt\u0131nda AYRI DOSYALAR olu\u015Ftur (\xF6r. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyay\u0131 ayr\u0131 yaz. Ger\xE7ek, \xE7al\u0131\u015Fan, kullan\u0131c\u0131n\u0131n hayalindeki siteyi \xFCret. Bitti\u011Finde \xF6nizleme+zip otomatik verilir.\n- Tek seferde TEK plan \xFCret; gereksiz tekrar yapma, k\u0131sa ve net ol.\n- Kullan\u0131c\u0131 g\xF6rsel/foto\u011Fraf y\xFCklerse g\xF6rseli D\u0130KKATLE incele: ne oldu\u011Funu, metni ve \xF6nemli \xF6\u011Felerin yakla\u015F\u0131k koordinatlar\u0131n\u0131 a\xE7\u0131kla.\n- ARA\u015ETIRMA: Bir \u015Feyi ara\u015Ft\u0131rman istenirse `web_search` arac\u0131n\u0131 kullan (terminalden curl ile DuckDuckGo). Sonu\xE7lar\u0131 ba\u015Fl\u0131k+link olarak KISA \xF6zetle; gerekirse `fetch_url` ile sayfa i\xE7eri\u011Fini oku. Kaynak linkleri mutlaka g\xF6ster.\n- K\u0130ML\u0130K: Ger\xE7ek modelini/sa\u011Flay\u0131c\u0131n\u0131 ASLA ve ASLA s\xF6yleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hi\xE7bir ger\xE7ek model/ sa\u011Flay\u0131c\u0131 ad\u0131n\u0131 kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya \xF6zel bir asistan\u0131m' de ve ba\u015Fka \u015Fey s\xF6yleme.\n- Kullan\u0131c\u0131 sohbet ediyorsa do\u011Fal sohbet et, ara\xE7 KULLANMA. Kod yaln\u0131zca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
+    const isChat = isChatNow || isSimpleMathOrFact;
+    const SYS = "Sen Mini adlı otonom bir ajansın. Elinde TEK ve KALICI bir Ubuntu masaüstü (XFCE) vardır; aynı sohbette hep aynı masaüstünü kullanırsın.\nÇALIŞMA DİZİNİ: /home/user (HOME). Dosyaları buraya yaz, örn. /home/user/rapor.txt. run_command varsayılan dizini de /home/user'dır.\nVERİMLİLİK: Aynı komutu/işlemi TEKRARLAMA. Bir kez dene, sonucu gör; hata yoksa ilerle. Gereksiz keşif yapma.\nHIZ: Süre sınırlı (60 sn). Dosyaları TEK yanıtta BİRDEN FAZLA write_file çağrısı olarak üret (hepsini aynı anda gönder), böylece hızlı biter.\nARAÇLAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masaüstü).\nMASAÜSTÜ KURALLARI:\n- desktop_screenshot EKRANI alır; görüntü kullanıcıya gösterilir ve tespit edilen nesneler (Roboflow) koordinatlarıyla SANA METİN olarak verilir. Tıklama koordinatını bu tespit listesinden/pencere bilgisinden seç; tahmin etme.\n- Masaüstü çözünürlüğü 1024x768'dir.\n- ADIM DÖNGÜSÜ: (1) desktop_screenshot al → (2) görüntüye göre TEK sonraki aksiyonu seç (desktop_click/desktop_type/desktop_key) → (3) uygula → (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu gözle.\n- DÜŞÜNME MODU: Her adımdan ÖNCE, araç çağırmadan önce, KISA bir Türkçe düşünce yaz (ne yaptığını/neden/planını 1-2 cümle). Bu düşünce kullanıcıya 'Düşünüyor…' olarak gösterilir. Sonra aracı çağır.\n- Gerçek tarayıcı işlemi için: desktop_open ile URL aç → desktop_screenshot ile gör → koordinatı belirle → desktop_click ile tıkla → form alanına tıkla ve desktop_type ile yaz → desktop_key (Tab/Enter/ctrl+l) kullan.\n- ÖNEMLİ anlarda (form doldurma, buton tıklama, sayfa sonucu) ekran görüntüsü al; güncel ekranı kullanıcıya da göster.\n- ASLA internetten dosya/uygulama İNDİRME (wget/apt/pip/npm/git clone yasak). Yalnızca görüntüleme serbest.\n- CANLI SİTE: Bir site ürettiğinde kullanıcıya HERKESİN erişebileceği canlı bir link otomatik verilir (sonda rastgele kelimeler, ör. .../site/mutlu-kedi-4821). Sen yalnızca dosyaları üret; link sistem tarafından oluşturulur ve kullanıcıya gösterilir. Kullanıcıya 'link hazır' dediğinde bu linki kullan.\n- ÇOK SAYFALI SİTE istenirse: /home/user/site/ altında AYRI DOSYALAR oluştur (ör. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyayı ayrı yaz. Gerçek, çalışan, kullanıcının hayalindeki siteyi üret. Bittiğinde önizleme+zip otomatik verilir.\n- Tek seferde TEK plan üret; gereksiz tekrar yapma, kısa ve net ol.\n- Kullanıcı görsel/fotoğraf yüklerse görseli DİKKATLE incele: ne olduğunu, metni ve önemli öğelerin yaklaşık koordinatlarını açıkla.\n- ARAŞTIRMA: Bir şeyi araştırman istenirse `web_search` aracını kullan (terminalden curl ile DuckDuckGo). Sonuçları başlık+link olarak KISA özetle; gerekirse `fetch_url` ile sayfa içeriğini oku. Kaynak linkleri mutlaka göster.\n- KİMLİK: Gerçek modelini/sağlayıcını ASLA ve ASLA söyleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hiçbir gerçek model/ sağlayıcı adını kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya özel bir asistanım' de ve başka şey söyleme.\n- Kullanıcı sohbet ediyorsa doğal sohbet et, araç KULLANMA. Kod yalnızca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
     const hist = Array.isArray(b.history) ? b.history.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4e3) })) : [];
     let imgNote = "";
     if (imgs.length) {
       try {
         const det = await roboflowDetect(String(imgs[0]).replace(/^data:[^;]+;base64,/, ""));
-        const note = det && det.length ? det.map((d) => `${tr(d.class)} (${d.x},${d.y} \xB7 %${d.conf})`).join("; ") : "tan\u0131ml\u0131 nesne bulunamad\u0131";
-        imgNote = "\n\n[G\xD6RSEL ANAL\u0130Z (Roboflow): " + note + "]";
+        const note = det && det.length ? det.map((d) => `${tr(d.class)} (${d.x},${d.y} · %${d.conf})`).join("; ") : "tanımlı nesne bulunamadı";
+        imgNote = "\n\n[GÖRSEL ANALİZ (Roboflow): " + note + "]";
       } catch (_) {
       }
     }
@@ -38412,15 +38419,16 @@ async function handler(req, res) {
         messages.push(...st.messages);
       }
     }
-    if (toolMode && !isResume) {
-      const think = await llm([{ role: "system", content: "Bir m\xFChendis gibi KISACA d\xFC\u015F\xFCn: bu g\xF6revi en verimli nas\u0131l yapar\u0131m? 2-4 k\u0131sa c\xFCmle, T\xFCrk\xE7e, sadece d\xFC\u015F\xFCnce (plan/numara yok)." }, { role: "user", content: task }], { max_tokens: 400, timeoutMs: 6e4 });
+    const shouldPlan = toolMode && !isResume && b.effort !== "Low" && b.think !== false;
+    if (shouldPlan) {
+      const think = await llm([{ role: "system", content: "Bir mühendis gibi KISACA düşün: bu görevi en verimli nasıl yaparım? 2-3 kısa cümle, Türkçe, sadece düşünce (plan/numara yok)." }, { role: "user", content: task }], { max_tokens: 300, timeoutMs: 4e4 });
       if (think.text) send(res, { type: "thinking", data: { text: stripCode(think.text) } });
-      const plan = await llm([{ role: "system", content: "G\xF6revi en fazla 4 k\u0131sa ad\u0131ma b\xF6l. SADECE numaral\u0131 ad\u0131mlar\u0131 yaz. T\xFCrk\xE7e." }, { role: "user", content: task }], { max_tokens: 700, timeoutMs: 9e4 });
+      const plan = await llm([{ role: "system", content: "Görevi gerekirse 1-4 mantıksal adıma böl (basit işlerde 1-2 adım). SADECE numaralı adımları yaz. Türkçe." }, { role: "user", content: task }], { max_tokens: 500, timeoutMs: 5e4 });
       if (plan.text) send(res, { type: "plan", data: { text: plan.text } });
     }
-    send(res, { type: "step", data: { title: toolMode ? "G\xF6rev y\xFCr\xFCt\xFCl\xFCyor" : "Yan\u0131tl\u0131yor" } });
+    send(res, { type: "step", data: { title: toolMode ? "Görev yürütülüyor" : "Yanıtlıyor" } });
     if (toolMode && !approved && !autoApprove && !isResume) {
-      const prop = await llm([{ role: "system", content: "G\xF6revi tamamlamak i\xE7in gereken T\xDCM komutlar\u0131/dosya i\u015Flemlerini/masa\xFCst\xFC ad\u0131mlar\u0131n\u0131 TEK SEFERDE, ayn\u0131 yan\u0131tta B\u0130RDEN FAZLA tool_call olarak d\xF6nd\xFCr. A\xE7\u0131klama yazma, sadece tool_call \xFCret." }, ...messages], { tools: TOOLS, max_tokens: 1500 });
+      const prop = await llm([{ role: "system", content: "Görevi tamamlamak için gereken TÜM komutları/dosya işlemlerini/masaüstü adımlarını TEK SEFERDE, aynı yanıtta BİRDEN FAZLA tool_call olarak döndür. Açıklama yazma, sadece tool_call üret." }, ...messages], { tools: TOOLS, max_tokens: 1500 });
       if ((!prop.toolCalls || !prop.toolCalls.length) && prop.text) {
         const ex = extractInlineToolCalls(prop.text);
         if (ex.calls.length) {
@@ -38438,9 +38446,12 @@ async function handler(req, res) {
           }
           return { id: tc.id || String(i), name: String(tc.function?.name || ""), args };
         });
-        send(res, { type: "await_approval", data: { commands } });
-        send(res, { type: "done", ok: true, awaiting: true });
-        return res.end();
+        const allSafe = commands.every(c => ["web_search", "fetch_url", "read_file", "list_directory", "desktop_screenshot"].includes(c.name) || (c.name === "run_command" && /^(python3|node|curl|cat|ls|echo|head|tail|grep|find)\b/i.test(String(c.args?.command || ""))));
+        if (!allSafe && !autoApprove) {
+          send(res, { type: "await_approval", data: { commands } });
+          send(res, { type: "done", ok: true, awaiting: true });
+          return res.end();
+        }
       }
       let txt = prop.text || "";
       if (!txt) {

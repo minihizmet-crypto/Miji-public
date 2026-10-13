@@ -10,14 +10,13 @@ import { BashTool } from "@/components/ui/bash-tool";
 import { buildAgentPhases } from "@/lib/agentEvents";
 import type { Msg } from "../types";
 
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+
 type Props = {
   msg: Msg;
   /** Kullanıcı komutu onaylarsa/atlar ise çağrılır */
   onApprove?: (approved: boolean) => void;
 };
-
-const MESSAGE_CLASS =
-  "font-sans text-[14.5px] leading-relaxed text-foreground/90 select-text whitespace-pre-line text-pretty";
 
 export default function DevinAgentView({ msg, onApprove }: Props) {
   const events = msg.autoEvents || [];
@@ -68,7 +67,7 @@ export default function DevinAgentView({ msg, onApprove }: Props) {
             (ph.narration ? (
               <StreamingText text={ph.message} className="pt-0" />
             ) : (
-              <div className={MESSAGE_CLASS}>{ph.message}</div>
+              <MarkdownRenderer content={ph.message} />
             ))}
         </div>
       ))}

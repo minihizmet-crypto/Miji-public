@@ -20,9 +20,11 @@ export type MessageListProps = {
   onEditUserMessage?: (text: string) => void;
   onOpenFile?: (path: string) => void;
   onAgentApprove?: (msg: Msg, approved: boolean) => void;
+  onRevertAndResend?: (index: number, newText: string) => void;
+  onFileDrop?: (files: File[]) => void;
 };
 
-export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, attachments, onRemoveAttachment, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove }: MessageListProps) {
+export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, attachments, onRemoveAttachment, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove, onRevertAndResend, onFileDrop }: MessageListProps) {
   if (messages.length === 0) {
     return (
       <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-8 px-4 select-none">
@@ -36,6 +38,7 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onN
             onAttach={onAttach}
             attachments={attachments}
             onRemoveAttachment={onRemoveAttachment}
+            onFileDrop={onFileDrop}
           />
         </div>
       </div>
@@ -53,6 +56,7 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onN
             onEditUserMessage={onEditUserMessage}
             onOpenFile={onOpenFile}
             onAgentApprove={onAgentApprove}
+            onRevertAndResend={(txt) => onRevertAndResend?.(i, txt)}
           />
           {m.role === "assistant" && !(isLoading && i === messages.length - 1) && (
             <AdSlot key={"ad-ms" + i} />
