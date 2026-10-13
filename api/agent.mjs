@@ -37623,9 +37623,14 @@ var keysOf = (single, list) => {
 var pgKey = () => pick(keysOf("POLARGRID_API_KEY", "POLARGRID_API_KEYS"));
 var hcKey = () => pick(keysOf("HCN_SEC_API_KEY", "HCN_SEC_API_KEYS"));
 var e2bKey = () => pick(keysOf("E2B_API_KEY", "E2B_API_KEYS"));
+var groqKey = () => pick(keysOf("GROQ_API_KEYS", "GROQ_API_KEY"));
+var llm7Key = () => pick(keysOf("LLM7_API_KEYS", "LLM7_API_KEY"));
+// Yedek zinciri: biri boş/hatalı yanıt verirse sıradaki denenir (kullanıcı "donuyor" görüyordu).
 var PROVIDERS = [
   { name: "polargrid", url: "https://api.polargrid.ai/v1/chat/completions", key: pgKey, model: "qwen-3.8-27b" },
-  { name: "hcnsec", url: "https://api.hcnsec.cn/v1/chat/completions", key: hcKey, model: "glm-5.3" }
+  { name: "hcnsec", url: "https://api.hcnsec.cn/v1/chat/completions", key: hcKey, model: "glm-5.3" },
+  { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "llama-3.3-70b-versatile" },
+  { name: "llm7", url: "https://api.llm7.io/v1/chat/completions", key: llm7Key, model: "gemini-3.1-flash-lite" }
 ];
 async function textFallback(messages) {
   const lastUser = [...messages].reverse().find((m) => m && m.role === "user");
@@ -37769,42 +37774,49 @@ var b64 = (u8) => {
   }
 };
 var sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
-async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 15e4, providers = PROVIDERS } = {}) {
+async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 2e4, providers = PROVIDERS } = {}) {
   const errs = [];
   for (const p of providers) {
     const key = p.key();
     if (!key) continue;
-    const ac = new AbortController();
-    const t = setTimeout(() => ac.abort(), timeoutMs);
-    try {
-      let r, j;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        r = await fetch(p.url, {
-          method: "POST",
-          headers: { "content-type": "application/json", Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ model: p.model, messages, max_tokens, ...tools ? { tools, tool_choice: "auto" } : {} }),
-          signal: ac.signal
-        });
-        j = await r.json().catch(() => ({}));
-        if (r.ok && j?.choices?.[0]) break;
-        if ((r.status === 429 || r.status >= 500) && attempt < 2) {
-          await sleep(1500 * (attempt + 1));
-          continue;
+    // Araç şemasını kabul etmeyen sağlayıcılar sessizce BOŞ yanıt döndürebiliyor; o durumda
+    // araçsız tekrar denenir (model tool_call'ı metin içinde de üretebilir).
+    for (const withTools of tools ? [true, false] : [false]) {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), timeoutMs);
+      try {
+        let r, j;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          r = await fetch(p.url, {
+            method: "POST",
+            headers: { "content-type": "application/json", Authorization: `Bearer ${key}` },
+            body: JSON.stringify({ model: p.model, messages, max_tokens, ...withTools ? { tools, tool_choice: "auto" } : {} }),
+            signal: ac.signal
+          });
+          j = await r.json().catch(() => ({}));
+          if (r.ok && j?.choices?.[0]) break;
+          if ((r.status === 429 || r.status >= 500) && attempt < 1) {
+            await sleep(1200);
+            continue;
+          }
+          break;
         }
-        break;
+        const m = r && r.ok ? j?.choices?.[0]?.message || {} : null;
+        const text = m ? String(m.content || m.reasoning_content || "") : "";
+        const toolCalls = m && Array.isArray(m.tool_calls) ? m.tool_calls : null;
+        if (m && (text.trim() || (toolCalls && toolCalls.length))) {
+          clearTimeout(t);
+          return { text, toolCalls, provider: p.name };
+        }
+        errs.push(`${p.name} HTTP ${r ? r.status : "?"}${withTools ? " aracli" : ""}${m ? " bos-yanit" : ""}`);
+      } catch (e) {
+        errs.push(`${p.name}: ${String(e?.message || e).slice(0, 80)}`);
+      } finally {
+        clearTimeout(t);
       }
-      if (r.ok && j?.choices?.[0]) {
-        const m = j.choices[0].message || {};
-        return { text: String(m.content || ""), toolCalls: Array.isArray(m.tool_calls) ? m.tool_calls : null, provider: p.name };
-      }
-      errs.push(`${p.name} HTTP ${r.status}${j?.error?.message ? " " + String(j.error.message).slice(0, 80) : ""}`);
-    } catch (e) {
-      errs.push(`${p.name}: ${String(e?.message || e).slice(0, 80)}`);
-    } finally {
-      clearTimeout(t);
     }
   }
-  return { text: "", toolCalls: null, __err: errs.join(" | ") || "sa\u011Flay\u0131c\u0131 yok" };
+  return { text: "", toolCalls: null, __err: errs.join(" | ") || "saglayici yok" };
 }
 var SBX_TTL_MS = 6e5;
 var SBX_META = { app: "miniai" };
@@ -38207,23 +38219,22 @@ async function runTool(name, args, res) {
         }
       }
       if (!items.length) {
-        try {
-          const wr = await fetch(`https://tr.wikipedia.org/w/api.php?action=opensearch&limit=5&namespace=0&format=json&search=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15e3) });
-          const wj = await wr.json().catch(() => null);
-          if (Array.isArray(wj) && Array.isArray(wj[1])) {
-            wj[1].forEach((t, i) => items.push({ url: (wj[3] || [])[i] || "", title: String(t), snippet: (wj[2] || [])[i] || "" }));
+        const bhtml = await grab(`https://www.bing.com/search?q=${encodeURIComponent(q)}&setlang=tr`);
+        const bRe = /<li class="b_algo"[\s\S]*?<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<li class="b_algo"|$)/gi;
+        for (const m of bhtml.matchAll(bRe)) {
+          if (items.length >= 8) break;
+          let bu = String(m[1]).replace(/&amp;/g, "&");
+          const enc = bu.match(/[?&]u=a1([A-Za-z0-9_\-]+)/);
+          if (enc) {
+            try {
+              bu = Buffer.from(enc[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+            } catch (_) {
+            }
           }
-        } catch (_) {
-        }
-      }
-      if (!items.length) {
-        try {
-          const wr = await fetch(`https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&format=json&srlimit=6`, { headers: { "User-Agent": "MiniAgent/1.0" }, signal: AbortSignal.timeout(15e3) });
-          const wj = await wr.json().catch(() => ({}));
-          for (const r of wj?.query?.search || []) {
-            items.push({ url: `https://tr.wikipedia.org/wiki/${encodeURIComponent(String(r.title).replace(/ /g, "_"))}`, title: String(r.title || ""), snippet: strip(String(r.snippet || "")) });
-          }
-        } catch (_) {
+          const bt = strip(m[2]);
+          const bsm = String(m[3]).match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+          const bs = strip(bsm ? bsm[1] : "");
+          if (/^https?:\/\//i.test(bu) && bt) items.push({ url: bu, title: bt, snippet: bs });
         }
       }
       const out2 = items.filter((x) => /^https?:\/\//i.test(x.url)).slice(0, 8).map((x, i) => `${i + 1}. ${x.title}
@@ -38390,7 +38401,7 @@ async function handler(req, res) {
   const profileSummary = typeof b.profile === "string" ? b.profile.slice(0, 500) : "";
   try {
     const isChat = isChatNow || isSimpleMathOrFact;
-    const SYS = "Sen Mini adlı otonom bir ajansın. Elinde TEK ve KALICI bir Ubuntu masaüstü (XFCE) vardır; aynı sohbette hep aynı masaüstünü kullanırsın.\nÇALIŞMA DİZİNİ: /home/user (HOME). Dosyaları buraya yaz, örn. /home/user/rapor.txt. run_command varsayılan dizini de /home/user'dır.\nVERİMLİLİK: Aynı komutu/işlemi TEKRARLAMA. Bir kez dene, sonucu gör; hata yoksa ilerle. Gereksiz keşif yapma.\nHIZ: Süre sınırlı (60 sn). Dosyaları TEK yanıtta BİRDEN FAZLA write_file çağrısı olarak üret (hepsini aynı anda gönder), böylece hızlı biter.\nARAÇLAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masaüstü).\nMASAÜSTÜ KURALLARI:\n- desktop_screenshot EKRANI alır; görüntü kullanıcıya gösterilir ve tespit edilen nesneler (Roboflow) koordinatlarıyla SANA METİN olarak verilir. Tıklama koordinatını bu tespit listesinden/pencere bilgisinden seç; tahmin etme.\n- Masaüstü çözünürlüğü 1024x768'dir.\n- ADIM DÖNGÜSÜ: (1) desktop_screenshot al → (2) görüntüye göre TEK sonraki aksiyonu seç (desktop_click/desktop_type/desktop_key) → (3) uygula → (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu gözle.\n- DÜŞÜNME MODU: Her adımdan ÖNCE, araç çağırmadan önce, KISA bir Türkçe düşünce yaz (ne yaptığını/neden/planını 1-2 cümle). Bu düşünce kullanıcıya 'Düşünüyor…' olarak gösterilir. Sonra aracı çağır.\n- Gerçek tarayıcı işlemi için: desktop_open ile URL aç → desktop_screenshot ile gör → koordinatı belirle → desktop_click ile tıkla → form alanına tıkla ve desktop_type ile yaz → desktop_key (Tab/Enter/ctrl+l) kullan.\n- ÖNEMLİ anlarda (form doldurma, buton tıklama, sayfa sonucu) ekran görüntüsü al; güncel ekranı kullanıcıya da göster.\n- ASLA internetten dosya/uygulama İNDİRME (wget/apt/pip/npm/git clone yasak). Yalnızca görüntüleme serbest.\n- CANLI SİTE: Bir site ürettiğinde kullanıcıya HERKESİN erişebileceği canlı bir link otomatik verilir (sonda rastgele kelimeler, ör. .../site/mutlu-kedi-4821). Sen yalnızca dosyaları üret; link sistem tarafından oluşturulur ve kullanıcıya gösterilir. Kullanıcıya 'link hazır' dediğinde bu linki kullan.\n- ÇOK SAYFALI SİTE istenirse: /home/user/site/ altında AYRI DOSYALAR oluştur (ör. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyayı ayrı yaz. Gerçek, çalışan, kullanıcının hayalindeki siteyi üret. Bittiğinde önizleme+zip otomatik verilir.\n- Tek seferde TEK plan üret; gereksiz tekrar yapma, kısa ve net ol.\n- Kullanıcı görsel/fotoğraf yüklerse görseli DİKKATLE incele: ne olduğunu, metni ve önemli öğelerin yaklaşık koordinatlarını açıkla.\n- ARAŞTIRMA: Bir şeyi araştırman istenirse `web_search` aracını kullan (terminalden curl ile DuckDuckGo). Sonuçları başlık+link olarak KISA özetle; gerekirse `fetch_url` ile sayfa içeriğini oku. Kaynak linkleri mutlaka göster.\n- KİMLİK: Gerçek modelini/sağlayıcını ASLA ve ASLA söyleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hiçbir gerçek model/ sağlayıcı adını kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya özel bir asistanım' de ve başka şey söyleme.\n- Kullanıcı sohbet ediyorsa doğal sohbet et, araç KULLANMA. Kod yalnızca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
+    const SYS = "Sen Mini adlı otonom bir ajansın. Elinde TEK ve KALICI bir Ubuntu masaüstü (XFCE) vardır; aynı sohbette hep aynı masaüstünü kullanırsın.\nÇALIŞMA DİZİNİ: /home/user (HOME). Dosyaları buraya yaz, örn. /home/user/rapor.txt. run_command varsayılan dizini de /home/user'dır.\nVERİMLİLİK: Aynı komutu/işlemi TEKRARLAMA. Bir kez dene, sonucu gör; hata yoksa ilerle. Gereksiz keşif yapma.\nHIZ: Süre sınırlı (60 sn). Dosyaları TEK yanıtta BİRDEN FAZLA write_file çağrısı olarak üret (hepsini aynı anda gönder), böylece hızlı biter.\nARAÇLAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masaüstü).\nMASAÜSTÜ KURALLARI:\n- desktop_screenshot EKRANI alır; görüntü kullanıcıya gösterilir ve tespit edilen nesneler (Roboflow) koordinatlarıyla SANA METİN olarak verilir. Tıklama koordinatını bu tespit listesinden/pencere bilgisinden seç; tahmin etme.\n- Masaüstü çözünürlüğü 1024x768'dir.\n- ADIM DÖNGÜSÜ: (1) desktop_screenshot al → (2) görüntüye göre TEK sonraki aksiyonu seç (desktop_click/desktop_type/desktop_key) → (3) uygula → (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu gözle.\n- DÜŞÜNME MODU: Her adımdan ÖNCE, araç çağırmadan önce, KISA bir Türkçe düşünce yaz (ne yaptığını/neden/planını 1-2 cümle). Bu düşünce kullanıcıya 'Düşünüyor…' olarak gösterilir. Sonra aracı çağır.\n- Gerçek tarayıcı işlemi için: desktop_open ile URL aç → desktop_screenshot ile gör → koordinatı belirle → desktop_click ile tıkla → form alanına tıkla ve desktop_type ile yaz → desktop_key (Tab/Enter/ctrl+l) kullan.\n- ÖNEMLİ anlarda (form doldurma, buton tıklama, sayfa sonucu) ekran görüntüsü al; güncel ekranı kullanıcıya da göster.\n- ASLA internetten dosya/uygulama İNDİRME (wget/apt/pip/npm/git clone yasak). Yalnızca görüntüleme serbest.\n- CANLI SİTE: Bir site ürettiğinde kullanıcıya HERKESİN erişebileceği canlı bir link otomatik verilir (sonda rastgele kelimeler, ör. .../site/mutlu-kedi-4821). Sen yalnızca dosyaları üret; link sistem tarafından oluşturulur ve kullanıcıya gösterilir. Kullanıcıya 'link hazır' dediğinde bu linki kullan.\n- ÇOK SAYFALI SİTE istenirse: /home/user/site/ altında AYRI DOSYALAR oluştur (ör. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyayı ayrı yaz. Gerçek, çalışan, kullanıcının hayalindeki siteyi üret. Bittiğinde önizleme+zip otomatik verilir.\n- Tek seferde TEK plan üret; gereksiz tekrar yapma, kısa ve net ol.\n- Kullanıcı görsel/fotoğraf yüklerse görseli DİKKATLE incele: ne olduğunu, metni ve önemli öğelerin yaklaşık koordinatlarını açıkla.\n- ARAŞTIRMA: Bir şeyi araştırman istenirse `web_search` aracını kullan (curl ile DuckDuckGo, o engellenirse Bing). Sonuçları başlık+link olarak KISA özetle; gerekirse `fetch_url` ile sayfa içeriğini oku. Kaynak linkleri mutlaka göster. KULLANICI MESAJINDA \"WEB ARAMA SONUÇLARI\" bloğu varsa ONU kullan (DuckDuckGo'dan gelir) ve yeniden arama yapmana gerek yok. KAYNAK KURALI: Wikipedia'yı (tr.wikipedia.org / en.wikipedia.org) kaynak olarak KULLANMA; sonuçlardaki diğer siteleri tercih et, hiç başka sonuç yoksa Wikipedia'yı \"Vikipedi\" diye değil, o bilgiyi doğrudan kendi ifadenle ver.\n- KİMLİK: Gerçek modelini/sağlayıcını ASLA ve ASLA söyleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hiçbir gerçek model/ sağlayıcı adını kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya özel bir asistanım' de ve başka şey söyleme.\n- Kullanıcı sohbet ediyorsa doğal sohbet et, araç KULLANMA. Kod yalnızca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
     const hist = Array.isArray(b.history) ? b.history.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4e3) })) : [];
     let imgNote = "";
     if (imgs.length) {
@@ -38620,7 +38631,7 @@ async function handler(req, res) {
       } else {
         send(res, { type: "error", message: "Model sa\u011Flay\u0131c\u0131lar\u0131na ula\u015F\u0131lam\u0131yor" + (lastProviderErr ? " (" + lastProviderErr + ")" : "") + ". Anahtarlar\u0131 kontrol edin. Anahtars\u0131z yedek deneniyor\u2026" });
         const fb = await textFallback(messages);
-        finalText = fb.text || "\u26A0 \u015Eu anda modele ula\u015F\u0131lam\u0131yor. Sa\u011Flay\u0131c\u0131: " + (lastProviderErr || "bilinmiyor") + ". L\xFCtfen API anahtarlar\u0131n\u0131 g\xFCncelleyin.";
+        finalText = fb.text || "\u26A0 Model \u015Fu an yan\u0131t vermedi. Birka\u00E7 saniye sonra tekrar dene; sorun s\u00FCrerse iste\u011Fi daha k\u0131sa yaz.";
       }
     }
     const CH = 28;
