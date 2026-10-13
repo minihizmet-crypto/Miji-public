@@ -1,4 +1,5 @@
 import { hasImages, streamVision } from "./_mobile-vision.js";
+import { maskObject } from "./_mask.js";
 
 // Mini AI mobil sohbet proxy (SSE). Vercel Hobby, commit yazarı takım üyesi değilse dağıtımı BLOCKED yapar; bu dosyayı değiştiren commit hesabın kimliğiyle atılmalı.
 const buckets = new Map();
@@ -164,39 +165,51 @@ export default async function handler(req, res) {
 
     const reader = upstream.body.getReader();
 
-    // Akış içinde sağlayıcının `usage` alanı geçerse istemciye ayrı bir `usage` olayı olarak
-    // iletilir (günlük token kotası istemcide bu değerle düşülür). Sağlayıcı göndermezse
-    // istemci karakterden tahmin eder.
+    // Akış satır satır işlenir:
+    //  (1) Sağlayıcının `model` alanı "Mini" ile maskelenir (model kimliği asla istemciye sızmaz).
+    //  (2) `usage` alanı geçerse istemciye ayrı bir `usage` olayı olarak iletilir
+    //      (günlük token kotası istemcide bu değerle düşülür).
+    //  (3) Diğer tüm satırlar (boş satırlar, `[DONE]`, yorumlar) aynen geçirilir.
     const decoder = new TextDecoder();
     let tail = "";
+
+    const emitLine = (line, hadNewline) => {
+      let out = line;
+      const trimmed = line.trim();
+      if (trimmed.startsWith("data:")) {
+        const payload = trimmed.slice(5).trim();
+        if (payload && payload !== "[DONE]") {
+          try {
+            const j = JSON.parse(payload);
+            if (j && typeof j === "object") {
+              maskObject(j);
+              // OpenAI biçiminde usage genelde son parçada üst düzeyde gelir; bazı sağlayıcılar
+              // choices[0].usage içine koyar. İkisini de tara.
+              const u = (j.usage && typeof j.usage === "object" ? j.usage : null) || (j.choices?.[0]?.usage && typeof j.choices[0].usage === "object" ? j.choices[0].usage : null);
+              if (u) {
+                res.write(`data: {"usage":${JSON.stringify(u)}}\n\n`);
+              }
+              out = "data: " + JSON.stringify(j);
+            }
+          } catch {
+            /* JSON değil: normal akış, dokunma */
+          }
+        }
+      }
+      res.write(out + (hadNewline ? "\n" : ""));
+    };
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      const chunk = Buffer.from(value);
-      tail += decoder.decode(chunk, { stream: true });
+      tail += decoder.decode(Buffer.from(value), { stream: true });
       let nl;
       while ((nl = tail.indexOf("\n")) >= 0) {
-        const line = tail.slice(0, nl);
+        emitLine(tail.slice(0, nl), true);
         tail = tail.slice(nl + 1);
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const payload = trimmed.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        try {
-          const j = JSON.parse(payload);
-          // OpenAI biçiminde usage genelde son parçada üst düzeyde gelir; bazı sağlayıcılar
-          // choices[0].usage içine koyar. İkisini de tara.
-          const u = (j.usage && typeof j.usage === "object" ? j.usage : null) || (j.choices?.[0]?.usage && typeof j.choices[0].usage === "object" ? j.choices[0].usage : null);
-          if (u) {
-            res.write(`data: {"usage":${JSON.stringify(u)}}\n\n`);
-          }
-        } catch {
-          /* JSON değil: normal akış, dokunma */
-        }
       }
-      res.write(chunk);
     }
+    if (tail) emitLine(tail, false);
 
     res.end();
   } catch (error) {

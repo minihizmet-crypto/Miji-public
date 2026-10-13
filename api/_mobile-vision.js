@@ -1,11 +1,13 @@
 // Mini AI mobil: görsel içeren sohbet istekleri için (ödev fotoğrafı vb.) görsel okuyabilen modele yönlendirme.
 // Sıra: Gemini 2.5 Flash → NVIDIA llama-3.2-vision. Çıkış her zaman OpenAI biçiminde SSE'dir
 // (`data: {"choices":[{"delta":{"content":"..."}}]}` ... `data: [DONE]`), böylece uygulama değişmeden okur.
+import { makeLineMasker } from "./_mask.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 const NVIDIA_MODEL = "meta/llama-3.2-11b-vision-instruct";
 const MAX_TOKENS = 8192;
 const MAX_IMAGES = 3;
+
 
 const splitKeys = (...vals) =>
   vals
@@ -159,13 +161,16 @@ async function tryNvidia(messages, write) {
       });
       if (!r.ok || !r.body) continue;
       const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      const masker = makeLineMasker();
       let wrote = false;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         wrote = true;
-        write(Buffer.from(value));
+        write(masker.push(decoder.decode(Buffer.from(value), { stream: true })));
       }
+      write(masker.flush());
       if (wrote) return true;
     } catch {
       /* sıradaki */
