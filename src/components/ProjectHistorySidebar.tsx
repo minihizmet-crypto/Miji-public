@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import AgentPanel from "@/components/AgentPanel";
 import Avatar from "@/components/ui/avatar-orb";
+import MiniCliPanel from "@/components/MiniCliPanel";
 
 interface ProjectHistorySidebarProps {
   open: boolean;
@@ -138,7 +139,7 @@ export const ProjectHistorySidebar: React.FC<ProjectHistorySidebarProps> = ({
       >
         {/* Top Header Bar Matching 219.png */}
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100 dark:border-zinc-800">
-          <div className="flex items-center gap-2 flex-1">
+          <div className="flex items-center gap-2 flex-1 flex-wrap">
             {/* Search Icon Button */}
             <button
               onClick={(e) => {
@@ -157,6 +158,22 @@ export const ProjectHistorySidebar: React.FC<ProjectHistorySidebarProps> = ({
               <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
             </div>
             <button onClick={(e) => { e.stopPropagation(); onOpenDownloads(); }} className="rounded-full bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white transition" title="İndirme seçenekleri">İndir</button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <button onClick={(e) => e.stopPropagation()} className="rounded-full bg-zinc-900 hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 px-3 py-1.5 text-xs font-bold text-white transition flex items-center gap-1" title="Mini CLI">
+                  <Code2 className="w-3.5 h-3.5" /> Code
+                </button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-base">
+                    <Code2 className="w-4 h-4 text-cyan-500" />
+                    Mini CLI
+                  </DialogTitle>
+                </DialogHeader>
+                <MiniCliPanel />
+              </DialogContent>
+            </Dialog>
             <button onClick={(e) => { e.stopPropagation(); window.open("https://www.batumatu.com.tr/", "_blank", "noopener,noreferrer"); }} className="rounded-full bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white transition" title="Oyunlar">Oyunlar</button>
           </div>
 

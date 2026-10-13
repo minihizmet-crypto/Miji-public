@@ -38,7 +38,6 @@ export type ChatBottomBarProps = {
 export const ALL_MODELS = [
   // 👑 Mini AI Motorları
   "Mini AI Hızlı",
-  "Mini AI Pro",
   "Joy 5",
 
   // ⚡ Prexzy (keyless) — test edilip çalıştığı doğrulanan metin modelleri
@@ -61,7 +60,6 @@ export const ALL_MODELS = [
 
 export const MODEL_MAP: Record<string, string> = {
   "Mini AI Hızlı": "fast",
-  "Mini AI Pro": "pro",
   // Joy 5 uses a neutral public token; private routing remains server-side.
   "Joy 5": "joy",
   // ⚡ Prexzy (keyless) — backend PREXZY haritadaki keyless modeller
@@ -131,7 +129,7 @@ export function ChatBottomBar({
     setModel(chosen);
   };
 
-  const currentModelLabel = Object.keys(MODEL_MAP).find(k => MODEL_MAP[k] === model) || (model === "pro" ? "Mini AI Pro" : "Mini AI Hızlı");
+  const currentModelLabel = Object.keys(MODEL_MAP).find(k => MODEL_MAP[k] === model) || "Mini AI Hızlı";
 
   const handlePromptSubmit = (_value: string, meta: { model: string; effort: string; attachments: File[] }) => {
     if (meta.model && MODEL_MAP[meta.model] && MODEL_MAP[meta.model] !== model) {

@@ -32,7 +32,9 @@ const SUPABASE_ANON_KEY = read([
   "VITE_SUPABASE_ANON_KEY",
 ]);
 
-const GOOGLE_CLIENT_ID = read(["VITE_GOOGLE_CLIENT_ID"]);
+// Public değer; env tanımsızsa projedeki varsayılan istemci kimliği kullanılır.
+const GOOGLE_CLIENT_ID = read(["VITE_GOOGLE_CLIENT_ID"])
+  || "930467842733-agt5u1agvpfvsg56mr844om9qa19ku01.apps.googleusercontent.com";
 const GITHUB_CLIENT_ID = read(["VITE_GITHUB_CLIENT_ID"]);
 
 export interface EnvConfig {

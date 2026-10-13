@@ -2,19 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Sparkles, Loader2, UserRound } from "lucide-react";
+import { Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { env } from "@/config/env";
 
 export default function Auth() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const busy = false;
   const nav = useNavigate();
 
   useEffect(() => {
@@ -28,33 +22,6 @@ export default function Auth() {
     const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
     const isAdmin = data?.some((r: any) => r.role === "admin");
     nav(isAdmin ? "/admin" : "/app");
-  }
-
-  async function signUp(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/app`,
-        data: { display_name: name },
-      },
-    });
-    setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Hesap oluşturuldu, hoş geldin!");
-    await goAfterLogin(data.user?.id);
-  }
-
-  async function signIn(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Hoş geldin!");
-    await goAfterLogin(data.user?.id);
   }
 
   async function signInGoogle() {
@@ -105,36 +72,6 @@ export default function Auth() {
           <UserRound className="w-4 h-4 mr-1" /> Misafir olarak devam et
         </Button>
 
-        <div className="flex items-center gap-2 text-xs text-white/30">
-          <div className="h-px bg-white/10 flex-1" /> ya da <div className="h-px bg-white/10 flex-1" />
-        </div>
-
-        <Tabs defaultValue="signin">
-          <TabsList className="grid grid-cols-2 w-full bg-white/5 border border-white/10 rounded-full">
-            <TabsTrigger value="signin" className="rounded-full data-[state=active]:bg-white data-[state=active]:text-black">Giriş Yap</TabsTrigger>
-            <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-white data-[state=active]:text-black">Kayıt Ol</TabsTrigger>
-          </TabsList>
-          <TabsContent value="signin">
-            <form onSubmit={signIn} className="space-y-3 mt-4">
-              <div><Label>E-posta</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-white/5 border-white/10 text-white" /></div>
-              <div><Label>Şifre</Label><Input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-white/5 border-white/10 text-white" /></div>
-              <Button type="submit" className="w-full rounded-full bg-white text-black hover:bg-white/90" disabled={busy}>
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Giriş yap"}
-              </Button>
-            </form>
-          </TabsContent>
-          <TabsContent value="signup">
-            <form onSubmit={signUp} className="space-y-3 mt-4">
-              <div><Label>Görünen ad</Label><Input required value={name} onChange={(e) => setName(e.target.value)} className="bg-white/5 border-white/10 text-white" /></div>
-              <div><Label>E-posta</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-white/5 border-white/10 text-white" /></div>
-              <div><Label>Şifre</Label><Input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-white/5 border-white/10 text-white" /></div>
-              <Button type="submit" disabled={busy} className="w-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-black font-medium hover:opacity-90 shadow-[0_0_25px_rgba(34,211,238,0.35)]">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Hesabı oluştur"}
-              </Button>
-              <p className="text-xs text-white/40 text-center">Doğrulama e-postası yok — direkt giriş.</p>
-            </form>
-          </TabsContent>
-        </Tabs>
         <Link to="/" className="block text-center text-xs text-white/40 hover:text-cyan-300">← Ana sayfa</Link>
       </Card>
     </div>
