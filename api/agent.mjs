@@ -37624,9 +37624,15 @@ var pgKey = () => pick(keysOf("POLARGRID_API_KEY", "POLARGRID_API_KEYS"));
 var hcKey = () => pick(keysOf("HCN_SEC_API_KEY", "HCN_SEC_API_KEYS"));
 var e2bKey = () => pick(keysOf("E2B_API_KEY", "E2B_API_KEYS"));
 var groqKey = () => pick(keysOf("GROQ_API_KEYS", "GROQ_API_KEY"));
+// OpenAI (veya uyumlu proxy): Vercel env'de OPENAI_API_KEY + OPENAI_BASE_URL zaten tanımlıydı ama
+// kodda kullanılmıyordu. Geçerliyse en güçlü/hızlı sağlayıcı olur (llm() gecikmeye göre sıralar).
+var oaiKey = () => pick(keysOf("OPENAI_API_KEY", "OPENAI_API_KEYS"));
+var oaiBase = String(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+var oaiModel = String(process.env.OPENAI_AGENT_MODEL || "gpt-6-astra");
 var llm7Key = () => pick(keysOf("LLM7_API_KEYS", "LLM7_API_KEY"));
 // Yedek zinciri: biri boş/hatalı yanıt verirse sıradaki denenir (kullanıcı "donuyor" görüyordu).
 var PROVIDERS = [
+  { name: "openai", url: `${oaiBase}/chat/completions`, key: oaiKey, model: oaiModel },
   { name: "polargrid", url: "https://api.polargrid.ai/v1/chat/completions", key: pgKey, model: "qwen-3.8-27b" },
   { name: "hcnsec", url: "https://api.hcnsec.cn/v1/chat/completions", key: hcKey, model: "glm-5.3" },
   { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "llama-3.3-70b-versatile" },
