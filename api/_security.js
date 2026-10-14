@@ -9,7 +9,7 @@ import * as store from "./_store.js";
 const OWNER_IPS = new Set((process.env.OWNER_IPS || "").split(",").map((s) => s.trim()).filter(Boolean));
 // Gizli değerler YALNIZCA ortam değişkenlerinden gelir; kod içi varsayılan yoktur.
 // (Eskiden burada gömülü duran yönetici şifresi/API anahtarı ifşa olmuş sayılır ve yenilenmelidir.)
-const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "");
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || process.env.ADMIN_SECRET_CODE || "");
 // Raw 32-byte digest used for BOTH constant-time password compare and HMAC session signing.
 // Env tanımlı değilse admin yolu tamamen kapalıdır (fail-closed).
 const ADMIN_HASH = process.env.ADMIN_PASSWORD_HASH
