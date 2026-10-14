@@ -1485,7 +1485,6 @@ export default function Index() {
 
 
       const userName = user?.name || user?.user_metadata?.full_name || localStorage.getItem("mini_ai_user_name") || (isGuest ? "Misafir" : "");
-      const isPro = model === "pro";
 
       const textFiles = pendingAttachments.filter(a => a.kind === "file" && !/\.zip$/i.test(a.name));
       let promptToSend = currentPrompt;
@@ -1646,8 +1645,8 @@ export default function Index() {
       // Selamlama: Mini AI kimliğini koru ve think bloğuyla karşıla
       effortDirective += " Kullanıcı yalnızca selam verirse (merhaba, selam, sa vs.) önce <thinking>kısa bir düşünce planı</thinking> yazıp Mini AI kimliğini koruyarak \"Merhaba! Ben Mini AI. Bugün sana nasıl yardımcı olabilirim?\" diye yanıtla.";
 
-      // Ortak Mini AI promptu yalnızca Mini AI Hızlı ve Mini AI Pro için kullanılır.
-      const isCoreMiniModel = activeModel === "fast" || activeModel === "pro" || activeModel === "Mini AI Hızlı" || activeModel === "Mini AI Pro" || activeModel === "joy";
+      // Ortak Mini AI promptu Mini AI Hızlı ve Joy modlarında kullanılır.
+      const isCoreMiniModel = activeModel === "fast" || activeModel === "Mini AI Hızlı" || activeModel === "joy";
       // Stream herkese açık (tüm modeller anında akar); backend failover + Gemini/Supabase/prexzy
       // yedekleri sayesinde stream desteklemeyen sağlayıcıda yanıt boş kalmaz.
       const useStream = true;
