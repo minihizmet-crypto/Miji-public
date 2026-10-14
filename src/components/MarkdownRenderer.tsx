@@ -83,7 +83,7 @@ interface MarkdownRendererProps {
   className?: string;
 }
 
-export function MarkdownRenderer({ content, className = "" }: MarkdownRendererProps) {
+export const MarkdownRenderer = React.memo(function MarkdownRenderer({ content, className = "" }: MarkdownRendererProps) {
   if (!content) return null;
 
   return (
@@ -157,4 +157,4 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       </ReactMarkdown>
     </div>
   );
-}
+});
