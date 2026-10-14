@@ -73,10 +73,6 @@ const MODEL_CANDIDATES = {
     { p: "hcnsec", m: "DeepSeek-V4-Flash" },
     { p: "nvidia", m: "deepseek-ai/deepseek-v4-flash-0731" },
   ],
-  "pro": [
-    { p: "polargrid", m: "qwen-3.8-27b" },
-    { p: "hcnsec", m: "glm-5.3" },
-  ],
   // joy = web'in varsayılanı → polargrid (groq DEĞİL; groq limitleri küçük olduğu için
   // web'de "az kelime"/kesilme yapıyordu)
   "joy": [
@@ -453,6 +449,7 @@ async function handlerImpl(req, res) {
   const requestedModel = typeof req.body?.model === "string" ? req.body.model.trim() : "";
   const messages = cleanMessages(Array.isArray(req.body?.messages) ? req.body.messages : []);
   if (!requestedModel || messages.length === 0) return res.status(400).json({ error: "Model and messages are required." });
+  if (requestedModel === "pro") return res.status(400).json({ error: "Pro modu bu sürümde bulunmuyor. fast veya joy kullan." });
 
   // ── prexzyapis (keyless): metin-chat modelleri özel akış — OpenAI formatı değil. ──
   if (PREXZY[requestedModel]) {
@@ -468,12 +465,12 @@ async function handlerImpl(req, res) {
 
   // (Groq kaldırıldı — polargrid hem hızlı hem büyük bağlamı kaldırıyor)
 
-  // PROMPT POLİTİKASI: Sistem promptu SADECE Mini AI (Hızlı/Pro) ve Joy 5 için.
+  // PROMPT POLİTİKASI: Sistem promptu SADECE Mini AI Hızlı ve Joy 5 için.
   // Diğer tüm modellerde asla sistem promptu gönderilmez (temiz upstream isteği).
   // Araç (ajan) isteğinde sohbet sistem promptunu EKLEME: ajanın kendi promptu var,
   // çift prompt girdiyi büyütüp yanıtı 10-20 sn yavaşlatıyordu.
   const reqTools = Array.isArray(req.body?.tools) && req.body.tools.length ? req.body.tools : null;
-  const isMiniCore = !reqTools && (requestedModel === "joy" || requestedModel === "fast" || requestedModel === "pro");
+  const isMiniCore = !reqTools && (requestedModel === "joy" || requestedModel === "fast");
   let system = "";
   if (isMiniCore) {
     system = requestedModel === "joy" ? JOY5_SYSTEM_PROMPT : (isVision(messages) ? MINI_VISION_PROMPT : MINI_SYSTEM_PROMPT);
