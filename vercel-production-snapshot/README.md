@@ -1,10 +1,9 @@
 # Mini production snapshot — 2026-10-14
 
-This branch preserves source files retrieved from the latest READY Vercel production deployment for comparison with the repository's main source tree.
+This branch contains an inspection copy of Mini's API source files alongside the latest READY Vercel deployment metadata.
 
-- Deployment: https://miniai-c9imf5d0i-minihizmet-6025s-projects.vercel.app
-- Project: miniai
-- Deployment ID: dpl_3xwRSryd7YYSEAFSX829ojaJreGp
+- Production URL: https://miniai-eta.vercel.app/
+- Deployment ID: `dpl_3xwRSryd7YYSEAFSX829ojaJreGp`
 - Snapshot path: `vercel-production-snapshot/src/api/`
 
-This is a deployment snapshot, not a replacement of the main branch. Vercel deployment file listings may omit original build inputs and compiled assets; compare with the main source before merging or deploying from this branch.
+Important: Vercel's file-content endpoint truncated most source responses. The API files in this folder (except `chatrequest.js`) were copied from the repository's `main` branch for inspection and have **not** been verified byte-for-byte against production. The large `agent.mjs` remains at [`api/agent.mjs` on main](https://github.com/minihizmet-crypto/Miji/blob/main/api/agent.mjs). Do not treat this branch as a verified production backup.
