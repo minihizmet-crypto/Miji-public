@@ -3,13 +3,12 @@
 - Project: `miniai`
 - Deployment ID: `dpl_3xwRSryd7YYSEAFSX829ojaJreGp`
 - Production URL: https://miniai-eta.vercel.app/
-- Deployment inspection: https://vercel.com/minihizmet-6025s-projects/miniai/3xwRSryd7YYSEAFSX829ojaJreGp
 - Deployment status: READY
-- Captured on: 2026-10-14
+- Inspected on: 2026-10-14
 
 ## Deployment file inventory
 
-The Vercel file tree exposed these API paths under `src/api/`:
+Vercel's file tree listed these API paths under `src/api/`:
 
 - `_mask.js`
 - `_mobile-vision.js`
@@ -24,6 +23,10 @@ The Vercel file tree exposed these API paths under `src/api/`:
 - `mobile-search.js`
 - `vision-detect.js`
 
-Vercel's file-content endpoint returned truncated payloads for most files in this session, so they have deliberately not been committed as partial/corrupted source. The only complete small wrapper retrieved is `chatrequest.js`, which re-exports `chat.js`.
+## What is preserved in this branch
 
-**This branch is a preservation/inspection branch, not a complete source-code backup.** The original `main` branch was left unchanged. Do not merge this branch as the full production source until the missing files are retrieved completely and compared.
+The Vercel file-content endpoint truncated most source responses. To make progress without saving corrupted partial files, the small API source files in `vercel-production-snapshot/src/api/` were copied from the repository's existing `main` branch (`api/`), not verified byte-for-byte against the deployed files. `chatrequest.js` was retrieved completely from the deployment and is a 37-byte re-export of `chat.js`.
+
+The oversized `agent.mjs` could not be copied fully into this snapshot; its existing repository version remains at [`api/agent.mjs`](https://github.com/minihizmet-crypto/Miji/blob/main/api/agent.mjs).
+
+**This branch is an inspection/comparison branch, not a verified full backup of production.** The original `main` branch was not changed. Compare the files against the deployed source before merging or deploying this snapshot.
