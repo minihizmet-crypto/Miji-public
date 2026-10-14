@@ -1,16 +1,12 @@
 // _security.js — production-grade request security gate for Vercel serverless.
-// Owner IPs bypass (full access). Every other request REQUIRES a valid API key, with a
-// per-key rate/body cap. Detects attacks, scores risk, auto-bans, and audits everything.
+// Owner IPs are configured explicitly in Vercel environment variables. Other requests follow the configured API-key policy.
 // Detects attacks, scores risk, auto-bans suspicious entities, and audits everything.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import * as store from "./_store.js";
 
 // ---- Config (env-overridable) ----
-// Owner IP listesi env'den okunur. Varsayılan IP bir SIR DEĞİLDİR (tek başına yetki vermez,
-// bkz. gate(): adminOk artık checkAdmin ister); env tanımlanmadan silinirse OWNER_ONLY=1
-// modunda sahibin kendi sohbeti de 403 alacağı için varsayılan korunmuştur. Vercel'e OWNER_IPS
-// eklenip doğrulandıktan sonra bu varsayılan kaldırılabilir.
-const OWNER_IPS = new Set((process.env.OWNER_IPS || "84.51.9.83").split(",").map((s) => s.trim()).filter(Boolean));
+// Never grant owner bypass to a hard-coded IP. Configure OWNER_IPS explicitly in Vercel.
+const OWNER_IPS = new Set((process.env.OWNER_IPS || "").split(",").map((s) => s.trim()).filter(Boolean));
 // Gizli değerler YALNIZCA ortam değişkenlerinden gelir; kod içi varsayılan yoktur.
 // (Eskiden burada gömülü duran yönetici şifresi/API anahtarı ifşa olmuş sayılır ve yenilenmelidir.)
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "");
@@ -55,7 +51,8 @@ function sha256(s) { return createHash("sha256").update(String(s)).digest(); }
 function hex(x) { return Buffer.from(x).toString("hex"); }
 function hexDigest(buf) { return Buffer.from(buf).toString("hex"); }
 function safeEqualBuff(a, b) {
-  const A = Buffer.from(String(a)); const B = Buffer.from(String(b));
+  const A = Buffer.isBuffer(a) ? a : Buffer.from(String(a));
+  const B = Buffer.isBuffer(b) ? b : Buffer.from(String(b));
   return A.length === B.length && timingSafeEqual(A, B);
 }
 function hmac(key, msg) { return createHmac("sha256", key).update(msg).digest(); }
