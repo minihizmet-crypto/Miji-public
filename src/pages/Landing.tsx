@@ -1,16 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Monitor, Smartphone } from "lucide-react";
 
 export default function Landing() {
-  const [mounted, setMounted] = useState(false);
-
   useEffect(() => {
-    setMounted(true);
     document.title = "Mini";
   }, []);
 
   return (
-    <main className={`fixed inset-0 overflow-hidden bg-background text-foreground transition-opacity duration-500 ${mounted ? "opacity-100" : "opacity-0"}`}>
+    <main className="fixed inset-0 overflow-hidden bg-background text-foreground">
       <div className="flex h-full min-h-0 flex-col">
         <header className="shrink-0 px-5 pt-5 sm:px-8 sm:pt-7">
           <div className="mx-auto max-w-3xl text-sm font-medium tracking-tight">
@@ -32,7 +29,7 @@ export default function Landing() {
               Daha sade, daha güçlü ve Mini'nin yeni deneyimine uygun bir arayüz
               üzerinde çalışıyoruz. Mobil ve masaüstü uygulamalarımız da geliyor.
             </p>
-<div className="mx-auto mt-5 w-full max-w-[260px] sm:max-w-[285px]">
+            <div className="mx-auto mt-5 w-full max-w-[260px] sm:max-w-[285px]">
               <div className="mb-2 text-xs text-muted-foreground">
                 Mobil arayüzümüz
               </div>
