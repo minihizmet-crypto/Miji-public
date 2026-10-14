@@ -24,14 +24,18 @@ async function dbReady() {
 async function sbWrite(table, rows) {
   if (!(await dbReady())) return false;
   try {
-    await fetch(`${SB_URL}/rest/v1/${table}`, {
+    const r = await fetch(`${SB_URL}/rest/v1/${table}`, {
       method: "POST",
       headers: { apikey: SB_ANON, Authorization: `Bearer ${SB_ANON}`,
-                 "Content-Type": "application/json", Prefer: "return=minimal" },
+        "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify(rows),
     });
-    return true;
-  } catch { return false; }
+    if (!r.ok) console.warn(`[security-store] write failed: ${table} HTTP ${r.status}`);
+    return r.ok;
+  } catch {
+    console.warn(`[security-store] write failed: ${table} network error`);
+    return false;
+  }
 }
 async function sbRead(table, q) {
   if (!(await dbReady())) return null;
@@ -52,7 +56,10 @@ async function sbDelete(table, q) {
     });
     if (!r.ok) console.warn(`[security-store] delete failed: ${table} HTTP ${r.status}`);
     return r.ok;
-  } catch { return false; }
+  } catch {
+    console.warn(`[security-store] delete failed: ${table} network error`);
+    return false;
+  }
 }
 
 function pushLog(entry) {

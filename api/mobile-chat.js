@@ -1,4 +1,5 @@
 import { hasImages, streamVision, trimImages } from "./_mobile-vision.js";
+import { createHash } from "node:crypto";
 import { maskObject } from "./_mask.js";
 
 // Mini AI mobil sohbet proxy (SSE). Vercel Hobby, commit yazarı takım üyesi değilse dağıtımı BLOCKED yapar; bu dosyayı değiştiren commit hesabın kimliğiyle atılmalı.
@@ -16,21 +17,41 @@ function clientIp(req) {
   return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
 }
 
-function allowed(ip) {
+function localAllowed(ip) {
   const now = Date.now();
   const old = buckets.get(ip);
-  if (!old || now - old.started > WINDOW) {
-    buckets.set(ip, { started: now, count: 1 });
-    return true;
+  if (!old || now - old.started > WINDOW) buckets.set(ip, { started: now, count: 1 });
+  else {
+    if (old.count >= LIMIT) return false;
+    old.count += 1;
   }
-  if (old.count >= LIMIT) return false;
-  old.count += 1;
   if (buckets.size > 5000) {
-    for (const [key, value] of buckets) {
-      if (now - value.started > WINDOW) buckets.delete(key);
-    }
+    for (const [key, value] of buckets) if (now - value.started > WINDOW) buckets.delete(key);
   }
   return true;
+}
+
+// Redis makes limits shared across serverless instances when configured; local fallback remains bounded.
+async function allowed(ip) {
+  const redisUrl = String(process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
+  const redisToken = String(process.env.UPSTASH_REDIS_REST_TOKEN || "");
+  if (redisUrl && redisToken) {
+    try {
+      const key = createHash("sha256").update(ip).digest("hex");
+      const script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]); end; return n";
+      const response = await fetch(redisUrl, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${redisToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify(["EVAL", script, "1", `mini:mobile-rate:${key}`, String(WINDOW)]),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && Number.isFinite(Number(data.result))) return Number(data.result) <= LIMIT;
+      console.warn("[mobile-chat] shared rate limiter failed; using local limiter.");
+    } catch {
+      console.warn("[mobile-chat] shared rate limiter unavailable; using local limiter.");
+    }
+  }
+  return localAllowed(ip);
 }
 
 function normalizeMessages(input) {
@@ -79,18 +100,30 @@ export default async function handler(req, res) {
       return res;
     };
   }
+  const origin = String(req.headers?.origin || "");
+  const allowedOrigins = new Set([
+    "https://miniai-eta.vercel.app",
+    "capacitor://localhost",
+    "ionic://localhost",
+    "http://localhost",
+    "https://localhost",
+  ]);
   const cors = {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": origin || "https://miniai-eta.vercel.app",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Cache-Control": "no-cache, no-transform",
+    Vary: "Origin",
   };
+  if (origin && !allowedOrigins.has(origin)) {
+    return res.status(403).set({ ...cors, "Access-Control-Allow-Origin": "https://miniai-eta.vercel.app" }).json({ error: "Origin not allowed." });
+  }
 
   if (req.method === "OPTIONS") return res.status(204).set(cors).end();
   if (req.method !== "POST") return res.status(405).set(cors).json({ error: "Only POST is supported." });
 
   const ip = clientIp(req);
-  if (!allowed(ip)) return res.status(429).set({ ...cors, "Retry-After": "60" }).json({ error: "Rate limit exceeded." });
+  if (!(await allowed(ip))) return res.status(429).set({ ...cors, "Retry-After": "60" }).json({ error: "Rate limit exceeded." });
 
   const contentLength = Number(req.headers?.["content-length"] || 0);
   if (contentLength > MAX_BODY) return res.status(413).set(cors).json({ error: "Request too large." });
@@ -155,14 +188,22 @@ export default async function handler(req, res) {
           }),
         });
 
-  let upstream = await makeCall(true);
-  // Sağlayıcı max_tokens parametresini reddederse onsuz tekrar dene.
-  if ((upstream.status === 400 || upstream.status === 422) && upstream.body) {
-    upstream = await makeCall(false);
-  }
+  let upstream = null;
   let lastDetail = "";
-  if (!upstream.ok || !upstream.body) lastDetail = await upstream.text().catch(() => "");
-  if (!upstream.ok || !upstream.body) upstream = null;
+  try {
+    upstream = await makeCall(true);
+    if ((upstream.status === 400 || upstream.status === 422) && upstream.body) {
+      await upstream.body.cancel().catch(() => {});
+      upstream = await makeCall(false);
+    }
+    if (!upstream.ok || !upstream.body) {
+      lastDetail = await upstream.text().catch(() => "");
+      upstream = null;
+    }
+  } catch (error) {
+    lastDetail = error instanceof Error ? error.message : "Provider connection failed.";
+    upstream = null;
+  }
 
   if (!upstream) {
     console.warn("[mobile-chat] upstream request failed:", lastDetail.slice(0, 300));
