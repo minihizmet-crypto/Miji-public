@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useRef } from "react";
 import { Msg } from "../types";
 import { MessageItem } from "./MessageItem";
 import { AdSlot } from "./AdSlot";
@@ -25,6 +25,29 @@ export type MessageListProps = {
 };
 
 export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, attachments, onRemoveAttachment, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove, onRevertAndResend, onFileDrop }: MessageListProps) {
+  // Mesaj akışı sırasında parent sık render olur. Callback'leri ref üzerinden güncel tutup
+  // liste satırlarına sabit fonksiyonlar vererek eski mesajların yeniden render edilmesini engelle.
+  const callbacksRef = useRef({
+    onImageClick,
+    onEditUserMessage,
+    onOpenFile,
+    onAgentApprove,
+    onRevertAndResend,
+  });
+  callbacksRef.current = {
+    onImageClick,
+    onEditUserMessage,
+    onOpenFile,
+    onAgentApprove,
+    onRevertAndResend,
+  };
+
+  const handleImageClick = useCallback((url: string) => callbacksRef.current.onImageClick?.(url), []);
+  const handleEditUserMessage = useCallback((text: string) => callbacksRef.current.onEditUserMessage?.(text), []);
+  const handleOpenFile = useCallback((path: string) => callbacksRef.current.onOpenFile?.(path), []);
+  const handleAgentApprove = useCallback((msg: Msg, approved: boolean) => callbacksRef.current.onAgentApprove?.(msg, approved), []);
+  const handleRevertAndResend = useCallback((index: number, text: string) => callbacksRef.current.onRevertAndResend?.(index, text), []);
+
   if (messages.length === 0) {
     return (
       <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-8 px-4 select-none">
@@ -49,14 +72,15 @@ export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onN
     <div className="space-y-3">
       {messages.map((m, i) => (
         <React.Fragment key={i}>
-          <MessageItem 
-            message={m} 
-            isStreaming={!!isLoading && i === messages.length - 1} 
-            onImageClick={onImageClick}
-            onEditUserMessage={onEditUserMessage}
-            onOpenFile={onOpenFile}
-            onAgentApprove={onAgentApprove}
-            onRevertAndResend={(txt) => onRevertAndResend?.(i, txt)}
+          <MessageItem
+            message={m}
+            messageIndex={i}
+            isStreaming={!!isLoading && i === messages.length - 1}
+            onImageClick={handleImageClick}
+            onEditUserMessage={handleEditUserMessage}
+            onOpenFile={handleOpenFile}
+            onAgentApprove={handleAgentApprove}
+            onRevertAndResend={handleRevertAndResend}
           />
           {m.role === "assistant" && !(isLoading && i === messages.length - 1) && (
             <AdSlot key={"ad-ms" + i} />
