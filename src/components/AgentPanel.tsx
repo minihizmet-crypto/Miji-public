@@ -194,7 +194,22 @@ export default function AgentPanel() {
 
       const trace: TraceNode[] = [];
       let finalMessage = "";
+      let responseRenderTimer: ReturnType<typeof setTimeout> | null = null;
       const push = () => setPhases([{ trace: [...trace], message: finalMessage || undefined }]);
+      const queueResponseRender = () => {
+        if (responseRenderTimer !== null) return;
+        responseRenderTimer = setTimeout(() => {
+          responseRenderTimer = null;
+          push();
+        }, 50);
+      };
+      const flushResponseRender = () => {
+        if (responseRenderTimer !== null) {
+          clearTimeout(responseRenderTimer);
+          responseRenderTimer = null;
+        }
+        push();
+      };
 
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -256,12 +271,12 @@ export default function AgentPanel() {
             }
             if (ev.type === "response_delta") {
               finalMessage += d.text || "";
-              push();
+              queueResponseRender();
               continue;
             }
             if (ev.type === "response" || ev.type === "task_complete") {
               finalMessage = d.text || d.response || finalMessage;
-              push();
+              flushResponseRender();
               continue;
             }
             if (ev.type === "summary") continue;
@@ -271,12 +286,17 @@ export default function AgentPanel() {
           }
         }
 
+        flushResponseRender();
         if (finalMessage) {
           setHistory((h) => [...h, { role: "user", content: task }, { role: "assistant", content: finalMessage }]);
           recordInteraction(profile.userId, { userText: task, assistantText: finalMessage });
           refresh();
         }
       } catch (e: any) {
+        if (responseRenderTimer !== null) {
+          clearTimeout(responseRenderTimer);
+          responseRenderTimer = null;
+        }
         if (e?.name !== "AbortError") {
           finalMessage = "⚠ Bağlantı hatası: " + String(e?.message || e);
           trace.push({ type: "step", primary: "Bağlantı hatası", secondary: String(e?.message || e), status: "failed" });

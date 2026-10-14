@@ -1665,17 +1665,43 @@ export default function Index() {
           // Site üretiminde ham kodu kullanıcıya dökme; yerine bir "oluşturuluyor" durumu göster.
           setMessages((items) => [...items, { role: "assistant", chat: wantsSite ? "🚀 Siteniz ve canlı önizleme oluşturuluyor..." : "", createdAt: streamPlaceholderId }]);
           streamActive = true;
+          let pendingStreamText = "";
+          let streamFlushTimer: ReturnType<typeof setTimeout> | null = null;
+          const flushStreamText = () => {
+            if (!pendingStreamText || streamPlaceholderId == null) return;
+            const chunk = pendingStreamText;
+            pendingStreamText = "";
+            setMessages((items) => {
+              const index = items.findIndex((msg) => msg.createdAt === streamPlaceholderId);
+              if (index < 0) return items;
+              const next = items.slice();
+              next[index] = { ...next[index], chat: (next[index].chat || "") + chunk };
+              return next;
+            });
+          };
           try {
             const streamed = await executeMultiProviderChatStream(
               chatMsgs,
               activeModel,
               (delta) => {
                 if (wantsSite) return; // sitenin ham kodunu akışta sohbete ekleme
-                setMessages((items) => items.map((msg) => msg.createdAt === streamPlaceholderId ? { ...msg, chat: (msg.chat || "") + delta } : msg));
+                pendingStreamText += delta;
+                // Her token için React ağacını yeniden çizmek yerine 50 ms'de bir toplu güncelle.
+                if (streamFlushTimer === null) {
+                  streamFlushTimer = setTimeout(() => {
+                    streamFlushTimer = null;
+                    flushStreamText();
+                  }, 50);
+                }
               },
               selectedEffort,
               getUserMemory(user)
             );
+            if (streamFlushTimer !== null) {
+              clearTimeout(streamFlushTimer);
+              streamFlushTimer = null;
+            }
+            flushStreamText();
             aiTextResponse = streamed.text || "";
             if (streamed.usage?.total) lastUsageTotal = streamed.usage.total;
             providerReasoning = streamed.reasoning || "";
