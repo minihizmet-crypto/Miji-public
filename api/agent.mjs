@@ -38405,17 +38405,42 @@ async function handler(req, res) {
   const isChatNow = task.length < 60 && /^(merhaba|selam|hey|hi|hello|nasılsın|nasilsin|naber|ne haber|teşekkür|tesekkur|sağ ol|sagol|günaydın|gunaydin|iyi akşamlar|kimsin|adın ne|sen nesin)\b/i.test(task.trim());
   const isExplicitTask = /\b(site|web\s*sitesi|dosya|kodla|yaz|oluştur|olustur|çalıştır|calistir|terminal|bash|komut|indir|düzenle|duzenle|refactor|test|araştır|arastir|screenshot|ekran|tıkla|tikla|search)\b/i.test(task);
   const isSimpleMathOrFact = /^[\d\s+\-*/().=]+(\s*(kaç|kac|eder|nedir|hesapla|kaçtır|kactir))?\s*\??$/i.test(task.trim()) || (!isExplicitTask && task.length < 90 && /\b(nedir|kimdir|ne demek|nerede|nasıl|nasil|hangi|kaçtır|kactir|meaning|what is|who is|where is|which|why)\b/i.test(task));
-  const toolModeNow = !!task && !isChatNow && !isSimpleMathOrFact && imgs.length === 0;
+  const upFiles = Array.isArray(b.files) ? b.files.filter((f) => f && typeof f.name === "string" && typeof f.base64 === "string" && f.base64).slice(0, 5) : [];
+  const toolModeNow = (!!task && !isChatNow && !isSimpleMathOrFact && imgs.length === 0) || upFiles.length > 0;
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
   currentRes = null;
   announced = false;
+  // DONMA KORUMASI: sandbox acilisi / uzun arac calistirma sirasinda sunucu sessiz kalinca
+  // istemci baglantiyi "takildi" sanip kesiyordu ("yine donuyor"). 10 sn'de bir SSE yorumu yolla.
+  const hb = setInterval(() => {
+    try {
+      res.write(": ping\n\n");
+    } catch (_) {
+    }
+  }, 1e4);
+  try {
+    if (res.on) res.on("close", () => clearInterval(hb));
+  } catch (_) {
+  }
+  // KULLANICI DOSYASI: istemcinin gonderdigi dosyalari ajan ortamina (sandbox /home/user) yaz.
+  const uploadedPaths = [];
   if (toolModeNow) {
     try {
-      await getDesktop(desiredId);
+      const sbx0 = await getDesktop(desiredId);
       res.setHeader("Set-Cookie", `mini_sbx=${activeId}; Path=/; Max-Age=1800; SameSite=Lax`);
+      for (const f of upFiles) {
+        try {
+          const safeName = String(f.name).replace(/[^\w.\-]+/g, "_").slice(0, 80) || "dosya";
+          const p = "/home/user/" + safeName;
+          const bytes = new Uint8Array(Buffer.from(String(f.base64), "base64"));
+          await sbx0.files.write(p, bytes);
+          uploadedPaths.push({ name: String(f.name), path: p, size: bytes.length });
+        } catch (_) {
+        }
+      }
     } catch (_) {
     }
   }
@@ -38423,6 +38448,7 @@ async function handler(req, res) {
   announced = !!activeId;
   send(res, { type: "task_start", data: { task } });
   if (toolModeNow && activeId) send(res, { type: "sandbox", data: { id: activeId } });
+  if (uploadedPaths.length) send(res, { type: "step", data: { title: `${uploadedPaths.length} dosya ajan ortamina yuklendi` } });
   if (!task) {
     send(res, { type: "error", message: "Görev boş." });
     send(res, { type: "done", ok: false });
@@ -38444,7 +38470,8 @@ async function handler(req, res) {
       } catch (_) {
       }
     }
-    const userContent = imgs.length ? task + imgNote : task;
+    const fileNote = uploadedPaths.length ? "\n\n[KULLANICI DOSYA YUKLEDI - ajan ortaminda HAZIR]\n" + uploadedPaths.map((u) => `- ${u.name} -> ${u.path} (${u.size} bayt)`).join("\n") + "\nBu dosyalari oku/duzenle/calistir; is bitince sonucu kullaniciya geri ver." : "";
+    const userContent = (imgs.length ? task + imgNote : task) + fileNote;
     const messages = [
       { role: "system", content: SYS },
       { role: "system", content: "Masaüstü doğrulama kuralı: screenshot aracından gelen görseli doğrudan incele. Roboflow nesne tespitini arayüz veya OCR kanıtı sayma. Tıklama/yazma/Enter komutunun çalışması hedefin tuttuğunu kanıtlamaz; her eylemden sonra yeni ekran görüntüsündeki görünür sonucu kontrol et. Sonuçlar görünmüyorsa arama/işlem başarılı deme ve içerik uydurma; belirsizliği açıkça belirt. Küçük hedeflerde görseldeki kontrolün merkezine tıkla, başarısızsa son görüntüye göre bir kez düzelt. Dosya işi: önce mevcut dosyayı oku, yalnızca istenen bölgeyi değiştir; mevcut dosyanın tamamını bilmeden üzerine yazma. Yazma/düzenleme sonrasında dosyayı geri oku ve diff'i doğrula. Yapılmayan veya başarıyla geri okunmayan değişikliği tamamlandı diye sunma; kod çalıştırdığını söylemeden önce gerçekten çalıştır." },
