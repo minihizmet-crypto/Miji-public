@@ -174,7 +174,7 @@ function providersBySpeed(list) {
 // EN HIZLI KAZANIR: sağlayıcılar sırayla değil, gecikmesi en düşük olanlar ÖNCE ve PARALEL denenir.
 // İlk geçerli yanıt kullanılır, diğerleri iptal edilir. Böylece cevap süresi en yavaş sağlayıcıya
 // takılmaz (eskiden 150 sn'ye kadar bekliyordu).
-async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 2e4, providers = PROVIDERS } = {}) {
+async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 20e3, providers = PROVIDERS } = {}) {
   const list = providers.filter((p) => p.key());
   if (!list.length) return { text: "", toolCalls: null, __err: "saglayici yok" };
   const errs = [];
@@ -193,11 +193,12 @@ async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 2e4, provid
       });
       const j = await r.json().catch(() => ({}));
       const m = r.ok ? j?.choices?.[0]?.message || {} : null;
+      const finishReason = m ? String(j?.choices?.[0]?.finish_reason || "") : "";
       const text = m ? String(m.content || m.reasoning_content || "") : "";
       const toolCalls = m && Array.isArray(m.tool_calls) ? m.tool_calls : null;
       if (m && (text.trim() || (toolCalls && toolCalls.length))) {
         LLM_LAT[p.name] = Math.round((Date.now() - t0) * 0.5 + (LLM_LAT[p.name] || Date.now() - t0) * 0.5);
-        return { text, toolCalls, provider: p.name, __ac: ac };
+        return { text, toolCalls, provider: p.name, finishReason, __ac: ac };
       }
       errs.push(`${p.name} HTTP ${r.status}${withTools ? " aracli" : ""}${m ? " bos" : ""}`);
       return null;
@@ -209,31 +210,43 @@ async function llm(messages, { tools, max_tokens = 2048, timeoutMs = 2e4, provid
     }
   };
 
-  // 2'li gruplar halinde yarış: önce en hızlı 2 sağlayıcı, olmazsa sonrakiler.
-  for (let i = 0; i < ordered.length; i += 2) {
-    const group = ordered.slice(i, i + 2);
-    const running = [];
-    for (const p of group) {
-      running.push(attempt(p, !!tools));
-      if (tools) running.push(attempt(p, false));
-    }
-    const winner = await new Promise((resolve) => {
-      let pending = running.length, done = false;
-      running.forEach((pr) =>
-        pr.then((v) => {
-          if (done) return;
-          if (v) {
-            done = true;
-            resolve(v);
-          } else if (--pending === 0) resolve(null);
-        })
-      );
-    });
-    if (winner) {
-      running.forEach((pr) => pr.then((v) => v && v.__ac && v.__ac.abort()));
-      const out = { text: winner.text, toolCalls: winner.toolCalls, provider: winner.provider };
-      return out;
-    }
+  // HIZ: TÜM sağlayıcılar AYNI ANDA yarışır. Eskiden 2'li gruplar halinde deniyordu;
+  // askıda kalan (yanıt vermeyen) bir sağlayıcı tüm turu zaman aşımına kadar (15-20 sn)
+  // bekletiyordu. Artık ilk GEÇERLİ yanıt kazanır, diğer istekler anında iptal edilir.
+  const running = [];
+  for (const p of ordered) {
+    running.push(attempt(p, !!tools));
+    if (tools) running.push(attempt(p, false));
+  }
+  // ARAÇ GÖREVİ KORUMASI: araçsız (no-tools) sağlayıcı yanıtı hızlı dönebilir ama görevi
+  // YAPMAZ (sadece konuşur). İlk geçerli yanıt araç çağrısı içermiyorsa kısa bir ek süre
+  // (grace) boyunca araç çağrısı içeren yanıt beklenir; gelirse o tercih edilir.
+  const result = await new Promise((resolve) => {
+    let pending = running.length, settled = false, best = null, graceTimer = null;
+    const finish = (v) => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      resolve(v);
+    };
+    const one = (v) => {
+      pending--;
+      if (settled) return;
+      if (v) {
+        const hasTools = !!(v.toolCalls && v.toolCalls.length);
+        if (hasTools || !tools) return finish(v);
+        if (!best) {
+          best = v;
+          graceTimer = setTimeout(() => finish(best), 2500);
+        }
+      }
+      if (pending <= 0) finish(best);
+    };
+    running.forEach((pr) => pr.then(one));
+  });
+  if (result) {
+    running.forEach((pr) => pr.then((v) => v && v.__ac && v.__ac.abort()));
+    return { text: result.text, toolCalls: result.toolCalls, provider: result.provider, finishReason: result.finishReason };
   }
   return { text: "", toolCalls: null, __err: errs.join(" | ") || "saglayici yok" };
 }
@@ -812,6 +825,10 @@ async function handler(req, res) {
     if (res.on) res.on("close", () => clearInterval(hb));
   } catch (_) {
   }
+  // HIZ/ALGILANAN HIZ: sandbox acilisi saniyeler surebilir. Kullanici bos ekran yerine HEMEN
+  // "gorev basladi" + "ortam hazirlaniyor" olaylarini gorsun (heartbeat de bununla baslar).
+  send(res, { type: "task_start", data: { task } });
+  if (toolModeNow) send(res, { type: "step", data: { title: "Ajan ortami hazirlaniyor..." } });
   // KULLANICI DOSYASI: istemcinin gonderdigi dosyalari ajan ortamina (sandbox /home/user) yaz.
   const uploadedPaths = [];
   if (toolModeNow) {
@@ -833,7 +850,6 @@ async function handler(req, res) {
   }
   currentRes = res;
   announced = !!activeId;
-  send(res, { type: "task_start", data: { task } });
   if (toolModeNow && activeId) send(res, { type: "sandbox", data: { id: activeId } });
   if (uploadedPaths.length) send(res, { type: "step", data: { title: `${uploadedPaths.length} dosya ajan ortamina yuklendi` } });
   if (!task) {
@@ -982,12 +998,27 @@ async function handler(req, res) {
         continue;
       }
       finalText = toolMode ? stripCode(r.text || "") : r.text || "";
+      // UZUN CEVAP: model token sinirina takildiysa (finish_reason=length) cevabi YARIDA BIRAKMA;
+      // kaldigi yerden devam ettir (kullanici: "uzun cevaplarda cevaplar yarida kesiliyor").
+      let fr = r.finishReason;
+      for (let cont = 0; fr === "length" && finalText && cont < 4; cont++) {
+        send(res, { type: "step", data: { title: "Cevap uzatiliyor..." } });
+        const more = await llm([...messages, { role: "assistant", content: finalText }, { role: "user", content: "Kaldigin yerden DEVAM et; bastan baslama, tekrar etme, selam verme." }], { max_tokens: 4096, timeoutMs: 2e4 });
+        if (!more.text || !more.text.trim()) break;
+        finalText += more.text;
+        fr = more.finishReason;
+      }
       if (toolMode && desktopNeedsScreenshot) {
         messages.push({ role: "system", content: "Son masaüstü eylemi henüz doğrulanmadı. Tamamlandı diye cevap verme; önce desktop_screenshot çağır, görsel analizde sonuç görünüyorsa ancak sonra devam et." });
         finalText = "";
         continue;
       }
-      if (toolMode && finalText && !verified && step < MAX_STEPS - 1) {
+      // HIZ: dogrulama turu TAM bir LLM cagrisi daha demek (~10-20 sn). Yalnizca icerik ureten
+      // islerde (site/kod/dosya yazma) dogrula; salt komut/sohbet islerinde bu tur atlanir.
+      const needsVerify = stepTrace.some((t) => t.name === "write_file" || t.name === "edit_file")
+        || /\b(site|web|html|css|kod|dosya|uygulama|panel|form|sayfa|tasar)\w*/i.test(task);
+      if (toolMode && finalText && !verified && step < MAX_STEPS - 1 && needsVerify) {
+        send(res, { type: "step", data: { title: "Dogrulaniyor..." } });
         const v = await llm([...messages, { role: "assistant", content: finalText }, { role: "system", content: "Yukar\u0131daki g\xF6rev TAM olarak tamamland\u0131 m\u0131? Yan\u0131t SADECE 'TAMAM' ya da 'EKSIK: <k\u0131sa a\xE7\u0131klama>' olsun. Eksikse gereken ara\xE7 \xE7a\u011Fr\u0131lar\u0131n\u0131 da \xFCret." }], { tools: TOOLS, max_tokens: 800 });
         if (v.toolCalls && v.toolCalls.length) {
           v.toolCalls = serialDesktopCalls(v.toolCalls);
