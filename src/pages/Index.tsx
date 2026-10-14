@@ -1364,9 +1364,25 @@ export default function Index() {
     log("info", `📤 ${isFix ? "🔧 Düzeltme: " : isImageOnly ? "🎨 Görsel Üret: " : ""}${currentPrompt.slice(0, 60) || "(sadece ek)"}`);
     log("ai", isImageOnly ? "🎨 Görsel tasarlanıyor..." : hasImages ? "📸 Görsel taranıyor (Screenshot-to-Code)..." : "⚡ Mini AI düşünüyor...");
 
-    const aiHistory = messages.filter(m => m.chat || m.code).map(m => ({
-      role: m.role, content: m.chat || (m.code ? `[Önceki kod: ${m.codeType}]` : ""),
-    }));
+    // Uzun mobil sohbetlerde bütün geçmişi (özellikle çok büyük yanıtları) her istekte
+    // yeniden göndermek gecikmeyi ve bellek kullanımını büyütür. En yeni bağlamı koruyarak sınırla.
+    const historyWindow = messages.filter(m => m.chat || m.code).slice(-24);
+    const MAX_HISTORY_CHARS = 36000;
+    const MAX_HISTORY_MESSAGE_CHARS = 6000;
+    let remainingHistoryChars = MAX_HISTORY_CHARS;
+    const aiHistory = historyWindow.slice().reverse().map((m) => {
+      const fullContent = m.chat || (m.code ? `[Önceki kod: ${m.codeType}]` : "");
+      const content = fullContent.length > MAX_HISTORY_MESSAGE_CHARS
+        ? `${fullContent.slice(0, 3000)}\n[… uzun mesajın ortası bağlam sınırı nedeniyle kısaltıldı …]\n${fullContent.slice(-3000)}`
+        : fullContent;
+      if (remainingHistoryChars <= 0) return null;
+      const boundedContent = content.length > remainingHistoryChars
+        ? `[… eski içerik kısaltıldı …]\n${content.slice(-Math.max(0, remainingHistoryChars - 24))}`
+        : content;
+      remainingHistoryChars -= Math.min(content.length, remainingHistoryChars);
+      if (!boundedContent) return null;
+      return { role: m.role, content: boundedContent };
+    }).filter((item): item is { role: string; content: string } => Boolean(item)).reverse();
     const file = pendingAttachments.find(a => a.kind === "file");
     const imgs = pendingAttachments.filter(a => a.kind === "image").map(a => a.data);
 
