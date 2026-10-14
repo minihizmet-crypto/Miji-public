@@ -1376,10 +1376,9 @@ export default function Index() {
         ? `${fullContent.slice(0, 3000)}\n[… uzun mesajın ortası bağlam sınırı nedeniyle kısaltıldı …]\n${fullContent.slice(-3000)}`
         : fullContent;
       if (remainingHistoryChars <= 0) return null;
-      const boundedContent = content.length > remainingHistoryChars
-        ? `[… eski içerik kısaltıldı …]\n${content.slice(-Math.max(0, remainingHistoryChars - 24))}`
-        : content;
-      remainingHistoryChars -= Math.min(content.length, remainingHistoryChars);
+      const availableChars = Math.min(content.length, remainingHistoryChars);
+      const boundedContent = content.length > availableChars ? content.slice(-availableChars) : content;
+      remainingHistoryChars -= boundedContent.length;
       if (!boundedContent) return null;
       return { role: m.role, content: boundedContent };
     }).filter((item): item is { role: string; content: string } => Boolean(item)).reverse();
