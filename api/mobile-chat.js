@@ -1,4 +1,4 @@
-import { hasImages, streamVision } from "./_mobile-vision.js";
+import { hasImages, streamVision, trimImages } from "./_mobile-vision.js";
 import { maskObject } from "./_mask.js";
 
 // Mini AI mobil sohbet proxy (SSE). Vercel Hobby, commit yazarı takım üyesi değilse dağıtımı BLOCKED yapar; bu dosyayı değiştiren commit hesabın kimliğiyle atılmalı.
@@ -9,13 +9,8 @@ const MAX_BODY = 4 * 1024 * 1024; // görselli (ödev fotoğrafı) istekler içi
 const MAX_TOKENS = 8192;
 
 // İstemcinin model adını sağlayıcı modeline çevir. PolarGrid'de test edilmiş tek model
-// qwen-3.8-27b'dir (web chat.js'te de fast/pro/joy hep bunu kullanır); kalite farkı
-// istemcinin sistem mesajındaki model/çaba promptlarından gelir. Bilinmeyen ad varsayılana düşer.
-const MODEL_MAP = {
-  fast: "qwen-3.8-27b",
-  joy: "qwen-3.8-27b",
-  pro: "qwen-3.8-27b",
-};
+// Mobilde yalnızca Hızlı ve Joy modları vardır; ikisi de çalışan sağlayıcı modeline yönlenir.
+const MODEL_MAP = { fast: "qwen-3.8-27b", joy: "qwen-3.8-27b" };
 
 function clientIp(req) {
   return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
@@ -30,7 +25,45 @@ function allowed(ip) {
   }
   if (old.count >= LIMIT) return false;
   old.count += 1;
+  if (buckets.size > 5000) {
+    for (const [key, value] of buckets) {
+      if (now - value.started > WINDOW) buckets.delete(key);
+    }
+  }
   return true;
+}
+
+function normalizeMessages(input) {
+  if (!Array.isArray(input)) return null;
+  const normalized = [];
+  let totalText = 0;
+  for (const message of input.slice(-40)) {
+    if (!message || typeof message !== "object" || !["system", "user", "assistant"].includes(message.role)) return null;
+    if (typeof message.content === "string") {
+      if (message.content.length > 40000) return null;
+      totalText += message.content.length;
+      normalized.push({ role: message.role, content: message.content });
+      continue;
+    }
+    if (!Array.isArray(message.content)) return null;
+    const parts = [];
+    for (const part of message.content) {
+      if (part?.type === "text" && typeof part.text === "string") {
+        if (part.text.length > 40000) return null;
+        totalText += part.text.length;
+        parts.push({ type: "text", text: part.text });
+      } else if (part?.type === "image_url" && typeof part.image_url?.url === "string") {
+        const url = part.image_url.url;
+        if (!/^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(url)) return null;
+        parts.push({ type: "image_url", image_url: { url } });
+      } else {
+        return null;
+      }
+    }
+    normalized.push({ role: message.role, content: parts });
+  }
+  if (totalText > 120000) return null;
+  return trimImages(normalized);
 }
 
 function getKey() {
@@ -61,9 +94,19 @@ export default async function handler(req, res) {
 
   const contentLength = Number(req.headers?.["content-length"] || 0);
   if (contentLength > MAX_BODY) return res.status(413).set(cors).json({ error: "Request too large." });
-
-  const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-40) : [];
-  if (!messages.length) return res.status(400).set(cors).json({ error: "messages is required." });
+  if (!String(req.headers?.["content-type"] || "").toLowerCase().includes("application/json")) {
+    return res.status(415).set(cors).json({ error: "Content-Type must be application/json." });
+  }
+  if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+    return res.status(400).set(cors).json({ error: "A JSON object is required." });
+  }
+  const requestedModel = String(req.body.model || "fast").trim().toLowerCase();
+  if (requestedModel === "pro") return res.status(400).set(cors).json({ error: "Bu sürümde Pro modu bulunmuyor. Hızlı veya Joy modunu kullan." });
+  if (requestedModel && !Object.hasOwn(MODEL_MAP, requestedModel)) {
+    return res.status(400).set(cors).json({ error: "Unsupported model mode." });
+  }
+  const messages = normalizeMessages(req.body.messages);
+  if (!messages || !messages.length) return res.status(400).set(cors).json({ error: "Geçerli messages dizisi gerekli." });
 
   // Görselli istek (ödev fotoğrafı vb.): görsel okuyabilen modele git (Gemini → NVIDIA vision).
   // Başlıklar hemen gönderilir ve 8 sn'de bir ": ping" yazılır: model uzun düşünürken bağlantı sessiz kalıp kopmasın/donmuş görünmesin.
@@ -95,28 +138,9 @@ export default async function handler(req, res) {
   const key = getKey();
   if (!key) return res.status(500).set(cors).json({ error: "PolarGrid server key is not configured." });
 
-  // "pro" seçimi önce hcnsec (glm-5.3) sağlayıcısına gider; anahtar yoksa/hata verirse PolarGrid yedekler.
-  const hcnKey = String(process.env.HCN_SEC_API_KEY || "").trim();
-  const wantPro = String(req.body?.model || "").trim() === "pro";
-  const upstreamModel = MODEL_MAP[String(req.body?.model || "").trim()] || "qwen-3.8-27b";
+  const upstreamModel = MODEL_MAP[requestedModel] || "qwen-3.8-27b";
 
-  const makeCall = (provider, withMax) =>
-    provider === "hcnsec"
-      ? fetch("https://api.hcnsec.cn/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "text/event-stream",
-            Authorization: `Bearer ${hcnKey}`,
-          },
-          body: JSON.stringify({
-            model: "glm-5.3",
-            messages,
-            stream: true,
-            ...(withMax ? { max_tokens: MAX_TOKENS } : {}),
-          }),
-        })
-      : fetch("https://api.polargrid.ai/v1/chat/completions", {
+  const makeCall = (withMax) => fetch("https://api.polargrid.ai/v1/chat/completions", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -131,27 +155,20 @@ export default async function handler(req, res) {
           }),
         });
 
-  // Sıra: pro + hcnsec anahtarı varsa hcnsec → PolarGrid; aksi halde doğrudan PolarGrid.
-  const chain = wantPro && hcnKey ? ["hcnsec", "polargrid"] : ["polargrid"];
-  let upstream = null;
-  let lastDetail = "";
-  for (const provider of chain) {
-    let attempt = await makeCall(provider, true);
-    // Sağlayıcı max_tokens parametresini reddederse onsuz tekrar dene.
-    if ((attempt.status === 400 || attempt.status === 422) && attempt.body) {
-      attempt = await makeCall(provider, false);
-    }
-    if (attempt.ok && attempt.body) {
-      upstream = attempt;
-      break;
-    }
-    lastDetail = await attempt.text().catch(() => "");
+  let upstream = await makeCall(true);
+  // Sağlayıcı max_tokens parametresini reddederse onsuz tekrar dene.
+  if ((upstream.status === 400 || upstream.status === 422) && upstream.body) {
+    upstream = await makeCall(false);
   }
+  let lastDetail = "";
+  if (!upstream.ok || !upstream.body) lastDetail = await upstream.text().catch(() => "");
+  if (!upstream.ok || !upstream.body) upstream = null;
 
   if (!upstream) {
+    console.warn("[mobile-chat] upstream request failed:", lastDetail.slice(0, 300));
     return res.status(502).set({ ...cors, "Content-Type": "application/json" }).json({
       error: "Upstream request failed.",
-      detail: lastDetail.slice(0, 500),
+      retryable: true,
     });
   }
 
