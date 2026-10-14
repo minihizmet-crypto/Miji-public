@@ -87,7 +87,6 @@ function formatTimestamp(timestamp?: number | string): string {
 }
 
 export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserMessage, onOpenFile, onRevertAndResend, onAgentApprove }: MessageItemProps) {
-  const [typedChat, setTypedChat] = useState("");
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   const [copied, setCopied] = useState(false);
   const [userCopied, setUserCopied] = useState(false);
@@ -113,14 +112,6 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   const hasMultiFiles = m.projectFiles && m.projectFiles.length > 0;
   const hasSql = m.databaseQueries && m.databaseQueries.length > 0;
   const isSaas = hasMultiFiles || !!m.projectName || hasSql;
-
-  useEffect(() => {
-    // Show the assistant text directly. The old typewriter would re-type (erase +
-    // retype) the whole message on every m.chat update and leave the caret stuck;
-    // now we render the text as-is and the animated caret is driven by the real
-    // `isStreaming` prop so it appears while generating and disappears when done.
-    setTypedChat(m.chat);
-  }, [m.chat]);
 
   // Model bazen "<thinking>...</thinking>" veya "thinking ... response" biçimiyle iç düşüncesini yazar.
   // İki biçimi de ana sohbetten ayırıp ayrı (katlanır) düşünce alanına taşıyoruz.
@@ -572,7 +563,9 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         <div className="space-y-2 text-neutral-900 dark:text-zinc-100">
           {cleanChatText && (
             <div className="space-y-1.5 leading-relaxed">
-              <MarkdownRenderer content={cleanChatText} />
+              {isStreaming
+                ? <div className="whitespace-pre-wrap break-words">{cleanChatText}</div>
+                : <MarkdownRenderer content={cleanChatText} />}
             </div>
           )}
         </div>
