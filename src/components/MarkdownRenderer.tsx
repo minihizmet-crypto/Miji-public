@@ -83,8 +83,69 @@ interface MarkdownRendererProps {
   className?: string;
 }
 
+// Büyük cevaplarda ağır Markdown AST/toolbar ağacı yerine hafif blok biçimlendirmesi kullan.
+function renderLiteInline(text: string, prefix: string): React.ReactNode {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\)|https?:\/\/[^\s]+)/g);
+  return tokens.map((token, index) => {
+    if (!token) return null;
+    if (token.startsWith("**") && token.endsWith("**")) {
+      return <strong key={prefix + index}>{token.slice(2, -2)}</strong>;
+    }
+    if (token.startsWith("`") && token.endsWith("`")) {
+      return <code key={prefix + index} className="rounded bg-neutral-100 px-1 dark:bg-zinc-800">{token.slice(1, -1)}</code>;
+    }
+    const markdownLink = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (markdownLink) {
+      return <a key={prefix + index} href={markdownLink[2]} target="_blank" rel="noreferrer noopener" className="text-blue-600 underline dark:text-blue-400">{markdownLink[1]}</a>;
+    }
+    if (/^https?:\/\//i.test(token)) {
+      return <a key={prefix + index} href={token} target="_blank" rel="noreferrer noopener" className="text-blue-600 underline dark:text-blue-400">{token}</a>;
+    }
+    return <React.Fragment key={prefix + index}>{token}</React.Fragment>;
+  });
+}
+
+function LongResponseFallback({ content, className = "" }: MarkdownRendererProps) {
+  const blocks = content.split(/(```[\s\S]*?```)/g);
+  return (
+    <div className={`markdown-content space-y-2 text-[14.5px] leading-relaxed text-foreground select-text ${className}`}>
+      {blocks.map((block, blockIndex) => {
+        const codeMatch = block.match(/^```([^\n]*)\n([\s\S]*?)```$/);
+        if (codeMatch) {
+          return (
+            <pre key={`code-${blockIndex}`} className="my-3 max-w-full overflow-x-auto rounded-xl border border-neutral-200 bg-neutral-900 p-3 text-[12px] leading-relaxed text-zinc-100 dark:border-zinc-800">
+              <code>{codeMatch[2]}</code>
+            </pre>
+          );
+        }
+        return block.split(/\n{2,}/).filter((part) => part.trim()).map((part, partIndex) => {
+          const key = `${blockIndex}-${partIndex}`;
+          const heading = part.match(/^(#{1,3})\s+(.+)$/);
+          if (heading) {
+            const HeadingTag = heading[1].length === 1 ? "h2" : "h3";
+            return <HeadingTag key={key} className="my-2 font-bold">{renderLiteInline(heading[2], key)}</HeadingTag>;
+          }
+          const lines = part.split("\n");
+          if (lines.every((line) => /^\s*[-*+]\s+/.test(line))) {
+            return <ul key={key} className="my-2 list-disc space-y-1 pl-5">{lines.map((line, i) => <li key={i}>{renderLiteInline(line.replace(/^\s*[-*+]\s+/, ""), key + "-" + i)}</li>)}</ul>;
+          }
+          if (lines.every((line) => /^\s*\d+[.)]\s+/.test(line))) {
+            return <ol key={key} className="my-2 list-decimal space-y-1 pl-5">{lines.map((line, i) => <li key={i}>{renderLiteInline(line.replace(/^\s*\d+[.)]\s+/, ""), key + "-" + i)}</li>)}</ol>;
+          }
+          if (lines.every((line) => /^\s*>\s?/.test(line))) {
+            return <blockquote key={key} className="my-2 border-l-2 border-blue-500 pl-3 italic text-neutral-600 dark:text-zinc-400">{lines.map((line, i) => <React.Fragment key={i}>{renderLiteInline(line.replace(/^\s*>\s?/, ""), key + "-" + i)}{i < lines.length - 1 ? "\n" : ""}</React.Fragment>)}</blockquote>;
+          }
+          return <p key={key} className="my-1.5 whitespace-pre-wrap break-words leading-relaxed">{renderLiteInline(part, key)}</p>;
+        });
+      })}
+    </div>
+  );
+}
+
 export const MarkdownRenderer = React.memo(function MarkdownRenderer({ content, className = "" }: MarkdownRendererProps) {
   if (!content) return null;
+  // Mobil cihazlarda on binlerce karakterlik yanıtın tek seferde ağır biçimde ayrıştırılmasını önle.
+  if (content.length > 30000) return <LongResponseFallback content={content} className={className} />;
 
   return (
     <div className={`markdown-content space-y-2 text-[14.5px] leading-relaxed text-foreground select-text ${className}`}>

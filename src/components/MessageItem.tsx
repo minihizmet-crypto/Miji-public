@@ -22,7 +22,8 @@ export type MessageItemProps = {
   onImageClick?: (url: string) => void;
   onEditUserMessage?: (text: string) => void;
   onOpenFile?: (path: string) => void;
-  onRevertAndResend?: (newText: string) => void;
+  onRevertAndResend?: (index: number, newText: string) => void;
+  messageIndex?: number;
   onAgentApprove?: (msg: Msg, approved: boolean) => void;
 };
 
@@ -86,7 +87,7 @@ function formatTimestamp(timestamp?: number | string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " at " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserMessage, onOpenFile, onRevertAndResend, onAgentApprove }: MessageItemProps) {
+function MessageItemBase({ message: m, messageIndex = 0, isStreaming, onImageClick, onEditUserMessage, onOpenFile, onRevertAndResend, onAgentApprove }: MessageItemProps) {
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
   const [copied, setCopied] = useState(false);
   const [userCopied, setUserCopied] = useState(false);
@@ -115,35 +116,47 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
 
   // Model bazen "<thinking>...</thinking>" veya "thinking ... response" biçimiyle iç düşüncesini yazar.
   // İki biçimi de ana sohbetten ayırıp ayrı (katlanır) düşünce alanına taşıyoruz.
+  const chatSource = String(m.chat || "");
   const THINK_HTML_RE = /<\s*thinking\s*>([\s\S]*?)<\s*\/\s*thinking\s*>/gi;
   const thinkBlockRe = /^\s*[.\-*•]?\s*(?:thinking|düşünme)\b[\s\S]*?\bresponse\b/i;
   let thoughtContent: string | null = null;
-  const htmlMatch = (m.chat || "").match(THINK_HTML_RE);
-  const blockMatch = (m.chat || "").match(thinkBlockRe);
-  if (blockMatch && blockMatch[0]) {
-    thoughtContent = blockMatch[0]
-      .replace(/^\s*[.\-*•]?\s*(?:thinking|düşünme)\b/i, "")
-      .replace(/\s*\bresponse\b\s*$/i, "")
-      .trim() || null;
-  } else if (htmlMatch && htmlMatch.length) {
-    thoughtContent = htmlMatch[htmlMatch.length - 1].replace(/<\s*\/?\s*thinking\s*>/gi, "").trim() || null;
+  let rawChatWithoutThink = chatSource;
+
+  // Akış sürerken her 50 ms'de büyüyen metne birden fazla regex uygulamak, uzun yanıtlarda
+  // maliyeti karesel biçimde artırır. Hafif düz metin göster; temizliği yanıt tamamlanınca yap.
+  if (!isStreaming) {
+    const htmlMatch = chatSource.match(THINK_HTML_RE);
+    const blockMatch = chatSource.match(thinkBlockRe);
+    if (blockMatch && blockMatch[0]) {
+      thoughtContent = blockMatch[0]
+        .replace(/^\s*[.\-*•]?\s*(?:thinking|düşünme)\b/i, "")
+        .replace(/\s*\bresponse\b\s*$/i, "")
+        .trim() || null;
+    } else if (htmlMatch && htmlMatch.length) {
+      thoughtContent = htmlMatch[htmlMatch.length - 1].replace(/<\s*\/?\s*thinking\s*>/gi, "").trim() || null;
+    }
+    rawChatWithoutThink = chatSource
+      .replace(THINK_HTML_RE, "")
+      .replace(thinkBlockRe, "")
+      .replace(/<\s*\/?\s*think(ing)?\s*>/gi, "")
+      .replace(/^\s*\bresponse\b\s*/i, "")
+      .trim();
+
+    // GÜVENLİK: cevap yanlışlıkla düşünce bloğuna yazıldıysa ana metin boş kalır.
+    if (thoughtContent && (!rawChatWithoutThink || rawChatWithoutThink.length < 2)) {
+      rawChatWithoutThink = thoughtContent;
+      thoughtContent = null;
+    }
   }
-  let rawChatWithoutThink = String(m.chat || "")
-    .replace(THINK_HTML_RE, "")
-    .replace(thinkBlockRe, "")
-    .replace(/<\s*\/?\s*think(ing)?\s*>/gi, "")
-    .replace(/^\s*\bresponse\b\s*/i, "")
-    .trim();
-  // GÜVENLİK: cevap yanlışlıkla düşünce bloğuna yazıldıysa ana metin boş kalır.
-  // Böyle durumlarda düşünceyi ana cevap olarak göster (düşünceyi sakla).
-  if (thoughtContent && (!rawChatWithoutThink || rawChatWithoutThink.length < 2)) {
-    rawChatWithoutThink = thoughtContent;
-    thoughtContent = null;
-  }
-  const isGeneratingImg = rawChatWithoutThink ? (rawChatWithoutThink.includes("tasarlanıyor") || rawChatWithoutThink.includes("oluşturuluyor") || rawChatWithoutThink.includes("görseliniz")) && !rawChatWithoutThink.includes("![") : false;
-  const mdImageMatch = rawChatWithoutThink ? rawChatWithoutThink.match(/!\[.*?\]\((.*?)\)/) : null;
+
+  const isGeneratingImg = !isStreaming && rawChatWithoutThink
+    ? (rawChatWithoutThink.includes("tasarlanıyor") || rawChatWithoutThink.includes("oluşturuluyor") || rawChatWithoutThink.includes("görseliniz")) && !rawChatWithoutThink.includes("![")
+    : false;
+  const mdImageMatch = !isStreaming && rawChatWithoutThink ? rawChatWithoutThink.match(/!\[.*?\]\((.*?)\)/) : null;
   const imageUrl = mdImageMatch ? mdImageMatch[1] : m.attachments?.find(a => a.kind === "image")?.data;
-  const cleanChatText = rawChatWithoutThink ? rawChatWithoutThink.replace(/!\[.*?\]\(.*?\)/g, "").trim() : "";
+  const cleanChatText = isStreaming
+    ? rawChatWithoutThink
+    : rawChatWithoutThink ? rawChatWithoutThink.replace(/!\[.*?\]\(.*?\)/g, "").trim() : "";
 
   // Ajan mesajlarındaki gerçek asistan metnini ayıkla (m.chat boş olsa bile çalışsın)
   const agentResponseText = React.useMemo(() => {
@@ -405,7 +418,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
                   if (editText.trim()) {
                     setIsEditModalOpen(false);
                     if (onRevertAndResend) {
-                      onRevertAndResend(editText.trim());
+                      onRevertAndResend(messageIndex, editText.trim());
                     } else if (onEditUserMessage) {
                       onEditUserMessage(editText.trim());
                     }
@@ -678,3 +691,9 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
     </div>
   );
 }
+
+// Sadece değişen mesajı yeniden çiz. Akış sırasında önceki mesajların DOM'u sabit kalır.
+export const MessageItem = React.memo(
+  MessageItemBase,
+  (prev, next) => prev.message === next.message && prev.messageIndex === next.messageIndex && prev.isStreaming === next.isStreaming,
+);
