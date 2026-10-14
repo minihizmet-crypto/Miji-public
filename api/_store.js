@@ -17,7 +17,7 @@ async function dbReady() {
     const r = await fetch(`${SB_URL}/rest/v1/security_meta?select=id&limit=1`, {
       headers: { apikey: SB_ANON, Authorization: `Bearer ${SB_ANON}` },
     });
-    dbOk = r.status !== 404 && r.status < 500;
+    dbOk = r.ok;
   } catch { dbOk = false; }
   return dbOk;
 }
@@ -46,11 +46,12 @@ async function sbRead(table, q) {
 async function sbDelete(table, q) {
   if (!(await dbReady())) return false;
   try {
-    await fetch(`${SB_URL}/rest/v1/${table}?${q}`, {
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?${q}`, {
       method: "DELETE",
       headers: { apikey: SB_ANON, Authorization: `Bearer ${SB_ANON}` },
     });
-    return true;
+    if (!r.ok) console.warn(`[security-store] delete failed: ${table} HTTP ${r.status}`);
+    return r.ok;
   } catch { return false; }
 }
 
