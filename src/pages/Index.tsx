@@ -14,8 +14,10 @@ import {
   Zap, Edit3, Trash2, Bot, Terminal as TermIcon,
   ChevronLeft, ChevronRight, ShieldCheck, LogIn, LogOut, Tag,
   KeyRound, Plus, Menu, Volume2, VolumeX, LayoutGrid,
-  Layers, Globe2, CreditCard, BookOpen, FolderTree, Database, Box
+  Layers, Globe2, CreditCard, BookOpen, FolderTree, Database, Box,
+  MoreVertical,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { getCredits, isUnlimited, setUnlimited, initDemoCredits, addCredits, isProCampaignActive, getVideoQuota, recordVideoGeneration } from "@/lib/credits";
@@ -316,7 +318,9 @@ function persistSiteHistory(key: string, list: SiteRow[]): SiteRow[] {
 
 export default function Index() {
   const { user, logout } = useAuth();
-  const [isGuest, setIsGuest] = useState(() => localStorage.getItem("mini_ai_guest_mode") === "1");
+  const [guestFlag, setIsGuest] = useState(() => localStorage.getItem("mini_ai_guest_mode") === "1");
+  // Giriş yapılmışsa asla misafir sayılmaz (kalıntı bayrak olsa bile)
+  const isGuest = guestFlag && !user;
   const [welcomeDisclaimerOpen, setWelcomeDisclaimerOpen] = useState(false);
   const [featuresGuideOpen, setFeaturesGuideOpen] = useState(false);
   const [downloadScreenOpen, setDownloadScreenOpen] = useState(false);
@@ -497,6 +501,7 @@ export default function Index() {
             provider: "google"
           };
           localStorage.setItem("mini_ai_google_user", JSON.stringify(googleUser));
+          localStorage.removeItem("mini_ai_guest_mode");
           localStorage.setItem("mini_post_login_access_box", "1");
           toast.success(`Google ile giriş başarılı! Hoş geldin ${googleUser.name}`);
           window.history.replaceState(null, "", window.location.pathname);
@@ -2154,7 +2159,7 @@ export default function Index() {
   }
 
   return (
-    <div className={`relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#0c0a09] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
+    <div className={`relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#0e0f11] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
       <DesktopSidebar
         open={sidebarOpen}
         onToggle={toggleSidebar}
@@ -2164,11 +2169,27 @@ export default function Index() {
         onDeleteProject={(id, e) => deleteProjectFromHistory(id, e)}
         onOpenDownloads={() => setDownloadScreenOpen(true)}
         onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
-        onOpenUserProfile={() => setUserProfileMenuOpen(true)}
+        onOpenSettings={() => setSettingsModalOpen(true)}
+        onOpenPricing={() => setPricingOpen(true)}
+        onOpenContact={() => setContactOpen(true)}
+        onOpenGuide={() => setFeaturesGuideOpen(true)}
+        onOpenApiKeys={() => setApiKeysOpen(true)}
+        onSetTheme={(t) => setTheme(t)}
+        onSignOut={() => {
+          if (isGuest) {
+            localStorage.removeItem("mini_ai_guest_mode");
+            window.location.href = "/auth";
+          } else {
+            logout();
+          }
+        }}
+        theme={theme}
+        isGuest={isGuest}
+        userEmail={user?.email || ""}
         userAvatar={user?.avatar || user?.user_metadata?.avatar_url || "/mini-avatar.png"}
-        userName={user?.user_metadata?.full_name || user?.user_metadata?.name || (localStorage.getItem("mini_ai_plan_name") ? `Mini AI (${localStorage.getItem("mini_ai_plan_name")})` : "Mini AI")}
+        userName={user?.name || user?.user_metadata?.full_name || user?.user_metadata?.name || localStorage.getItem("mini_ai_user_name") || (user?.email ? String(user.email).split("@")[0] : "Mini AI")}
       />
-      <header className="shrink-0 relative z-20 h-14 border-b border-stone-200/60 dark:border-stone-800/80 bg-[#faf7f5]/90 dark:bg-[#0c0a09]/90 backdrop-blur-md transition-colors duration-200">
+      <header className="shrink-0 relative z-20 h-14 border-b border-stone-200/60 dark:border-stone-800/80 bg-[#faf7f5]/90 dark:bg-[#0e0f11]/90 md:border-b-0 md:bg-transparent md:dark:bg-transparent backdrop-blur-md transition-colors duration-200">
         <div className="flex items-center justify-between px-3 sm:px-5 h-14 gap-2">
           <div className="flex items-center gap-2">
             <button
@@ -2177,7 +2198,7 @@ export default function Index() {
               aria-label="Menü"
             >
               <img
-                src="/mini-mark.svg"
+                src="/mini-logo.png"
                 alt="Mini AI"
                 className="w-8 h-8 rounded-full object-cover"
                 draggable={false}
@@ -2197,6 +2218,7 @@ export default function Index() {
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-white"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/></svg>
               Yükselt
             </button>
+            <div className="md:hidden">
             <UserProfilePopover
               user={user}
               isGuest={isGuest}
@@ -2218,9 +2240,28 @@ export default function Index() {
                 setTheme(t);
               }}
             />
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="hidden md:flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-stone-200/70 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f] transition"
+                  aria-label="Diğer seçenekler"
+                  title="Diğer seçenekler"
+                >
+                  <MoreVertical className="h-5 w-5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52 rounded-2xl border-stone-200 bg-white p-1.5 dark:border-[#3a3b3f] dark:bg-[#2b2c2f] dark:text-[#e8eaed]">
+                <DropdownMenuItem onClick={resetAll} className="gap-3 rounded-xl py-2.5"><Plus className="h-4 w-4" /> Yeni sohbet</DropdownMenuItem>
+                <DropdownMenuItem onClick={toggleMute} className="gap-3 rounded-xl py-2.5">
+                  {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />} {muted ? "Sesi aç" : "Sesi kapat"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setPricingOpen(true)} className="gap-3 rounded-xl py-2.5">Yükselt</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <button
               onClick={toggleMute}
-              className="flex w-10 h-10 rounded-full bg-white dark:bg-stone-800 shadow-sm border border-stone-200 dark:border-stone-700 items-center justify-center hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition"
+              className="md:hidden flex w-10 h-10 rounded-full bg-white dark:bg-stone-800 shadow-sm border border-stone-200 dark:border-stone-700 items-center justify-center hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition"
               aria-label={muted ? "Sesi aç" : "Sesi kapat"}
             >
               {muted ? <VolumeX className="w-5 h-5 text-stone-700 dark:text-stone-300" /> : <Volume2 className="w-5 h-5 text-stone-700 dark:text-stone-300" />}
@@ -2401,7 +2442,7 @@ export default function Index() {
           </main>
         )}
 
-        <aside className="flex flex-col overflow-hidden order-1 w-full max-w-4xl mx-auto h-full" style={{ background: "transparent" }}>
+        <aside className="flex flex-col overflow-hidden order-1 w-full max-w-[800px] mx-auto h-full" style={{ background: "transparent" }}>
           {code && (
             <div className="px-3 py-1.5 flex items-center justify-end">
               <Button variant="ghost" size="sm" className="h-7 rounded-full text-stone-600 hover:bg-stone-200/60" onClick={() => setPreviewOpen(o => !o)}>
@@ -2488,6 +2529,9 @@ export default function Index() {
               if (active) setIsImageMode(false);
             }}
           />
+          )}
+          {messages.length > 0 && (
+            <p className="mini-disclaimer px-4 pb-3 pt-2 text-center">Mini hata yapabilir, bu yüzden yanıtları doğrula</p>
           )}
         </aside>
       </div>

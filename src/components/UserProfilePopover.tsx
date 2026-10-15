@@ -69,7 +69,7 @@ export default function UserProfilePopover({
     userName === "Ahmet Avcı"
   );
   const userRole = isAdmin ? "👑 Kurucu & Admin" : (unlimited ? "PRO Kullanıcı" : "Günlük 50M token");
-  const userAvatar = user?.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(userName)}`;
+  const userAvatar = user?.avatar || user?.user_metadata?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(userName)}`;
 
   const handleToggleDarkMode = (on: boolean) => {
     const next = on ? "dark" : "light";

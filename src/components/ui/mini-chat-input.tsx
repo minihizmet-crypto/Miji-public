@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Lightbulb, Mic, Globe, Paperclip, Plus, ArrowUp, X } from 'lucide-react'
+import { Mic, Globe, Paperclip, Plus, ArrowUp, X, ChevronDown, Check, Sparkles, Zap, Brain } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
@@ -38,6 +38,9 @@ const AIChatInput = ({
   const [showPlaceholder, setShowPlaceholder] = useState(true)
   const [isActive, setIsActive] = useState(false)
   const [thinkActive, setThinkActive] = useState(false)
+  const [modeMenuOpen, setModeMenuOpen] = useState(false)
+  const [mode, setMode] = useState<'auto' | 'fast' | 'think'>('auto')
+  const modeRef = useRef<HTMLDivElement>(null)
   const [deepSearchActive, setDeepSearchActive] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [isDragging, setIsDragging] = useState(false)
@@ -69,6 +72,34 @@ const AIChatInput = ({
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [inputValue])
+
+  useEffect(() => {
+    if (!modeMenuOpen) return
+    const close = (e: MouseEvent) => {
+      if (modeRef.current && !modeRef.current.contains(e.target as Node)) setModeMenuOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [modeMenuOpen])
+
+  const chooseMode = (m: 'auto' | 'fast' | 'think') => {
+    setMode(m)
+    const next = m === 'think'
+    setThinkActive(next)
+    onThinkChange?.(next)
+    setModeMenuOpen(false)
+  }
+
+  const toggleDeepSearch = () => {
+    setDeepSearchActive(a => {
+      const next = !a
+      onDeepSearchChange?.(next)
+      return next
+    })
+    setModeMenuOpen(false)
+  }
+
+  const modeLabel = mode === 'think' ? 'Mini Düşünen' : mode === 'fast' ? 'Mini Hızlı' : 'Mini Otomatik'
 
   const handleActivate = () => setIsActive(true)
 
@@ -132,225 +163,241 @@ const AIChatInput = ({
     }
   }
 
+  const isBottom = variant === 'bottom'
+  const hasText = inputValue.trim().length > 0
+
+  const modePill = (
+    <div className="relative" ref={modeRef}>
+      <button
+        type="button"
+        onClick={e => {
+          e.stopPropagation()
+          setModeMenuOpen(o => !o)
+        }}
+        className="flex h-9 items-center gap-1 rounded-full bg-stone-100 px-3.5 text-[14px] font-medium text-stone-700 transition hover:bg-stone-200 dark:bg-[#2b2c2f] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+        title="Mod seç"
+        aria-haspopup="menu"
+        aria-expanded={modeMenuOpen}
+      >
+        <span className="whitespace-nowrap">{modeLabel}</span>
+        <ChevronDown size={16} className={`transition ${modeMenuOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {modeMenuOpen && (
+        <div
+          role="menu"
+          className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-2xl border border-stone-200 bg-white p-1.5 text-stone-800 shadow-xl dark:border-[#3a3b3f] dark:bg-[#2b2c2f] dark:text-[#e8eaed]"
+          onClick={e => e.stopPropagation()}
+        >
+          {([
+            { id: 'auto', icon: <Sparkles size={18} />, title: 'Mini Otomatik', desc: 'Günlük işler için dengeli yanıt' },
+            { id: 'fast', icon: <Zap size={18} />, title: 'Mini Hızlı', desc: 'Kısa ve hızlı cevaplar' },
+            { id: 'think', icon: <Brain size={18} />, title: 'Mini Düşünen', desc: 'Zor sorularda derin düşünür' }
+          ] as const).map(item => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={mode === item.id}
+              onClick={() => chooseMode(item.id)}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-stone-100 dark:hover:bg-[#35363a]"
+            >
+              <span className="text-stone-500 dark:text-[#bdc1c6]">{item.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium">{item.title}</span>
+                <span className="block text-[12px] text-stone-500 dark:text-[#9aa0a6]">{item.desc}</span>
+              </span>
+              {mode === item.id && <Check size={18} className="text-blue-500" />}
+            </button>
+          ))}
+          <div className="my-1 h-px bg-stone-200 dark:bg-[#3a3b3f]" />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={deepSearchActive}
+            onClick={toggleDeepSearch}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-stone-100 dark:hover:bg-[#35363a]"
+          >
+            <span className="text-stone-500 dark:text-[#bdc1c6]"><Globe size={18} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-medium">Derin arama</span>
+              <span className="block text-[12px] text-stone-500 dark:text-[#9aa0a6]">Web'de araştırıp kaynaklarla yanıtla</span>
+            </span>
+            {deepSearchActive && <Check size={18} className="text-blue-500" />}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+
+  const plusBtn = (
+    <button
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f]"
+      title="Dosya ekle"
+      type="button"
+      tabIndex={-1}
+      onClick={e => {
+        e.stopPropagation()
+        onAttach?.()
+      }}
+    >
+      <Plus size={22} strokeWidth={1.6} />
+    </button>
+  )
+
+  const micBtn = (
+    <button
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f]"
+      title="Sesli giriş"
+      type="button"
+      tabIndex={-1}
+      onClick={e => {
+        e.stopPropagation()
+        onVoice?.()
+      }}
+    >
+      <Mic size={20} />
+    </button>
+  )
+
+  const sendBtn = (
+    <button
+      onClick={submit}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f7cff] to-[#7a5cf5] text-white transition hover:opacity-90"
+      title="Gönder"
+      type="button"
+      tabIndex={-1}
+    >
+      <ArrowUp size={18} strokeWidth={2.4} />
+    </button>
+  )
+
+  const deepChip = deepSearchActive ? (
+    <button
+      type="button"
+      onClick={e => {
+        e.stopPropagation()
+        toggleDeepSearch()
+      }}
+      className="flex h-9 items-center gap-1.5 rounded-full bg-blue-600/10 px-3 text-[13px] font-medium text-blue-700 outline outline-1 outline-blue-600/50 dark:text-blue-200"
+      title="Derin aramayı kapat"
+    >
+      <Globe size={15} /> Derin arama <X size={13} />
+    </button>
+  ) : null
+
+  const textInput = (
+    <div className="relative min-w-0 flex-1">
+      <input
+        type="text"
+        value={inputValue}
+        onChange={e => setInputValue(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit()
+        }}
+        placeholder={isBottom ? "Mini'ye sorun" : undefined}
+        className="w-full flex-1 appearance-none rounded-md bg-transparent py-2 text-base font-normal !border-0 !outline-none placeholder:text-stone-400 focus:!border-0 focus:!outline-none focus:ring-0 dark:placeholder:text-[#9aa0a6]"
+        style={{ position: 'relative', zIndex: 1, border: 'none', outline: 'none', boxShadow: 'none' }}
+        onFocus={handleActivate}
+      />
+      {!isBottom && (
+        <div className="pointer-events-none absolute left-0 top-0 flex h-full w-full items-center py-2">
+          <AnimatePresence mode="wait">
+            {showPlaceholder && !isActive && !inputValue && (
+              <motion.span
+                key={placeholderIndex}
+                className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 select-none text-stone-400 dark:text-[#9aa0a6]"
+                style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', zIndex: 0 }}
+                variants={placeholderContainerVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {PLACEHOLDERS[placeholderIndex].split('').map((char, i) => (
+                  <motion.span key={i} variants={letterVariants} style={{ display: 'inline-block' }}>
+                    {char === ' ' ? ' ' : char}
+                  </motion.span>
+                ))}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
+    </div>
+  )
+
+  const attachmentStrip =
+    attachments.length > 0 ? (
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-1 pt-3">
+        {attachments.map((attachment, index) => (
+          <div key={index} className="relative h-20 w-20 shrink-0 overflow-visible">
+            {attachment.kind === 'image' ? (
+              <img
+                src={attachment.data}
+                alt="Yüklenen görsel"
+                className="block h-20 w-20 rounded-2xl border border-stone-200 bg-stone-100 object-cover dark:border-stone-700 dark:bg-stone-950"
+              />
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-stone-200 bg-stone-100 dark:border-stone-700 dark:bg-stone-950">
+                <Paperclip size={22} />
+              </div>
+            )}
+            <button
+              type="button"
+              aria-label="Fotoğrafı kaldır"
+              title="Kaldır"
+              onClick={e => {
+                e.stopPropagation()
+                onRemoveAttachment?.(index)
+              }}
+              className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white shadow-md transition hover:bg-red-600 dark:border-stone-900"
+            >
+              <X size={13} strokeWidth={3} />
+            </button>
+          </div>
+        ))}
+      </div>
+    ) : null
+
   return (
-    <div className="w-full flex justify-center text-foreground">
+    <div className="flex w-full justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
-        className={`mini-composer w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-[#1e1f20] border ${
+        className={`mini-composer w-full ${isBottom ? 'max-w-[calc(100%-1rem)] sm:max-w-[760px]' : 'max-w-3xl'} border bg-white dark:bg-[#1e1f20] ${
           isDragging
-            ? 'border-blue-500 ring-2 ring-blue-400/50 bg-blue-50/20 dark:bg-blue-950/20'
+            ? 'border-blue-500 bg-blue-50/20 ring-2 ring-blue-400/50 dark:bg-blue-950/20'
             : 'border-stone-200 dark:border-transparent'
-        } shadow-[0_2px_14px_rgba(0,0,0,0.12)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.35)] transition-colors`}
+        } shadow-[0_2px_14px_rgba(0,0,0,0.12)] transition-colors dark:shadow-[0_2px_14px_rgba(0,0,0,0.35)]`}
         initial={false}
-        animate={{ height: isActive || inputValue || attachments.length > 0 ? 'auto' : 68 }}
-        transition={{ type: 'spring', stiffness: 120, damping: 18 }}
-        style={{ overflow: 'hidden', borderRadius: 32, minHeight: 68 }}
+        style={{ borderRadius: isBottom ? 28 : 32, minHeight: isBottom ? undefined : 68 }}
         onClick={handleActivate}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <div className="flex flex-col items-stretch w-full h-full">
-          {attachments.length > 0 && (
-            <div className="flex items-center gap-2 overflow-x-auto px-4 pt-3 pb-1 no-scrollbar">
-              {attachments.map((attachment, index) => (
-                <div
-                  key={index}
-                  className="relative shrink-0 h-20 w-20 overflow-visible"
-                >
-                  {attachment.kind === 'image' ? (
-                    <img
-                      src={attachment.data}
-                      alt="Yüklenen görsel"
-                      className="block h-20 w-20 rounded-2xl object-cover border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-950"
-                    />
-                  ) : (
-                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-stone-100 dark:bg-stone-950 border border-stone-200 dark:border-stone-700">
-                      <Paperclip size={22} />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Fotoğrafı kaldır"
-                    title="Kaldır"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onRemoveAttachment?.(index)
-                    }}
-                    className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-md border-2 border-white dark:border-stone-900 hover:bg-red-600 transition"
-                  >
-                    <X size={13} strokeWidth={3} />
-                  </button>
-                </div>
-              ))}
+        {isBottom ? (
+          <div className="flex w-full flex-col">
+            {attachmentStrip}
+            <div className="px-5 pb-1 pt-3.5">{textInput}</div>
+            <div className="flex items-center gap-1.5 px-3 pb-3">
+              {plusBtn}
+              {modePill}
+              {deepChip}
+              <div className="flex-1" />
+              {hasText ? sendBtn : micBtn}
             </div>
-          )}
-          {/* Input Row */}
-          <div className="flex items-center gap-2 p-3 rounded-full bg-transparent w-full">
-            <button
-              className="p-3 rounded-full hover:bg-muted transition"
-              title="Dosya ekle"
-              type="button"
-              tabIndex={-1}
-              onClick={e => {
-                e.stopPropagation()
-                onAttach?.()
-              }}
-            >
-              <Plus size={22} strokeWidth={1.6} />
-            </button>
-
-            <div className="relative flex-1">
-              <input
-                type="text"
-                value={inputValue}
-                onChange={e => setInputValue(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') submit()
-                }}
-                className="flex-1 !border-0 !outline-none focus:!border-0 focus:!outline-none focus:ring-0 rounded-md py-2 text-base bg-transparent w-full font-normal appearance-none"
-                style={{ position: 'relative', zIndex: 1, border: 'none', outline: 'none', boxShadow: 'none' }}
-                onFocus={handleActivate}
-              />
-              <div className="absolute left-0 top-0 w-full h-full pointer-events-none flex items-center px-3 py-2">
-                <AnimatePresence mode="wait">
-                  {showPlaceholder && !isActive && !inputValue && (
-                    <motion.span
-                      key={placeholderIndex}
-                      className="absolute left-0 top-1/2 -translate-y-1/2 text-muted-foreground select-none pointer-events-none"
-                      style={{
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        zIndex: 0
-                      }}
-                      variants={placeholderContainerVariants}
-                      initial="initial"
-                      animate="animate"
-                      exit="exit"
-                    >
-                      {PLACEHOLDERS[placeholderIndex]
-                        .split('')
-                        .map((char, i) => (
-                          <motion.span
-                            key={i}
-                            variants={letterVariants}
-                            style={{ display: 'inline-block' }}
-                          >
-                            {char === ' ' ? '\u00A0' : char}
-                          </motion.span>
-                        ))}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-
-            <button
-              className="p-3 rounded-full hover:bg-muted transition"
-              title="Sesli giriş"
-              type="button"
-              tabIndex={-1}
-              onClick={e => {
-                e.stopPropagation()
-                onVoice?.()
-              }}
-            >
-              <Mic size={20} />
-            </button>
-            <button
-              onClick={submit}
-              className="flex items-center gap-1 bg-gradient-to-br from-[#4f7cff] to-[#7a5cf5] text-white hover:opacity-90 p-3 rounded-full font-medium justify-center"
-              title="Gönder"
-              type="button"
-              tabIndex={-1}
-            >
-              <ArrowUp size={18} strokeWidth={2.4} />
-            </button>
           </div>
-
-          {/* Expanded Controls */}
-          <motion.div
-            className="w-full flex justify-start px-4 pb-3.5 items-center text-sm"
-            variants={{
-              hidden: {
-                opacity: 0,
-                y: 10,
-                pointerEvents: 'none' as const,
-                transition: { duration: 0.2 }
-              },
-              visible: {
-                opacity: 1,
-                y: 0,
-                pointerEvents: 'auto' as const,
-                transition: { duration: 0.3, delay: 0.05 }
-              }
-            }}
-            initial="hidden"
-            animate={isActive || inputValue ? 'visible' : 'hidden'}
-            style={{ marginTop: 6 }}
-          >
-            <div className="flex gap-3 items-center">
-              <button
-                className={`flex items-center gap-1 px-4 py-2 rounded-full transition-all font-medium group ${
-                  thinkActive
-                    ? 'bg-blue-600/10 outline outline-blue-600/60 text-blue-950 dark:text-blue-200'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                }`}
-                title="Düşün"
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  setThinkActive(a => {
-                    const next = !a
-                    onThinkChange?.(next)
-                    return next
-                  })
-                }}
-              >
-                <Lightbulb
-                  className="group-hover:fill-yellow-300 transition-all"
-                  size={18}
-                />
-                Düşün
-              </button>
-
-              <motion.button
-                className={`flex items-center px-4 gap-1 py-2 rounded-full transition font-medium whitespace-nowrap overflow-hidden justify-start ${
-                  deepSearchActive
-                    ? 'bg-blue-600/10 outline outline-blue-600/60 text-blue-950 dark:text-blue-200'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                }`}
-                title="Derin arama"
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  setDeepSearchActive(a => {
-                    const next = !a
-                    onDeepSearchChange?.(next)
-                    return next
-                  })
-                }}
-                initial={false}
-                animate={{
-                  width: deepSearchActive ? 125 : 36,
-                  paddingLeft: deepSearchActive ? 8 : 9
-                }}
-              >
-                <div className="flex-1">
-                  <Globe size={18} />
-                </div>
-                <motion.span
-                  className="pb-[2px]"
-                  initial={false}
-                  animate={{ opacity: deepSearchActive ? 1 : 0 }}
-                >
-                  Derin arama
-                </motion.span>
-              </motion.button>
+        ) : (
+          <div className="flex w-full flex-col">
+            {attachmentStrip}
+            <div className="flex w-full items-center gap-1.5 p-3">
+              {plusBtn}
+              {textInput}
+              {deepChip}
+              {modePill}
+              {hasText ? sendBtn : micBtn}
             </div>
-          </motion.div>
-        </div>
+          </div>
+        )}
       </motion.div>
     </div>
   )

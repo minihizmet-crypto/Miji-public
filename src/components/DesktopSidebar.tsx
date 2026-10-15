@@ -1,10 +1,43 @@
-import React, { useMemo, useRef, useState } from "react";
-import { Download, PanelLeft, Search, Settings, SquarePen, Trash2, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  BookOpen,
+  CalendarClock,
+  ChevronRight,
+  Download,
+  FileText,
+  HelpCircle,
+  Image as ImageIcon,
+  KeyRound,
+  Link2,
+  ListFilter,
+  LogOut,
+  MapPin,
+  MessageSquare,
+  Moon,
+  Palette,
+  PanelLeft,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  SquarePen,
+  Star,
+  Stamp,
+  Sun,
+  Trash2,
+  Upload,
+  UserRound,
+  Wand2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
 
 /**
  * Masaüstü (md+) için kalıcı sol menü — Gemini tarzı.
- * Açık: 272px (etiketler + sohbet listesi). Kapalı: 56px (yalnızca ikonlar).
- * Yalnızca görünüm katmanıdır; tüm eylemler Index sayfasından gelir.
+ * Açık: 272px (bölümler + sohbet listesi). Kapalı: 56px (yalnızca ikonlar).
+ * Yalnızca görünüm katmanıdır; gerçek eylemler Index sayfasından gelir.
+ * Henüz bağlı olmayan öğeler soluk görünür ve "Yakında" etiketi taşır.
  */
 interface DesktopSidebarProps {
   open: boolean;
@@ -15,13 +48,24 @@ interface DesktopSidebarProps {
   onDeleteProject: (id: string, e: React.MouseEvent) => void;
   onOpenDownloads: () => void;
   onOpenWorkspaceSettings: () => void;
-  onOpenUserProfile: () => void;
+  onOpenSettings: () => void;
+  onOpenPricing: () => void;
+  onOpenContact: () => void;
+  onOpenGuide: () => void;
+  onOpenApiKeys: () => void;
+  onSetTheme: (t: "light" | "dark") => void;
+  onSignOut: () => void;
+  theme: "light" | "dark";
   userAvatar?: string;
   userName?: string;
+  userEmail?: string;
+  isGuest?: boolean;
 }
 
 export const SIDEBAR_OPEN_PX = 272;
 export const SIDEBAR_CLOSED_PX = 56;
+
+const soon = (label: string) => toast.info(`${label} yakında geliyor`);
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   open,
@@ -32,21 +76,58 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onDeleteProject,
   onOpenDownloads,
   onOpenWorkspaceSettings,
-  onOpenUserProfile,
+  onOpenSettings,
+  onOpenPricing,
+  onOpenContact,
+  onOpenGuide,
+  onOpenApiKeys,
+  onSetTheme,
+  onSignOut,
+  theme,
   userAvatar = "/mini-avatar.png",
   userName = "Mini AI",
+  userEmail = "",
+  isGuest = false,
 }) => {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [onlyRecent, setOnlyRecent] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const close = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+        setThemeOpen(false);
+      }
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAccountOpen(false);
+        setThemeOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [accountOpen]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return historyList;
-    return historyList.filter((item) =>
-      (item.projectName || item.prompt || "").toLowerCase().includes(q)
-    );
-  }, [historyList, query]);
+    let list = historyList;
+    if (q) {
+      list = list.filter((item) => (item.projectName || item.prompt || "").toLowerCase().includes(q));
+    }
+    if (onlyRecent) list = list.slice(0, 10);
+    return list;
+  }, [historyList, query, onlyRecent]);
 
   const startSearch = () => {
     if (!open) onToggle();
@@ -57,33 +138,61 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   const iconBtn =
     "flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-stone-200/70 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f] transition";
 
+  const closeAccount = () => {
+    setAccountOpen(false);
+    setThemeOpen(false);
+  };
+  const run = (fn: () => void) => () => {
+    closeAccount();
+    fn();
+  };
+
+  const avatar = (
+    <img
+      src={userAvatar}
+      alt=""
+      className="h-8 w-8 shrink-0 rounded-full object-cover"
+      referrerPolicy="no-referrer"
+      onError={(e) => {
+        e.currentTarget.src = "/mini-avatar.png";
+      }}
+    />
+  );
+
   return (
     <aside
-      className="mini-sidebar fixed left-0 top-0 bottom-0 z-30 hidden md:flex flex-col border-r border-stone-200/70 bg-[#f3efea] text-stone-800 dark:border-[#2c2d30] dark:bg-[#1a1b1d] dark:text-[#e8eaed] transition-[width] duration-200"
+      className="mini-sidebar fixed bottom-0 left-0 top-0 z-30 hidden flex-col border-r border-stone-200/70 bg-[#f3efea] text-stone-800 transition-[width] duration-200 dark:border-[#2c2d30] dark:bg-[#1a1b1d] dark:text-[#e8eaed] md:flex"
       style={{ width: open ? SIDEBAR_OPEN_PX : SIDEBAR_CLOSED_PX }}
       aria-label="Kenar menü"
     >
-      {/* Üst: logo + arama + aç/kapat */}
-      <div className={`flex items-center ${open ? "justify-between px-3" : "flex-col gap-1 px-0"} pt-3 pb-2`}>
-        <div className={`flex items-center gap-2.5 ${open ? "" : "justify-center"}`}>
-          <img src="/mini-mark.svg" alt="Mini" className="h-8 w-8 shrink-0" draggable={false} />
-          {open && <span className="text-[19px] font-medium tracking-tight">Mini</span>}
-        </div>
-        <div className={`flex items-center ${open ? "gap-0.5" : "flex-col mt-1"}`}>
-          {open && (
-            <button className={iconBtn} onClick={startSearch} title="Sohbetlerde ara" aria-label="Sohbetlerde ara">
+      {/* Üst: menü düğmesi + logo + arama */}
+      <div className={`flex pt-3 pb-2 ${open ? "items-center justify-between px-3" : "flex-col items-center gap-1"}`}>
+        {open ? (
+          <>
+            <div className="flex items-center gap-2.5">
+              <img src="/mini-logo.png" alt="Mini" className="h-8 w-8 shrink-0 rounded-full" draggable={false} />
+              <span className="text-[19px] font-medium tracking-tight">Mini</span>
+            </div>
+            <div className="flex items-center gap-0.5">
+              <button className={iconBtn} onClick={startSearch} title="Sohbetlerde ara" aria-label="Sohbetlerde ara">
+                <Search className="h-[18px] w-[18px]" />
+              </button>
+              <button className={iconBtn} onClick={onToggle} title="Menüyü daralt" aria-label="Menüyü daralt">
+                <PanelLeft className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <img src="/mini-logo.png" alt="Mini" className="mb-1 h-8 w-8 rounded-full" draggable={false} />
+            <button className={iconBtn} onClick={onToggle} title="Menüyü aç" aria-label="Menüyü aç">
+              <PanelLeft className="h-[18px] w-[18px]" />
+            </button>
+            <button className={iconBtn} onClick={startSearch} title="Ara" aria-label="Ara">
               <Search className="h-[18px] w-[18px]" />
             </button>
-          )}
-          <button
-            className={`${iconBtn} ${open ? "bg-stone-200/70 dark:bg-[#2b2c2f]" : ""}`}
-            onClick={onToggle}
-            title={open ? "Menüyü daralt" : "Menüyü aç"}
-            aria-label={open ? "Menüyü daralt" : "Menüyü aç"}
-          >
-            <PanelLeft className="h-[18px] w-[18px]" />
-          </button>
-        </div>
+          </>
+        )}
       </div>
 
       {/* Arama kutusu */}
@@ -112,18 +221,46 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         </div>
       )}
 
-      {/* Ana eylemler */}
-      <nav className={`flex flex-col gap-0.5 ${open ? "px-2" : "items-center px-0 pt-1"}`}>
+      {/* Ana bölümler */}
+      <nav className={`flex flex-col gap-0.5 ${open ? "px-2" : "items-center pt-1"}`}>
         <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active icon={<SquarePen className="h-[18px] w-[18px]" />} />
-        {!open && <SideItem open={open} onClick={startSearch} label="Ara" icon={<Search className="h-[18px] w-[18px]" />} />}
+        <SideItem open={open} onClick={() => soon("Kitaplık")} label="Kitaplık" dim icon={<BookOpen className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={() => soon("Resimler")} label="Resimler" dim icon={<ImageIcon className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onOpenWorkspaceSettings} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenDownloads} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={onOpenWorkspaceSettings} label="Çalışma alanı" icon={<Settings className="h-[18px] w-[18px]" />} />
       </nav>
 
-      {/* Sohbet listesi (yalnızca açıkken) */}
+      {/* Not defterleri + sohbetler (yalnızca açıkken) */}
       {open && (
         <div className="mt-3 flex min-h-0 flex-1 flex-col">
-          <div className="px-5 pb-1.5 text-[13px] text-stone-500 dark:text-[#9aa0a6]">Sohbetler</div>
+          <div className="flex items-center justify-between px-5 pb-1 text-[13px] text-stone-500 dark:text-[#9aa0a6]">
+            <span>Not defterleri</span>
+          </div>
+          <div className="px-2">
+            <button
+              onClick={() => soon("Not defterleri")}
+              className="flex h-9 w-full items-center gap-3 rounded-full px-3 text-[14px] text-stone-500 transition hover:bg-stone-200/70 dark:text-[#9aa0a6] dark:hover:bg-[#2b2c2f]"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-stone-300/70 text-[15px] leading-none dark:bg-[#3a3b3f]">+</span>
+              <span className="flex-1 text-left">Yeni not defteri</span>
+              <Tag />
+            </button>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between px-5 pb-1.5 text-[13px] text-stone-500 dark:text-[#9aa0a6]">
+            <span>Tümü</span>
+            <button
+              onClick={() => setOnlyRecent((v) => !v)}
+              title={onlyRecent ? "Tüm sohbetleri göster" : "Son 10 sohbeti göster"}
+              aria-label="Filtrele"
+              className={`flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-stone-200/70 dark:hover:bg-[#2b2c2f] ${
+                onlyRecent ? "bg-stone-200/70 text-blue-500 dark:bg-[#2b2c2f]" : ""
+              }`}
+            >
+              <ListFilter className="h-4 w-4" />
+            </button>
+          </div>
           <div className="mini-sidebar-list min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {filtered.length === 0 && (
               <p className="px-3 py-3 text-[13px] text-stone-400 dark:text-[#80868b]">
@@ -158,33 +295,138 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         </div>
       )}
 
-      {/* Alt: profil */}
-      <div className={`mt-auto flex items-center ${open ? "justify-between px-3" : "flex-col gap-2"} pb-3 pt-2`}>
-        <button
-          onClick={onOpenUserProfile}
-          className="flex min-w-0 items-center gap-2.5 rounded-full p-1 pr-2 hover:bg-stone-200/70 dark:hover:bg-[#2b2c2f] transition"
-          title="Profil"
-          aria-label="Profil"
-        >
-          <img
-            src={userAvatar}
-            alt=""
-            className="h-8 w-8 shrink-0 rounded-full object-cover"
-            onError={(e) => {
-              e.currentTarget.src = "/mini-avatar.png";
-            }}
-          />
-          {open && <span className="truncate text-[14px] font-medium">{userName}</span>}
-        </button>
-        {open && (
-          <button className={iconBtn} onClick={onOpenWorkspaceSettings} title="Ayarlar" aria-label="Ayarlar">
+      {/* Alt: ayarlar (hesap menüsü) + profil */}
+      <div className="relative mt-auto" ref={accountRef}>
+        {accountOpen && (
+          <div
+            role="menu"
+            className={`absolute bottom-[62px] z-50 max-h-[calc(100vh-90px)] w-[320px] overflow-y-auto rounded-3xl border border-stone-200 bg-white py-2 text-[14px] text-stone-800 shadow-2xl dark:border-[#3a3b3f] dark:bg-[#2b2c2f] dark:text-[#e8eaed] ${
+              open ? "left-3" : "left-2"
+            }`}
+          >
+            <div className="flex items-center gap-3 px-4 pb-2 pt-2">
+              {avatar}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-medium">{isGuest ? "Misafir" : userName}</p>
+                {(userEmail || isGuest) && (
+                  <p className="truncate text-[12px] text-stone-500 dark:text-[#9aa0a6]">
+                    {isGuest ? "Giriş yapılmadı" : userEmail}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <MenuLabel>Hesap</MenuLabel>
+            <MenuItem icon={<Activity />} label="Kullanım sınırları" onClick={run(onOpenPricing)} />
+            <MenuItem icon={<Star />} label="Abonelikleri göster" onClick={run(onOpenPricing)} />
+
+            <MenuLabel>Tercihler</MenuLabel>
+            <MenuItem icon={<Sparkles />} label="Kişisel Zeka" soon onClick={() => soon("Kişisel Zeka")} />
+            <MenuItem icon={<SlidersHorizontal />} label="Beceriler" soon onClick={() => soon("Beceriler")} />
+            <MenuItem icon={<UserRound />} label="Mini'ler" soon onClick={() => soon("Mini'ler")} />
+            <MenuItem
+              icon={<Palette />}
+              label="Tema"
+              chevron
+              onClick={() => setThemeOpen((v) => !v)}
+              expanded={themeOpen}
+            />
+            {themeOpen && (
+              <div className="mx-3 mb-1 mt-0.5 flex gap-2">
+                <button
+                  onClick={() => onSetTheme("dark")}
+                  className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-full text-[13px] transition ${
+                    theme === "dark" ? "bg-[#394457] text-white" : "bg-stone-100 hover:bg-stone-200 dark:bg-[#35363a] dark:hover:bg-[#3f4044]"
+                  }`}
+                >
+                  <Moon className="h-4 w-4" /> Koyu
+                </button>
+                <button
+                  onClick={() => onSetTheme("light")}
+                  className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-full text-[13px] transition ${
+                    theme === "light" ? "bg-blue-100 text-blue-900" : "bg-stone-100 hover:bg-stone-200 dark:bg-[#35363a] dark:hover:bg-[#3f4044]"
+                  }`}
+                >
+                  <Sun className="h-4 w-4" /> Açık
+                </button>
+              </div>
+            )}
+            <MenuItem icon={<Stamp />} label="Medya filigranı" chevron soon onClick={() => soon("Medya filigranı")} />
+            <MenuItem icon={<Upload />} label="Hafızayı aktarın" soon onClick={() => soon("Hafıza aktarma")} />
+            <MenuItem icon={<KeyRound />} label="API anahtarları" onClick={run(onOpenApiKeys)} />
+
+            <MenuLabel>Veriler ve gizlilik</MenuLabel>
+            <MenuItem icon={<Link2 />} label="Herkese açık bağlantılarınız" soon onClick={() => soon("Herkese açık bağlantılar")} />
+            <MenuItem icon={<MessageSquare />} label="Geri bildirim gönder" onClick={run(onOpenContact)} />
+            <MenuItem icon={<HelpCircle />} label="Yardım" chevron onClick={run(onOpenGuide)} />
+            <MenuItem icon={<MapPin />} label="Konum" chevron soon onClick={() => soon("Konum")} />
+            <MenuItem icon={<FileText />} label="Etkinlik" soon onClick={() => soon("Etkinlik")} />
+
+            <div className="my-1.5 h-px bg-stone-200 dark:bg-[#3a3b3f]" />
+            <MenuItem icon={<Settings />} label="Ayarlar" onClick={run(onOpenSettings)} />
+            <MenuItem icon={<LogOut />} label={isGuest ? "Giriş yap" : "Çıkış yap"} onClick={run(onSignOut)} />
+          </div>
+        )}
+
+        <div className={`flex pb-3 pt-2 ${open ? "items-center justify-between px-3" : "flex-col items-center gap-2"}`}>
+          <button
+            className={`${iconBtn} ${accountOpen ? "bg-stone-200/70 dark:bg-[#2b2c2f]" : ""}`}
+            onClick={() => setAccountOpen((v) => !v)}
+            title="Ayarlar ve yardım"
+            aria-label="Ayarlar ve yardım"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+          >
             <Settings className="h-[18px] w-[18px]" />
           </button>
-        )}
+          <button
+            onClick={() => setAccountOpen((v) => !v)}
+            className="flex min-w-0 items-center gap-2.5 rounded-full p-1 transition hover:bg-stone-200/70 dark:hover:bg-[#2b2c2f]"
+            title={isGuest ? "Misafir" : userName}
+            aria-label="Hesap"
+          >
+            {open && <span className="max-w-[130px] truncate text-[13px] font-medium">{isGuest ? "Misafir" : userName}</span>}
+            {avatar}
+          </button>
+        </div>
       </div>
     </aside>
   );
 };
+
+const Tag: React.FC = () => (
+  <span className="shrink-0 rounded-full bg-stone-300/60 px-1.5 py-0.5 text-[10px] font-medium text-stone-500 dark:bg-[#3a3b3f] dark:text-[#9aa0a6]">
+    Yakında
+  </span>
+);
+
+const MenuLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <p className="px-4 pb-1 pt-3 text-[12px] font-medium text-stone-500 dark:text-[#9aa0a6]">{children}</p>
+);
+
+const MenuItem: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  chevron?: boolean;
+  soon?: boolean;
+  expanded?: boolean;
+}> = ({ icon, label, onClick, chevron, soon: isSoon, expanded }) => (
+  <button
+    role="menuitem"
+    onClick={onClick}
+    className={`flex h-10 w-full items-center gap-3.5 px-4 text-left transition hover:bg-stone-100 dark:hover:bg-[#35363a] ${
+      isSoon ? "opacity-60" : ""
+    }`}
+  >
+    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-stone-500 dark:text-[#bdc1c6] [&>svg]:h-[18px] [&>svg]:w-[18px]">
+      {icon}
+    </span>
+    <span className="min-w-0 flex-1 truncate">{label}</span>
+    {isSoon && <Tag />}
+    {chevron && <ChevronRight className={`h-4 w-4 shrink-0 text-stone-400 transition ${expanded ? "rotate-90" : ""}`} />}
+  </button>
+);
 
 const SideItem: React.FC<{
   open: boolean;
@@ -192,7 +434,8 @@ const SideItem: React.FC<{
   label: string;
   icon: React.ReactNode;
   active?: boolean;
-}> = ({ open, onClick, label, icon, active }) => {
+  dim?: boolean;
+}> = ({ open, onClick, label, icon, active, dim }) => {
   if (!open) {
     return (
       <button
@@ -203,7 +446,7 @@ const SideItem: React.FC<{
           active
             ? "bg-white text-stone-900 dark:bg-[#0e0f11] dark:text-[#e8eaed]"
             : "text-stone-600 hover:bg-stone-200/70 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f]"
-        }`}
+        } ${dim ? "opacity-60" : ""}`}
       >
         {icon}
       </button>
@@ -216,10 +459,11 @@ const SideItem: React.FC<{
         active
           ? "bg-white text-stone-900 dark:bg-[#0e0f11] dark:text-[#e8eaed]"
           : "text-stone-700 hover:bg-stone-200/70 dark:text-[#e8eaed] dark:hover:bg-[#2b2c2f]"
-      }`}
+      } ${dim ? "opacity-70" : ""}`}
     >
       {icon}
-      <span>{label}</span>
+      <span className="flex-1">{label}</span>
+      {dim && <Tag />}
     </button>
   );
 };

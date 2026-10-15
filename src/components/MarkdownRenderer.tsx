@@ -87,11 +87,12 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
   if (!content) return null;
 
   return (
-    <div className={`markdown-content space-y-2 text-[14.5px] leading-relaxed text-foreground select-text ${className}`}>
+    <div className={`markdown-content mini-prose space-y-2 text-foreground select-text ${className}`}>
       <ReactMarkdown
         components={{
           code({ inline, className, children, ...props }: any) {
-            if (inline) {
+            const isInline = inline ?? (!/language-/.test(className || "") && !String(children ?? "").includes("\n"));
+            if (isInline) {
               return (
                 <code
                   className="px-1.5 py-0.5 mx-0.5 rounded-md bg-neutral-100 dark:bg-zinc-800 text-neutral-900 dark:text-zinc-200 border border-neutral-200/80 dark:border-zinc-700/80 font-mono text-[13px] font-medium inline-block"
@@ -108,25 +109,25 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
             );
           },
           p({ children }) {
-            return <p className="my-1.5 leading-relaxed">{children}</p>;
+            return <p className="my-3">{children}</p>;
           },
           ul({ children }) {
-            return <ul className="my-2 list-disc pl-5 space-y-1">{children}</ul>;
+            return <ul className="my-3 list-disc pl-6 space-y-1.5">{children}</ul>;
           },
           ol({ children }) {
-            return <ol className="my-2 list-decimal pl-5 space-y-1">{children}</ol>;
+            return <ol className="my-3 list-decimal pl-6 space-y-1.5">{children}</ol>;
           },
           li({ children }) {
-            return <li className="leading-relaxed">{children}</li>;
+            return <li>{children}</li>;
           },
           h1({ children }) {
-            return <h1 className="text-lg font-bold mt-3 mb-1.5 text-foreground">{children}</h1>;
+            return <h1 className="mini-h1 font-bold mt-5 mb-2 text-foreground">{children}</h1>;
           },
           h2({ children }) {
-            return <h2 className="text-base font-bold mt-2.5 mb-1 text-foreground">{children}</h2>;
+            return <h2 className="mini-h2 font-bold mt-4 mb-2 text-foreground">{children}</h2>;
           },
           h3({ children }) {
-            return <h3 className="text-[15px] font-semibold mt-2 mb-1 text-foreground">{children}</h3>;
+            return <h3 className="mini-h3 font-bold mt-3 mb-1.5 text-foreground">{children}</h3>;
           },
           blockquote({ children }) {
             return (

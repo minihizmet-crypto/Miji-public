@@ -433,7 +433,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
     return (
       <div className="flex flex-col items-end animate-fade-in my-3.5 group select-text">
         {/* Yuvarlatılmış & Dışarı Çıkmış Efektli Şık Beyaz Baloncuk */}
-        <div className="max-w-[90%] md:max-w-[80%] rounded-[22px] px-6 py-4 bg-white dark:bg-zinc-900 border border-neutral-200/90 dark:border-zinc-800 text-neutral-900 dark:text-zinc-100 shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] text-[15px] font-normal leading-relaxed tracking-normal transition-all hover:shadow-[0_12px_36px_rgb(0,0,0,0.09)]">
+        <div className="mini-user-bubble max-w-[85%] md:max-w-[75%] rounded-[24px] px-5 py-3 bg-[#eceae6] dark:bg-[#28292c] text-neutral-900 dark:text-[#e8eaed] text-[16px] font-normal leading-[22px] tracking-normal">
           {m.attachments && m.attachments.length > 0 && (
             <div className="pb-2 mb-2 border-b border-neutral-100 dark:border-zinc-800 space-y-2">
               {m.attachments.map((a, j) => (
@@ -495,9 +495,9 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   const toolFiles = m.projectFiles || [];
 
   return (
-    <div className="flex gap-3.5 animate-fade-in my-4 w-full text-neutral-900 dark:text-zinc-100 font-sans">
+    <div className="mini-assistant-row flex gap-3.5 animate-fade-in my-6 w-full text-neutral-900 dark:text-[#e8eaed] font-sans">
       {/* 🤖 Orijinal CSS Animasyonlu Yapay Zeka Avatarı */}
-      <div className="shrink-0 mt-0.5 flex items-start justify-center" style={{ width: 28, height: 28 }}>
+      <div className={`shrink-0 mt-0.5 items-start justify-center ${isStreaming ? "flex" : "hidden"}`} style={{ width: 28, height: 28 }}>
         <div className="main" style={{ position: 'relative', fontSize: '2.2px', marginTop: '14px' }}>
           <div className="loaders" style={{ position: 'relative' }}>
             <div className="loader" /><div className="loader" /><div className="loader" />
