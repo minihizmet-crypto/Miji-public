@@ -64,6 +64,7 @@ import { PresentationConfig } from "../components/PresentationPlanner";
 import { fetchLiveWeather } from "../services/weatherService";
 import { SCREENSHOT_TO_CODE_SYSTEM_PROMPT, isScreenshotToCodeRequest } from "../services/screenshotToCodeService";
 import { ProjectHistorySidebar } from "../components/ProjectHistorySidebar";
+import { DesktopSidebar } from "../components/DesktopSidebar";
 import { WorkspaceSettingsDrawer } from "../components/WorkspaceSettingsDrawer";
 import { UserProfileMenuDrawer } from "../components/UserProfileMenuDrawer";
 import { SettingsModal } from "../components/SettingsModal";
@@ -381,6 +382,14 @@ export default function Index() {
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [smartEdit, setSmartEdit] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem("mini_sidebar_open") !== "0"; } catch { return true; }
+  });
+  const toggleSidebar = () => setSidebarOpen((v) => {
+    const next = !v;
+    try { localStorage.setItem("mini_sidebar_open", next ? "1" : "0"); } catch {}
+    return next;
+  });
   const [attachOpen, setAttachOpen] = useState(false);
 
   const [pricingOpen, setPricingOpen] = useState(false);
@@ -2145,13 +2154,26 @@ export default function Index() {
   }
 
   return (
-    <div className="relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#0c0a09] transition-colors duration-200">
+    <div className={`relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#0c0a09] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
+      <DesktopSidebar
+        open={sidebarOpen}
+        onToggle={toggleSidebar}
+        historyList={historyList}
+        onSelectProject={(project) => loadFromHistory(project)}
+        onNewProject={() => resetAll()}
+        onDeleteProject={(id, e) => deleteProjectFromHistory(id, e)}
+        onOpenDownloads={() => setDownloadScreenOpen(true)}
+        onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
+        onOpenUserProfile={() => setUserProfileMenuOpen(true)}
+        userAvatar={user?.avatar || user?.user_metadata?.avatar_url || "/mini-avatar.png"}
+        userName={user?.user_metadata?.full_name || user?.user_metadata?.name || (localStorage.getItem("mini_ai_plan_name") ? `Mini AI (${localStorage.getItem("mini_ai_plan_name")})` : "Mini AI")}
+      />
       <header className="shrink-0 relative z-20 h-14 border-b border-stone-200/60 dark:border-stone-800/80 bg-[#faf7f5]/90 dark:bg-[#0c0a09]/90 backdrop-blur-md transition-colors duration-200">
         <div className="flex items-center justify-between px-3 sm:px-5 h-14 gap-2">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setMenuOpen(true)}
-              className="flex items-center gap-2.5 rounded-full bg-white dark:bg-stone-800/90 shadow-sm border border-stone-200 dark:border-stone-700/80 pl-1.5 pr-3.5 h-11 hover:bg-stone-50 dark:hover:bg-stone-700/80 text-stone-900 dark:text-stone-100 transition relative"
+              className="md:hidden flex items-center gap-2.5 rounded-full bg-white dark:bg-stone-800/90 shadow-sm border border-stone-200 dark:border-stone-700/80 pl-1.5 pr-3.5 h-11 hover:bg-stone-50 dark:hover:bg-stone-700/80 text-stone-900 dark:text-stone-100 transition relative"
               aria-label="Menü"
             >
               <img
@@ -2167,6 +2189,14 @@ export default function Index() {
 
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPricingOpen(true)}
+              className="hidden sm:flex h-10 items-center gap-2 rounded-full bg-[#2c4fb3] px-5 text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#3558c4]"
+              aria-label="Yükselt"
+            >
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-white"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/></svg>
+              Yükselt
+            </button>
             <UserProfilePopover
               user={user}
               isGuest={isGuest}
@@ -2188,14 +2218,6 @@ export default function Index() {
                 setTheme(t);
               }}
             />
-            <div
-              title="Build, deploy ve test doğrulaması başarılı"
-              className="hidden sm:flex h-9 items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-50 px-3 text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:text-emerald-300"
-              aria-label="Testler başarılı"
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span>Testler başarılı</span>
-            </div>
             <button
               onClick={toggleMute}
               className="flex w-10 h-10 rounded-full bg-white dark:bg-stone-800 shadow-sm border border-stone-200 dark:border-stone-700 items-center justify-center hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition"
@@ -2206,7 +2228,7 @@ export default function Index() {
             
             <button
               onClick={resetAll}
-              className="w-10 h-10 rounded-full bg-white dark:bg-stone-800 shadow-sm border border-stone-200 dark:border-stone-700 flex items-center justify-center hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition"
+              className="md:hidden w-10 h-10 rounded-full bg-white dark:bg-stone-800 shadow-sm border border-stone-200 dark:border-stone-700 flex items-center justify-center hover:bg-stone-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 transition"
               aria-label="Yeni sohbet"
             >
               <Plus className="w-5 h-5 text-stone-700 dark:text-stone-300" />
