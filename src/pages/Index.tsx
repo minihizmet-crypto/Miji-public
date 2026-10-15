@@ -343,7 +343,7 @@ export default function Index() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [credits, setCredits] = useState(getCredits());
   const [muted, setMuted] = useState(() => localStorage.getItem("mini_ai_muted") === "1");
-  const [theme, setTheme] = useState<"light" | "dark">(() => (localStorage.getItem("mini_theme") as any) || "light");
+  const [theme, setTheme] = useState<"light" | "dark">(() => (localStorage.getItem("mini_theme") as any) || "dark");
   const [editing, setEditing] = useState(false);
   const [editedCode, setEditedCode] = useState("");
   const [promoOpen, setPromoOpen] = useState(false);
@@ -2155,9 +2155,9 @@ export default function Index() {
               aria-label="Menü"
             >
               <img
-                src="/mini-logo.png"
+                src="/mini-mark.svg"
                 alt="Mini AI"
-                className="w-8 h-8 rounded-full object-cover shadow-sm"
+                className="w-8 h-8 rounded-full object-cover"
                 draggable={false}
               />
               <span className="font-bold text-stone-900 dark:text-stone-100 text-[16px] leading-none tracking-tight">Mini AI</span>

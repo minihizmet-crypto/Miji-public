@@ -634,3 +634,56 @@ All colors MUST be HSL.
 .primitive-card-pad { padding: 12px 13px 10px; }
 .primitive-card-footer { min-height: 42px; padding: 7px 10px; border-top: 1px solid var(--line); }
 .primitive-icon-button { display: flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 6px; }
+
+
+/* ===== Mini AI — Gemini tarzı koyu tema (yalnızca görünüm) ===== */
+@layer base {
+  .dark {
+    --background: 220 10% 6%;
+    --foreground: 216 9% 92%;
+    --card: 210 3% 12.5%;
+    --card-foreground: 216 9% 92%;
+    --popover: 210 3% 12.5%;
+    --popover-foreground: 216 9% 92%;
+    --primary: 224 76% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 225 3% 17.5%;
+    --secondary-foreground: 216 9% 92%;
+    --muted: 225 3% 17.5%;
+    --muted-foreground: 213 6% 63%;
+    --accent: 225 3% 17.5%;
+    --accent-foreground: 216 9% 92%;
+    --border: 220 4% 18%;
+    --input: 220 4% 18%;
+    --ring: 224 76% 58%;
+    --sidebar-background: 220 6% 11%;
+    --sidebar-accent: 225 3% 17.5%;
+    --sidebar-border: 220 4% 18%;
+    --bg-0: #0e0f11;
+    --bg-000: #0e0f11;
+    --bg-100: #1e1f20;
+    --bg-200: #2b2c2f;
+    --bg-300: #3a3b3f;
+    --text-100: #e8eaed;
+    --text-200: #dadce0;
+    --text-300: #bdc1c6;
+    --text-400: #9aa0a6;
+    --text-500: #80868b;
+  }
+}
+
+/* Sabit renkli (stone/zinc) koyu sınıfları Gemini paletine eşle */
+.dark .dark\:bg-\[\#0c0a09\]{background-color:#0e0f11 !important}
+.dark .dark\:bg-\[\#0c0a09\]\/90{background-color:rgba(14,15,17,.9) !important}
+.dark .dark\:bg-\[\#141210\]{background-color:#161719 !important}
+.dark .dark\:bg-stone-950{background-color:#0e0f11 !important}
+.dark .dark\:bg-stone-900{background-color:#1e1f20 !important}
+.dark .dark\:bg-stone-800,.dark .dark\:bg-stone-800\/90{background-color:#2b2c2f !important}
+.dark .dark\:bg-zinc-900{background-color:#1a1b1d !important}
+.dark .dark\:bg-zinc-800{background-color:#2b2c2f !important}
+.dark .dark\:border-stone-800,.dark .dark\:border-stone-800\/80,.dark .dark\:border-zinc-800{border-color:#2c2d30 !important}
+.dark .dark\:border-stone-700,.dark .dark\:border-stone-700\/80,.dark .dark\:border-zinc-700{border-color:#3a3b3f !important}
+
+/* Karşılama ekranındaki mavi ışık (Gemini tarzı) */
+.mini-welcome-glow{position:absolute;left:50%;top:52%;width:100%;height:100%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(79,124,255,.16),transparent)}
+.dark .mini-welcome-glow{background:radial-gradient(closest-side,rgba(32,70,190,.62),rgba(16,26,80,.32) 55%,transparent)}

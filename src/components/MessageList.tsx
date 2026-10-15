@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Msg } from "../types";
 import { MessageItem } from "./MessageItem";
 import { AdSlot } from "./AdSlot";
-import { HighlightText } from "@/components/ui/highlight-text";
 import { AIChatInput } from "./ui/mini-chat-input";
 
 export type MessageListProps = {
@@ -27,12 +26,12 @@ export type MessageListProps = {
 export function MessageList({ messages, isLoading, welcomeText, welcomeDone, onNewPrompt, onAttach, attachments, onRemoveAttachment, chatEndRef, onImageClick, onVideoClick, onEditUserMessage, onOpenFile, onAgentApprove, onRevertAndResend, onFileDrop }: MessageListProps) {
   if (messages.length === 0) {
     return (
-      <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-8 px-4 select-none">
-        <p className="mx-auto max-w-xl text-center text-3xl font-semibold leading-relaxed tracking-tight text-stone-900 dark:text-stone-100 sm:text-4xl">
-          <HighlightText variant="lime">Ne</HighlightText> yapmak{' '}
-          <HighlightText variant="yellow">istersin?</HighlightText>
+      <div className="mini-welcome relative flex min-h-[70vh] w-full flex-col items-center justify-center gap-8 px-4 select-none">
+        <div className="mini-welcome-glow pointer-events-none" aria-hidden="true" />
+        <p className="relative mx-auto max-w-xl text-center text-3xl font-normal leading-snug tracking-tight text-stone-900 dark:text-[#e8eaed] sm:text-4xl">
+          Nereden başlayalım?
         </p>
-        <div className="w-full max-w-2xl">
+        <div className="relative w-full max-w-2xl">
           <AIChatInput
             onSend={(value, options) => onNewPrompt?.(value, options)}
             onAttach={onAttach}

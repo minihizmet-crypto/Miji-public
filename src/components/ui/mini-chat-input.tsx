@@ -2,11 +2,11 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Lightbulb, Mic, Globe, Paperclip, Send, X } from 'lucide-react'
+import { Lightbulb, Mic, Globe, Paperclip, Plus, ArrowUp, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
-  'Ne yapmak istersin?',
+  "Mini'ye sorun",
   'Bir web sitesi oluştur',
   'Bir hikaye yaz',
   'Kodumu düzelt',
@@ -136,11 +136,11 @@ const AIChatInput = ({
     <div className="w-full flex justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
-        className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border ${
+        className={`mini-composer w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-[#1e1f20] border ${
           isDragging
             ? 'border-blue-500 ring-2 ring-blue-400/50 bg-blue-50/20 dark:bg-blue-950/20'
-            : 'border-stone-200 dark:border-stone-800'
-        } shadow-sm transition-colors`}
+            : 'border-stone-200 dark:border-transparent'
+        } shadow-[0_2px_14px_rgba(0,0,0,0.12)] dark:shadow-[0_2px_14px_rgba(0,0,0,0.35)] transition-colors`}
         initial={false}
         animate={{ height: isActive || inputValue || attachments.length > 0 ? 'auto' : 68 }}
         transition={{ type: 'spring', stiffness: 120, damping: 18 }}
@@ -197,7 +197,7 @@ const AIChatInput = ({
                 onAttach?.()
               }}
             >
-              <Paperclip size={20} />
+              <Plus size={22} strokeWidth={1.6} />
             </button>
 
             <div className="relative flex-1">
@@ -260,12 +260,12 @@ const AIChatInput = ({
             </button>
             <button
               onClick={submit}
-              className="flex items-center gap-1 bg-primary text-primary-foreground hover:opacity-90 p-3 rounded-full font-medium justify-center"
+              className="flex items-center gap-1 bg-gradient-to-br from-[#4f7cff] to-[#7a5cf5] text-white hover:opacity-90 p-3 rounded-full font-medium justify-center"
               title="Gönder"
               type="button"
               tabIndex={-1}
             >
-              <Send size={18} />
+              <ArrowUp size={18} strokeWidth={2.4} />
             </button>
           </div>
 
