@@ -24,14 +24,14 @@ Existing `POLARGRID_API_KEY` and/or `HCN_SEC_API_KEY` environment variables are 
 
 ### OAuth provider requirements
 
-The authorization server must support an OAuth flow compatible with ChatGPT custom MCP connections, expose authorization-server metadata, and issue RS256-signed JWT access tokens with:
+The authorization server must support an OAuth flow compatible with ChatGPT custom MCP connections, expose authorization-server metadata, support authorization-code + PKCE (S256), support Client ID Metadata Documents (CIMD) or Dynamic Client Registration (DCR), echo the requested `resource` value into the access token audience, and issue RS256-signed JWT access tokens with:
 
 - `iss` matching `MCP_OAUTH_ISSUER`
 - `aud` containing `MCP_OAUTH_AUDIENCE`
 - `exp` and `sub`
 - the configured scope (default `mini.read`) in `scope` or `scp`
 
-The provider's JWKS URL must contain the corresponding public signing key. Opaque tokens, HS256 tokens, and providers that do not issue the required audience/scope are not supported by this initial verifier. The provider must also support the client registration/metadata approach that the ChatGPT connection UI uses, or be configured with the required ChatGPT callback URL.
+The provider's JWKS URL must contain the corresponding public signing key. Opaque tokens, HS256 tokens, and providers that do not issue the required audience/scope are not supported by this initial verifier. OpenAI recommends using an established identity provider rather than implementing an authorization server from scratch. Auth0 has an official MCP authorization guide: https://github.com/auth0-lab/auth0-mcp-server. Follow the provider-specific setup instructions and allowlist the exact ChatGPT redirect URI shown in ChatGPT when creating the connection.
 
 This repository does not currently contain an OAuth authorization server. The environment variables above configure MiniAI as the OAuth-protected **resource server**; they do not create the authorization server for you. Do not attempt the ChatGPT connection until an OAuth provider is selected and configured.
 
