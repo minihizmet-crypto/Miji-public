@@ -75,7 +75,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     setSubmitting(true);
     try {
       await submitContactMessage(formData);
-      toast.success("Mesajınız alındı! En kısa sürede dönüş yapacağız. ✨");
+      toast.success("Mesajınız alındı. En kısa sürede dönüş yapacağız.");
       setFormData({ name: '', email: '', message: '', projectType: [] });
     } catch {
       toast.error("Bir sorun oluştu, lütfen tekrar deneyin.");

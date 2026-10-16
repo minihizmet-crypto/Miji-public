@@ -6,7 +6,7 @@ import { initNotifications } from "./lib/Notifications";
 
 initializeSecurityGuard();
 
-// Uygulama açılışında bildirim sistemini başlat (izin ister + deneme bildirimi gönderir)
+// Bildirimler yalnızca kullanıcı etkinleştirdiyse başlar (izin penceresi/karşılama bildirimi yok)
 if (typeof window !== "undefined" && "Notification" in window) {
   window.addEventListener("load", () => { setTimeout(initNotifications, 800); });
 }

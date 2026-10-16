@@ -25,6 +25,7 @@ import {
   Star,
   Stamp,
   Sun,
+  Terminal,
   Trash2,
   Upload,
   UserRound,
@@ -49,6 +50,8 @@ interface DesktopSidebarProps {
   onOpenDownloads: () => void;
   onOpenImages: () => void;
   imagesActive?: boolean;
+  onOpenCode: () => void;
+  codeActive?: boolean;
   onOpenWorkspaceSettings: () => void;
   onOpenSettings: () => void;
   onOpenPricing: () => void;
@@ -67,7 +70,7 @@ interface DesktopSidebarProps {
 export const SIDEBAR_OPEN_PX = 272;
 export const SIDEBAR_CLOSED_PX = 56;
 
-const soon = (label: string) => toast.info(`${label} yakında geliyor`);
+const soon = (label: string) => toast(`${label} yakında kullanıma sunulacak`);
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   open,
@@ -79,6 +82,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onOpenDownloads,
   onOpenImages,
   imagesActive = false,
+  onOpenCode,
+  codeActive = false,
   onOpenWorkspaceSettings,
   onOpenSettings,
   onOpenPricing,
@@ -227,9 +232,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
       {/* Ana bölümler */}
       <nav className={`flex flex-col gap-0.5 ${open ? "px-2" : "items-center pt-1"}`}>
-        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active={!imagesActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active={!imagesActive && !codeActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Kitaplık")} label="Kitaplık" dim icon={<BookOpen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenImages} label="Resimler" active={imagesActive} icon={<ImageIcon className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onOpenCode} label="Code" active={codeActive} icon={<Terminal className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenWorkspaceSettings} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenDownloads} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />

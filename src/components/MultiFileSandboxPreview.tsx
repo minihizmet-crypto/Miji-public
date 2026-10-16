@@ -60,7 +60,7 @@ export const MultiFileSandboxPreview: React.FC<MultiFileSandboxPreviewProps> = (
 
   const handleDownloadZip = async () => {
     try {
-      toast.info("📦 Proje ZIP paketi hazırlanıyor...");
+      toast.info("Proje ZIP paketi hazırlanıyor...");
       const blob = await exportProjectToZip(files, projectName, databaseQueries);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -70,7 +70,7 @@ export const MultiFileSandboxPreview: React.FC<MultiFileSandboxPreviewProps> = (
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success("✅ Tam React + Vite projesi ZIP olarak indirildi!");
+      toast.success("Tam React + Vite projesi ZIP olarak indirildi!");
     } catch (err: any) {
       toast.error(`İndirme hatası: ${err.message}`);
     }

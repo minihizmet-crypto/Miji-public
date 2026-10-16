@@ -13,13 +13,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={currentTheme}
       className="toaster group"
+      position="bottom-center"
+      duration={3200}
       toastOptions={{
+        unstyled: true,
         classNames: {
           toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+            "mini-snackbar flex w-[calc(100vw-32px)] max-w-[420px] items-center gap-3 rounded-xl border px-4 py-3 text-[14px] leading-snug shadow-[0_6px_24px_rgba(0,0,0,0.28)] bg-[#2f3033] text-[#f1f3f4] border-[#3c3d40] dark:bg-[#e3e3e3] dark:text-[#1f1f1f] dark:border-transparent",
+          title: "font-normal",
+          description: "mt-0.5 text-[13px] opacity-75",
+          icon: "hidden",
+          actionButton: "ml-auto rounded-md px-2 py-1 text-[13px] font-medium text-[#8ab4f8] dark:text-[#0b57d0]",
+          cancelButton: "ml-auto rounded-md px-2 py-1 text-[13px] font-medium opacity-80",
         },
       }}
       {...props}

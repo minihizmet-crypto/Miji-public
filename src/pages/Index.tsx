@@ -18,6 +18,7 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { ImagesView } from "@/components/ImagesView";
+import CodeView from "@/components/CodeView";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
@@ -201,7 +202,7 @@ export async function handleVerifySmsOtp(phone: string, token: string): Promise<
       toast.error(`Kod doğrulanamadı: ${error.message}`);
       return false;
     }
-    toast.success("✅ Telefon numarası başarıyla doğrulandı! Giriş yapıldı.");
+    toast.success("Telefon numaranız doğrulandı.");
     return true;
   } catch (err: any) {
     toast.dismiss();
@@ -326,6 +327,7 @@ export default function Index() {
   const [featuresGuideOpen, setFeaturesGuideOpen] = useState(false);
   const [downloadScreenOpen, setDownloadScreenOpen] = useState(false);
   const [imagesOpen, setImagesOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
@@ -714,7 +716,7 @@ export default function Index() {
       setInput("");
       setPendingAttachments([]);
       setTab("chat");
-      toast.success("Tüm geçmiş tamamen temizlendi 🗑️");
+      toast.success("Tüm geçmiş tamamen temizlendi");
     } catch (err) {
       console.error("clearAllHistory error:", err);
       toast.error("Geçmiş temizlenemedi");
@@ -806,7 +808,7 @@ export default function Index() {
       setGeneratedApiKey(key);
       setApiKeyLabel("");
       await loadApiKeys();
-      toast.success(`${apiKeyMode === "chat" ? "Sohbet (Chat)" : "Web Sitesi"} API anahtarı üretildi ✅`);
+      toast.success(`${apiKeyMode === "chat"? "Sohbet (Chat)": "Web Sitesi"} API anahtarı üretildi`);
     } catch (e: any) {
       toast.error(e.message || "API anahtarı üretilemedi");
     } finally { setApiKeyBusy(false); }
@@ -844,7 +846,7 @@ export default function Index() {
 
   function downloadProjectFiles() {
     // 🚧 İndirme ŞİMDİLİK devre dışı: buton görünür kalır ama indirme yapılmaz.
-    toast.error("🚧 Henüz üzerinde çalışıyoruz. İndirme özelliği şu an devre dışı; en kısa sürede aktifleştireceğiz.");
+    toast.error("İndirme özelliği şu an kullanılamıyor.");
     return;
   }
 
@@ -877,7 +879,7 @@ export default function Index() {
         localStorage.setItem("mini_ai_plan_name", "KURUCU & ADMİN (Mini AI Inc.)");
         localStorage.setItem("mini_admin_authenticated", "true");
         addCredits(999999);
-        toast.success("👑 HOŞ GELDİNİZ Mini AI Inc. (KURUCU & ADMİN)! Ömür boyu sınırsız VIP tam yetkili erişim hesabınıza tanımlandı!");
+        toast.success("Yönetici hesabı etkinleştirildi.");
         log("success", `👑 Kurucu Yönetici Mini AI Inc. Doğrulandı -> Ömür Boyu Sınırsız VIP Yetkisi Aktif Edildi.`);
         setCredits(getCredits());
         setPromoOpen(false);
@@ -910,7 +912,7 @@ export default function Index() {
       addCredits(100);
       localStorage.setItem("mini_promo_miniai2026_last_used", now.toString());
 
-      toast.success("🎉 TEBRİKLER! MİNİAİ2026 kodu ile hesabınıza +100 Kredi tanımlandı! (2 gün sonra tekrar kullanabilirsiniz)");
+      toast.success("Kupon uygulandı: hesabınıza 100 kredi eklendi. 2 gün sonra tekrar kullanabilirsiniz.");
       log("success", `🎁 Promosyon Kodu Doğrulandı (MİNİAİ2026) -> +100 Kredi yüklendi.`);
       setCredits(getCredits());
       setPromoOpen(false);
@@ -936,7 +938,7 @@ export default function Index() {
       localStorage.setItem("mini_demo_promo_credits", "500");
       localStorage.setItem("mini_ai_plan_name", "DEMO 500");
       toast.dismiss();
-      toast.success("🎉 TEBRİKLER! 3 Günlük 500 Demo Kredisi Aktif Edildi!");
+      toast.success("3 günlük 500 demo kredisi etkinleştirildi.");
       log("success", `🎁 Demo Kod Doğrulandı (${code}) -> 3 Günlük 500 Kredi tanımlandı.`);
       setCredits(getCredits());
       setPromoOpen(false);
@@ -964,12 +966,12 @@ export default function Index() {
       if (activatedPlan === "max") {
         setUnlimited(true);
         localStorage.setItem("mini_ai_plan_name", "MAX");
-        toast.success("🚀 TEBRİKLER! MAX PLAN ve SINIRSIZ AI KREDİSİ AKTİFLEŞTİ!");
+        toast.success("Max plan etkinleştirildi. Sınırsız kullanım hakkı tanımlandı.");
         log("success", `💎 Lisans Doğrulandı (${code}) -> MAX PLAN ve sınırsız kullanım açıldı.`);
       } else {
         localStorage.setItem("mini_ai_plan_name", "PRO");
         localStorage.setItem("mini_ai_credits", "300");
-        toast.success("⭐ TEBRİKLER! PRO PLAN ve 300 KREDİ AKTİFLEŞTİ!");
+        toast.success("Pro plan etkinleştirildi. 300 kredi tanımlandı.");
         log("success", `⭐ Lisans Doğrulandı (${code}) -> PRO PLAN aktifleşti.`);
       }
       setCredits(getCredits());
@@ -981,7 +983,7 @@ export default function Index() {
   }
 
   async function analyzeUploadedImageForChat(data: string, name: string) {
-    toast.info(`🔎 ${name}: görsel analiz ediliyor...`);
+    toast.info(`${name}: görsel analiz ediliyor...`);
     try {
       const predictions = await runRoboflowInference(data, 0.4);
       let analysis = "";
@@ -990,13 +992,13 @@ export default function Index() {
           .slice(0, 8)
           .join(", ");
         analysis = `Roboflow tespitleri: ${labels}.`;
-        toast.success(`⚡ Roboflow: ${labels}`);
+        toast.success(`Roboflow: ${labels}`);
       } else {
         analysis = await analyzeUploadedImage(data);
         if (analysis) {
-          toast.success("🧠 Genel görsel analiz tamamlandı.");
+          toast.success("Genel görsel analiz tamamlandı.");
         } else {
-          toast.warning("📷 Roboflow belirgin nesne bulamadı; görsel yine doğrudan AI'ya gönderilecek.");
+          toast.warning("Roboflow belirgin nesne bulamadı; görsel yine doğrudan AI'ya gönderilecek.");
         }
       }
 
@@ -1008,7 +1010,7 @@ export default function Index() {
         );
       }
     } catch (_) {
-      toast.warning("📷 Görsel analiz servisi yanıt vermedi; fotoğraf yine AI'ya gönderilecek.");
+      toast.warning("Görsel analiz servisi yanıt vermedi; fotoğraf yine AI'ya gönderilecek.");
     }
   }
 
@@ -1114,7 +1116,7 @@ export default function Index() {
       };
       setMessages(m => [...m, { role: "user", chat: rawPrompt }, couponMsg]);
       setInput("");
-      toast.success("🎉 DEMO500 Kuponu Aktif! Günlük 200 Kredi Tanımlandı!");
+      toast.success("Kupon uygulandı: günlük 200 kredi tanımlandı.");
       return;
     }
 
@@ -1212,7 +1214,7 @@ export default function Index() {
     if (isVideoOnly) {
       const videoQuota = getVideoQuota();
       if (!videoQuota.canGenerate) {
-        toast.error(`🎬 Bugün video limitine ulaştınız (${videoQuota.used}/${2})! Yarın tekrar kullanabilirsiniz.`);
+        toast.error(`Bugün video limitine ulaştınız (${videoQuota.used}/${2})! Yarın tekrar kullanabilirsiniz.`);
         setBusy(false);
         return;
       }
@@ -1249,7 +1251,7 @@ export default function Index() {
           }
           return msg;
         }));
-        toast.success(`🎬 Video üretildi! Bugün ${newQuota.remaining} hakkınız kaldı.`);
+        toast.success(`Video üretildi! Bugün ${newQuota.remaining} hakkınız kaldı.`);
         log("success", "✅ Video üretimi tamamlandı");
       } catch (vidErr: any) {
         setMessages(m => m.map(msg => {
@@ -1512,7 +1514,7 @@ export default function Index() {
       const attachedImages = pendingAttachments.filter(a => a.kind === "image");
       if (attachedImages.length > 0) {
         log("ai", `🔍 Görsel Analiz: ${attachedImages.length} adet görsel/fotoğraf inceleniyor...`);
-        toast.info(`🔍 Dur bir bakayım... ${attachedImages.length} adet görsel taranıyor...`);
+        toast.info(`${attachedImages.length} görsel inceleniyor`);
         const analysisNotes = attachedImages
           .filter((image) => image.analysis)
           .map((image) => `[ÖN ANALİZ - ${image.name}]: ${image.analysis}`)
@@ -1610,7 +1612,7 @@ export default function Index() {
         setIsWebSearchMode(false);
         capturedWebQuery = currentPrompt;
         log("ai", `🔍 Web Arama: "${currentPrompt}" taranıyor...`);
-        toast.info(`🔍 Web Arama: "${currentPrompt.slice(0, 45)}..."`);
+        toast.info(`Web Arama: "${currentPrompt.slice(0, 45)}..."`);
         try {
           const searchResults = await performGeminiWebSearch(currentPrompt);
           capturedWebSources = searchResults;
@@ -2067,7 +2069,7 @@ export default function Index() {
     setTab("chat");
     setInput("");
     setPendingAttachments([]);
-    toast.success("Yeni sohbet başlatıldı ✨");
+    toast.success("Yeni sohbet başlatıldı");
   }
 
   function startEdit() { if (!lastCodeMsg) return; setEditedCode(lastCodeMsg.code || ""); setEditing(true); setTab("code"); }
@@ -2166,12 +2168,14 @@ export default function Index() {
         open={sidebarOpen}
         onToggle={toggleSidebar}
         historyList={historyList}
-        onSelectProject={(project) => { setImagesOpen(false); loadFromHistory(project); }}
-        onNewProject={() => { setImagesOpen(false); resetAll(); }}
+        onSelectProject={(project) => { setImagesOpen(false); setCodeOpen(false); loadFromHistory(project); }}
+        onNewProject={() => { setImagesOpen(false); setCodeOpen(false); resetAll(); }}
         onDeleteProject={(id, e) => deleteProjectFromHistory(id, e)}
         onOpenDownloads={() => setDownloadScreenOpen(true)}
-        onOpenImages={() => setImagesOpen(true)}
+        onOpenImages={() => { setCodeOpen(false); setImagesOpen(true); }}
         imagesActive={imagesOpen}
+        onOpenCode={() => { setImagesOpen(false); setCodeOpen(true); }}
+        codeActive={codeOpen}
         onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
         onOpenSettings={() => setSettingsModalOpen(true)}
         onOpenPricing={() => setPricingOpen(true)}
@@ -2540,6 +2544,8 @@ export default function Index() {
         </aside>
       </div>
 
+      {codeOpen && <CodeView sidebarOpen={sidebarOpen} onClose={() => setCodeOpen(false)} />}
+
       {imagesOpen && (
         <ImagesView
           sidebarOpen={sidebarOpen}
@@ -2711,7 +2717,7 @@ export default function Index() {
                   className="h-8 text-xs font-bold rounded-lg border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 shadow-xs"
                   onClick={() => {
                     navigator.clipboard.writeText(generatedBatch.join("\n"));
-                    toast.success("📋 Tüm kod listesi kopyalandı! Şimdi Shopier teslimat ayarlarına yapıştırabilirsiniz.");
+                    toast.success("Tüm kod listesi kopyalandı! Şimdi Shopier teslimat ayarlarına yapıştırabilirsiniz.");
                   }}
                 >
                   <Copy className="w-3.5 h-3.5 mr-1.5 text-emerald-700" /> Hepsini Kopyala (Shopier'e At)

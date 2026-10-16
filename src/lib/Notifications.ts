@@ -1,98 +1,75 @@
-// Bildirim ve Kredi Sistemi
+// Bildirim ve kredi sistemi
+// Bildirimler yalnızca kullanıcı açıkça etkinleştirirse çalışır; sayfa açılışında
+// izin penceresi ya da "hoş geldin" bildirimi gösterilmez.
 
-// Uygulama açılışında: günlük hatırlatmaları kur + deneme bildirimi gönder.
-// (Daha önce hiçbir yerden çağrılmıyordu → bildirim sistemi çalışmıyordu.)
-export function initNotifications() {
-  setupNotifications();
-  void requestAndSendWelcome();
-}
+const FLAG = "mini_notif_enabled";
+let started = false;
 
-// Bildirim izni iste (gerekirse) + uygulama açılışında deneme bildirimi göster.
-async function requestAndSendWelcome() {
-  if (typeof window === "undefined" || !("Notification" in window)) return;
+const supported = () => typeof window !== "undefined" && "Notification" in window;
+
+export function notificationsEnabled(): boolean {
   try {
-    let perm = Notification.permission;
-    if (perm === "granted") {
-      sendWelcomeOnce();
-      return;
-    }
-    if (perm !== "denied") {
-      perm = await Notification.requestPermission();
-      if (perm === "granted") sendWelcomeOnce();
-    }
-  } catch (_) {
-    // izin isteği reddedildi / desteklenmiyor — sessizce geç.
+    return supported() && Notification.permission === "granted" && localStorage.getItem(FLAG) === "1";
+  } catch {
+    return false;
   }
 }
 
-function sendWelcomeOnce() {
-  const key = "mini_notif_welcome_" + new Date().toDateString();
-  if (localStorage.getItem(key)) return;
-  localStorage.setItem(key, "1");
+/** Kullanıcı jestiyle çağrılır (ayarlardaki anahtar). İzin verilirse true döner. */
+export async function enableNotifications(): Promise<boolean> {
+  if (!supported()) return false;
   try {
-    const n = new Notification("Mini AI 🚀", {
-      body: "Bildirimler aktif! Mini AI senin için burada.",
-      icon: "/model-logo.png",
-    });
-    n.onclick = () => { window.focus(); };
-  } catch (_) {}
+    let perm = Notification.permission;
+    if (perm === "default") perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      localStorage.setItem(FLAG, "0");
+      return false;
+    }
+    localStorage.setItem(FLAG, "1");
+    setupNotifications();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function disableNotifications() {
+  try { localStorage.setItem(FLAG, "0"); } catch {}
+}
+
+/** Uygulama açılışında: yalnızca daha önce etkinleştirilmişse zamanlayıcıları kur. */
+export function initNotifications() {
+  if (notificationsEnabled()) setupNotifications();
 }
 
 export function setupNotifications() {
-  // Kredi yenileme kontrolü
   checkCredits();
-  
-  // Her saat başı kontrol et
+  if (started) return;
+  started = true;
   setInterval(checkCredits, 3600000);
-  
-  // Sabah bildirimi için zaman kontrolü
-  scheduleMorningNotification();
 }
 
 function checkCredits() {
   const today = new Date().toDateString();
-  const lastReset = localStorage.getItem('mini-credit-date');
-  
-  if (lastReset !== today) {
-    // Yeni gün, kredileri sıfırla
-    localStorage.setItem('mini-credit-date', today);
-    localStorage.setItem('mini-credits', '100');
-    
-    // Gece 12'den sonra yenilendiyse bildirim
-    const hour = new Date().getHours();
-    if (hour >= 0 && hour < 6) {
-      showLocalNotification('🌙 Kredilerin Yenilendi!', 'Gece yenilendi, 100 kredi hazır!');
-    }
+  const lastReset = localStorage.getItem("mini-credit-date");
+  if (lastReset === today) return;
+  const hadPrevious = lastReset !== null;
+  localStorage.setItem("mini-credit-date", today);
+  localStorage.setItem("mini-credits", "100");
+  // Yeni güne geçişte, uygulama arka plandaysa bir kez haber ver.
+  if (hadPrevious && document.visibilityState === "hidden") {
+    showLocalNotification("Günlük hakların yenilendi", "Bugün için kredilerin kullanıma hazır.", "mini-credits");
   }
 }
 
-function scheduleMorningNotification() {
-  const now = new Date();
-  const morning = new Date(now);
-  morning.setHours(7, 0, 0, 0);
-  
-  if (now > morning) {
-    morning.setDate(morning.getDate() + 1);
-  }
-  
-  const timeUntilMorning = morning.getTime() - now.getTime();
-  
-  setTimeout(() => {
-    showLocalNotification('☀️ Günaydın!', 'Kredilerin hazır, hemen gir ve keyfini çıkar! 🚀');
-    // Her gün tekrarla
-    setInterval(() => {
-      const h = new Date().getHours();
-      if (h >= 7 && h <= 10) {
-        showLocalNotification('☀️ Günaydın!', 'Kredilerin hazır, hemen gir ve keyfini çıkar! 🚀');
-      }
-    }, 3600000);
-  }, timeUntilMorning);
-}
-
-function showLocalNotification(title: string, body: string) {
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification(title, { body, icon: '/favicon.ico' });
-  }
+async function showLocalNotification(title: string, body: string, tag: string) {
+  if (!notificationsEnabled()) return;
+  const options: NotificationOptions = { body, tag, icon: "/icon-192.png", badge: "/icon-192.png" };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) return void (await reg.showNotification(title, options));
+    new Notification(title, options);
+  } catch {}
 }
 
 // Güncelleme kontrolü

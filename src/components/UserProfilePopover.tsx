@@ -11,6 +11,7 @@ import {
   Clock, Info, ShieldCheck, CheckCircle2
 } from "lucide-react";
 import { toast } from "sonner";
+import { notificationsEnabled, enableNotifications, disableNotifications } from "@/lib/Notifications";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export default function UserProfilePopover({
     user?.name || user?.user_metadata?.full_name || localStorage.getItem("mini_ai_user_name") || (isGuest ? "Misafir Kullanıcı" : "Mini AI Kullanıcısı")
   );
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("mini_theme") === "dark");
-  const [notifEnabled, setNotifEnabled] = useState(() => localStorage.getItem("mini_notif_enabled") !== "0");
+  const [notifEnabled, setNotifEnabled] = useState(() => notificationsEnabled());
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem("mini_sound_enabled") !== "0");
 
   // Canlı token kullanımı (saniye saniye)
@@ -77,19 +78,26 @@ export default function UserProfilePopover({
     localStorage.setItem("mini_theme", next);
     document.documentElement.classList.toggle("dark", on);
     onThemeUpdated?.(next);
-    toast.success(on ? "🌙 Karanlık mod açıldı" : "☀️ Aydınlık mod açıldı");
+    toast.success(on ? "Karanlık mod açıldı": "Aydınlık mod açıldı");
   };
 
-  const handleToggleNotif = (on: boolean) => {
-    setNotifEnabled(on);
-    localStorage.setItem("mini_notif_enabled", on ? "1" : "0");
-    toast.success(on ? "🔔 Bildirimler açıldı" : "🔕 Bildirimler kapatıldı");
+  const handleToggleNotif = async (on: boolean) => {
+    if (!on) {
+      disableNotifications();
+      setNotifEnabled(false);
+      toast("Bildirimler kapatıldı");
+      return;
+    }
+    const ok = await enableNotifications();
+    setNotifEnabled(ok);
+    if (ok) toast.success("Bildirimler açıldı");
+    else toast.error("Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.");
   };
 
   const handleToggleSound = (on: boolean) => {
     setSoundEnabled(on);
     localStorage.setItem("mini_sound_enabled", on ? "1" : "0");
-    toast.success(on ? "🔊 Sesler açıldı" : "🔇 Sesler kapatıldı");
+    toast.success(on ? "Sesler açıldı": "Sesler kapatıldı");
   };
 
   const handleClearHistory = () => {
@@ -97,13 +105,13 @@ export default function UserProfilePopover({
       k.startsWith("mini_ai_history") || k.startsWith("mini_ai_conv_")
     );
     keys.forEach(k => localStorage.removeItem(k));
-    toast.success("🗑️ Sohbet geçmişi temizlendi! Sayfa yenilenecek.");
+    toast.success("Sohbet geçmişi silindi");
     setTimeout(() => window.location.reload(), 800);
   };
 
   const handleClearMemory = () => {
     localStorage.removeItem(getMemoryKey(user));
-    toast.success("🧠 AI belleği temizlendi. Yapay zeka sizi artık hatırlamayacak.");
+    toast.success("AI belleği temizlendi. Yapay zeka sizi artık hatırlamayacak.");
   };
 
   const handleSaveProfile = () => {
@@ -119,7 +127,7 @@ export default function UserProfilePopover({
       document.body.style.pointerEvents = "";
       document.body.style.overflow = "";
     }, 150);
-    toast.success("✅ İsim güncellendi!");
+    toast.success("İsim güncellendi!");
   };
 
   return (

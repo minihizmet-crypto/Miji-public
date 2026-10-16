@@ -113,7 +113,7 @@ export const ProjectFileTree: React.FC<ProjectFileTreeProps> = ({
       onFilesUpdate(localFiles);
     }
     setIsSaved(true);
-    toast.success(`💾 ${activeFile?.path || "Dosya"} kaydedildi ve canlı önizleme güncellendi!`);
+    toast.success(`${activeFile?.path || "Dosya"} kaydedildi ve canlı önizleme güncellendi!`);
   };
 
   const handleAddNewFile = () => {
@@ -137,7 +137,7 @@ export const ProjectFileTree: React.FC<ProjectFileTreeProps> = ({
     setActivePath(path);
     setNewFileName("");
     setIsAddingFile(false);
-    toast.success(`📄 ${path} dosyası oluşturuldu!`);
+    toast.success(`${path} dosyası oluşturuldu!`);
   };
 
   const handleDeleteFile = (path: string) => {
@@ -152,7 +152,7 @@ export const ProjectFileTree: React.FC<ProjectFileTreeProps> = ({
       setActivePath(updated[0]?.path || "");
     }
     if (onFilesUpdate) onFilesUpdate(updated);
-    toast.info(`🗑️ ${path} silindi.`);
+    toast.info(`${path} silindi.`);
   };
 
   const handleCopy = () => {
@@ -165,7 +165,7 @@ export const ProjectFileTree: React.FC<ProjectFileTreeProps> = ({
 
   const handleDownloadZip = async () => {
     try {
-      toast.info("📦 Proje ZIP paketi hazırlanıyor...");
+      toast.info("Proje ZIP paketi hazırlanıyor...");
       const blob = await exportProjectToZip(localFiles, projectName, databaseQueries);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -175,7 +175,7 @@ export const ProjectFileTree: React.FC<ProjectFileTreeProps> = ({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success("✅ Proje ZIP olarak indirildi!");
+      toast.success("Proje ZIP olarak indirildi!");
     } catch (err: any) {
       toast.error(`İndirme başarısız: ${err.message}`);
     }

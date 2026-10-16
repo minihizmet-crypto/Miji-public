@@ -46,7 +46,7 @@ export const BoltWebContainerSandbox: React.FC<BoltWebContainerSandboxProps> = (
 
   const handleDownloadZip = async () => {
     try {
-      toast.info("📦 Proje ZIP paketi oluşturuluyor...");
+      toast.info("Proje ZIP paketi oluşturuluyor...");
       const blob = await exportProjectToZip(files, projectName, databaseQueries);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -54,7 +54,7 @@ export const BoltWebContainerSandbox: React.FC<BoltWebContainerSandboxProps> = (
       a.download = `${projectName.toLowerCase().replace(/\s+/g, "-")}.zip`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("✅ Proje başarıyla indirildi!");
+      toast.success("Proje başarıyla indirildi!");
     } catch (e) {
       toast.error("İndirme sırasında hata oluştu.");
     }

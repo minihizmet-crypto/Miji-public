@@ -45,9 +45,9 @@ export function AdminDialog({ open, onOpenChange }: AdminDialogProps) {
                 const h = await hashStr(pw);
                 if (h === ADMIN_HASH) {
                   setAdminAuthed(true);
-                  toast.success("✅ Admin girişi başarılı!");
+                  toast.success("Admin girişi başarılı!");
                 } else {
-                  toast.error("❌ Yanlış şifre!");
+                  toast.error("Yanlış şifre!");
                 }
               }}
             >
@@ -87,7 +87,7 @@ export function AdminDialog({ open, onOpenChange }: AdminDialogProps) {
                   const updated = [...existing, { code, plan: newCouponPlan }];
                   saveAdminCoupons(updated);
                   setAdminCouponList(updated);
-                  toast.success(`✅ Kupon oluşturuldu: ${code} → ${newCouponPlan.toUpperCase()} Plan`);
+                  toast.success(`Kupon oluşturuldu: ${code} → ${newCouponPlan.toUpperCase()} Plan`);
                   el.value = "";
                 }}
               >

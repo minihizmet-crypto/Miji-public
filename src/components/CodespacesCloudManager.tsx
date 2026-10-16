@@ -59,7 +59,7 @@ export const CodespacesCloudManager: React.FC<CodespacesCloudManagerProps> = ({
 
   const handleSyncBackup = async () => {
     setSyncing(true);
-    toast.loading("⚡ Proje GitHub reposuna yedekleniyor ve Codespaces sunucusuna bağlanıyor...");
+    toast.loading("Proje GitHub reposuna yedekleniyor ve Codespaces sunucusuna bağlanıyor...");
     try {
       const result = await syncProjectToGitHubCodespaces(projectName, files, databaseQueries);
       toast.dismiss();
