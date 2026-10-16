@@ -2,7 +2,7 @@ import { MINI_SYSTEM_PROMPT } from "./_system-prompt.js";
 import { timingSafeEqual } from "node:crypto";
 
 const SERVER_NAME = "mini-ai";
-const SERVER_VERSION = "0.1.0";
+const SERVER_VERSION = "0.2.0";
 const PROTOCOL_VERSIONS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_PROMPT_CHARS = 8000;
