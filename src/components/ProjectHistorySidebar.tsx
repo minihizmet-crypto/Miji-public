@@ -32,6 +32,7 @@ interface ProjectHistorySidebarProps {
   onOpenWorkspaceSettings: () => void;
   onOpenUserProfile: () => void;
   onOpenDownloads: () => void;
+  onOpenImages?: () => void;
   userAvatar?: string;
   userName?: string;
 }
@@ -46,6 +47,7 @@ export const ProjectHistorySidebar: React.FC<ProjectHistorySidebarProps> = ({
   onOpenWorkspaceSettings,
   onOpenUserProfile,
   onOpenDownloads,
+  onOpenImages,
   userAvatar = "/mini-avatar.png",
   userName = "Mini AI"
 }) => {
@@ -157,6 +159,7 @@ export const ProjectHistorySidebar: React.FC<ProjectHistorySidebarProps> = ({
               <span>Projelerim</span>
               <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
             </div>
+            {onOpenImages && <button onClick={(e) => { e.stopPropagation(); onOpenImages(); }} className="rounded-full bg-zinc-900 hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 px-3 py-1.5 text-xs font-bold text-white transition" title="Resimler">Resimler</button>}
             <button onClick={(e) => { e.stopPropagation(); onOpenDownloads(); }} className="rounded-full bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white transition" title="İndirme seçenekleri">İndir</button>
             <Dialog>
               <DialogTrigger asChild>

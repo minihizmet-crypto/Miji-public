@@ -17,6 +17,7 @@ import {
   Layers, Globe2, CreditCard, BookOpen, FolderTree, Database, Box,
   MoreVertical,
 } from "lucide-react";
+import { ImagesView } from "@/components/ImagesView";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
@@ -324,6 +325,7 @@ export default function Index() {
   const [welcomeDisclaimerOpen, setWelcomeDisclaimerOpen] = useState(false);
   const [featuresGuideOpen, setFeaturesGuideOpen] = useState(false);
   const [downloadScreenOpen, setDownloadScreenOpen] = useState(false);
+  const [imagesOpen, setImagesOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
@@ -2164,10 +2166,12 @@ export default function Index() {
         open={sidebarOpen}
         onToggle={toggleSidebar}
         historyList={historyList}
-        onSelectProject={(project) => loadFromHistory(project)}
-        onNewProject={() => resetAll()}
+        onSelectProject={(project) => { setImagesOpen(false); loadFromHistory(project); }}
+        onNewProject={() => { setImagesOpen(false); resetAll(); }}
         onDeleteProject={(id, e) => deleteProjectFromHistory(id, e)}
         onOpenDownloads={() => setDownloadScreenOpen(true)}
+        onOpenImages={() => setImagesOpen(true)}
+        imagesActive={imagesOpen}
         onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
         onOpenSettings={() => setSettingsModalOpen(true)}
         onOpenPricing={() => setPricingOpen(true)}
@@ -2536,6 +2540,14 @@ export default function Index() {
         </aside>
       </div>
 
+      {imagesOpen && (
+        <ImagesView
+          sidebarOpen={sidebarOpen}
+          onClose={() => setImagesOpen(false)}
+          onUpgrade={() => setPricingOpen(true)}
+        />
+      )}
+
       <Dialog open={kimiConfirmOpen} onOpenChange={setKimiConfirmOpen}>
         <DialogContent className="max-w-md border-stone-200 bg-white text-stone-900 shadow-2xl dark:border-stone-800 dark:bg-stone-950 dark:text-stone-100">
           <DialogHeader>
@@ -2576,6 +2588,10 @@ export default function Index() {
         onOpenDownloads={() => {
           setMenuOpen(false);
           setDownloadScreenOpen(true);
+        }}
+        onOpenImages={() => {
+          setMenuOpen(false);
+          setImagesOpen(true);
         }}
         onOpenWorkspaceSettings={() => {
           setMenuOpen(false);

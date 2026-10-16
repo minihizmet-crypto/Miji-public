@@ -47,6 +47,8 @@ interface DesktopSidebarProps {
   onNewProject: () => void;
   onDeleteProject: (id: string, e: React.MouseEvent) => void;
   onOpenDownloads: () => void;
+  onOpenImages: () => void;
+  imagesActive?: boolean;
   onOpenWorkspaceSettings: () => void;
   onOpenSettings: () => void;
   onOpenPricing: () => void;
@@ -75,6 +77,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onNewProject,
   onDeleteProject,
   onOpenDownloads,
+  onOpenImages,
+  imagesActive = false,
   onOpenWorkspaceSettings,
   onOpenSettings,
   onOpenPricing,
@@ -223,9 +227,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
       {/* Ana bölümler */}
       <nav className={`flex flex-col gap-0.5 ${open ? "px-2" : "items-center pt-1"}`}>
-        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active icon={<SquarePen className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active={!imagesActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Kitaplık")} label="Kitaplık" dim icon={<BookOpen className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={() => soon("Resimler")} label="Resimler" dim icon={<ImageIcon className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onOpenImages} label="Resimler" active={imagesActive} icon={<ImageIcon className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenWorkspaceSettings} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenDownloads} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />
