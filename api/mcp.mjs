@@ -107,6 +107,43 @@ async function callAgentTask(task, sandboxId) {
   return { ok: errors.length === 0, text: parts.join("\n\n").slice(0, 14000) };
 }
 
+
+async function callMiniSearch(query) {
+  const response = await fetch(deploymentOrigin() + "/api/mobile-search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ q: String(query).trim().slice(0, 200) }),
+    signal: AbortSignal.timeout(10000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) return { ok: false, text: "Mini web search returned HTTP " + response.status + "." };
+  return { ok: true, text: JSON.stringify(data, null, 2).slice(0, 10000) };
+}
+
+async function createImage(prompt, width, height) {
+  const response = await fetch(deploymentOrigin() + "/api/mobile-image", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: String(prompt).trim().slice(0, 1200), width, height }),
+    signal: AbortSignal.timeout(25000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) return { ok: false, text: "Image generation returned HTTP " + response.status + "." };
+  return { ok: true, text: JSON.stringify(data, null, 2).slice(0, 5000) };
+}
+
+async function imageStatus(jobId, prompt, width, height) {
+  const url = new URL(deploymentOrigin() + "/api/mobile-image");
+  url.searchParams.set("id", String(jobId).slice(0, 200));
+  if (prompt) url.searchParams.set("prompt", String(prompt).slice(0, 1200));
+  url.searchParams.set("width", String(width || 768));
+  url.searchParams.set("height", String(height || 768));
+  const response = await fetch(url, { method: "GET", signal: AbortSignal.timeout(25000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) return { ok: false, text: "Image status returned HTTP " + response.status + "." };
+  return { ok: true, text: JSON.stringify(data, null, 2).slice(0, 5000) };
+}
+
 function textResult(text, isError = false) {
   return {
     content: [{ type: "text", text: String(text) }],
@@ -153,6 +190,28 @@ function toolList() {
         additionalProperties: false
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }
+    },
+
+    {
+      name: "mini_web_search",
+      title: "Mini web search",
+      description: "Search the web with Mini's existing DuckDuckGo-backed search endpoint. Returns titles, URLs and snippets. Requires Authorization: Bearer MINI_MCP_AGENT_KEY.",
+      inputSchema: { type: "object", properties: { query: { type: "string", minLength: 1, maxLength: 200 } }, required: ["query"], additionalProperties: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
+    },
+    {
+      name: "mini_generate_image",
+      title: "Generate image with Mini",
+      description: "Start an image-generation job using Mini's existing image endpoint. Returns a job ID or result URL; generation may be asynchronous. Requires Authorization: Bearer MINI_MCP_AGENT_KEY.",
+      inputSchema: { type: "object", properties: { prompt: { type: "string", minLength: 1, maxLength: 1200 }, width: { type: "integer", minimum: 256, maximum: 1536, default: 768 }, height: { type: "integer", minimum: 256, maximum: 1536, default: 768 } }, required: ["prompt"], additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }
+    },
+    {
+      name: "mini_image_status",
+      title: "Check Mini image job",
+      description: "Check progress or result for a Mini image-generation job. Requires Authorization: Bearer MINI_MCP_AGENT_KEY.",
+      inputSchema: { type: "object", properties: { jobId: { type: "string", minLength: 1, maxLength: 200 }, prompt: { type: "string", maxLength: 1200 }, width: { type: "integer", minimum: 256, maximum: 1536, default: 768 }, height: { type: "integer", minimum: 256, maximum: 1536, default: 768 } }, required: ["jobId"], additionalProperties: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
     },
   ];
 }
@@ -283,7 +342,7 @@ export default async function handler(req, res) {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
-        instructions: "MiniAI provides chat/status and an authenticated autonomous-agent tool. Advanced tasks require the owner-configured MINI_MCP_AGENT_KEY bearer header. The agent operates in Mini remote sandbox, not the user local device.",
+        instructions: "MiniAI provides chat/status, authenticated autonomous-agent, web-search and image-generation tools. Advanced tools require the owner-configured MINI_MCP_AGENT_KEY bearer header. The agent operates in Mini remote sandbox, not the user local device.",
       },
     }, protocolVersion);
   }
@@ -316,7 +375,7 @@ export default async function handler(req, res) {
             polargrid: Boolean(String(process.env.POLARGRID_API_KEY || "").trim()),
             hcnsec: Boolean(String(process.env.HCN_SEC_API_KEY || "").trim()),
           },
-          tools: ["mini_status", "mini_chat", "mini_agent_task"],
+          tools: ["mini_status", "mini_chat", "mini_agent_task", "mini_web_search", "mini_generate_image", "mini_image_status"],
           limits: { callsPerMinutePerIp: RATE_LIMIT, promptCharacters: MAX_PROMPT_CHARS, agentTaskCharacters: MAX_AGENT_TASK_CHARS, advancedToolsRequireOwnerKey: true },
         }, null, 2)),
       });
@@ -337,6 +396,25 @@ export default async function handler(req, res) {
     if (name === "mini_agent_task") {
       if (typeof args.task !== "string" || !args.task.trim() || args.task.length > MAX_AGENT_TASK_CHARS) return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("task must contain 1–6000 characters.", true) });
       const result = await callAgentTask(args.task, args.sandboxId);
+      return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult(result.text, !result.ok) });
+    }
+    if (name === "mini_web_search") {
+      if (typeof args.query !== "string" || !args.query.trim()) return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("query is required.", true) });
+      const result = await callMiniSearch(args.query);
+      return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult(result.text, !result.ok) });
+    }
+    if (name === "mini_generate_image") {
+      if (typeof args.prompt !== "string" || !args.prompt.trim()) return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("prompt is required.", true) });
+      const width = Math.min(1536, Math.max(256, Number(args.width) || 768));
+      const height = Math.min(1536, Math.max(256, Number(args.height) || 768));
+      const result = await createImage(args.prompt, width, height);
+      return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult(result.text, !result.ok) });
+    }
+    if (name === "mini_image_status") {
+      if (typeof args.jobId !== "string" || !args.jobId.trim()) return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("jobId is required.", true) });
+      const width = Math.min(1536, Math.max(256, Number(args.width) || 768));
+      const height = Math.min(1536, Math.max(256, Number(args.height) || 768));
+      const result = await imageStatus(args.jobId, args.prompt, width, height);
       return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult(result.text, !result.ok) });
     }
     return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("Unknown MiniAI tool.", true) });
