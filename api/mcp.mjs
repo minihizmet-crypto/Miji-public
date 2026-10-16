@@ -6,7 +6,7 @@ const PROTOCOL_VERSIONS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_PROMPT_CHARS = 8000;
 const RATE_WINDOW_MS = 60_000;
-const RATE_LIMIT = 3
+const RATE_LIMIT = 3;
 const buckets = new Map();
 
 function sendJson(res, status, body, protocolVersion) {
