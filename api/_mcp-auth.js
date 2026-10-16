@@ -14,7 +14,7 @@ function asStringArray(value) {
 }
 
 function requiredEnv() {
-  const issuer = String(process.env.MCP_OAUTH_ISSUER || "").replace(/\/$/, "");
+  const issuer = String(process.env.MCP_OAUTH_ISSUER || "").trim();
   const jwksUrl = String(process.env.MCP_OAUTH_JWKS_URL || "");
   const audience = String(process.env.MCP_OAUTH_AUDIENCE || "");
   const requiredScope = String(process.env.MCP_OAUTH_REQUIRED_SCOPE || "mini.read");
@@ -95,7 +95,7 @@ export async function verifyMcpAccessToken(token) {
   if (!signatureValid) return { ok: false, reason: "invalid_token" };
 
   const now = Math.floor(Date.now() / 1000);
-  const issuer = String(claims?.iss || "").replace(/\/$/, "");
+  const issuer = String(claims?.iss || "");
   if (issuer !== config.issuer) return { ok: false, reason: "invalid_token" };
   if (!asStringArray(claims?.aud).includes(config.audience)) return { ok: false, reason: "invalid_token" };
   if (!Number.isFinite(Number(claims?.exp)) || Number(claims.exp) <= now - CLOCK_SKEW_SECONDS) {
@@ -110,7 +110,7 @@ export async function verifyMcpAccessToken(token) {
 
   const scopes = [
     ...String(claims?.scope || "").split(/\s+/),
-    ...(Array.isArray(claims?.scp) ? claims.scp.map(String) : []),
+    ...(Array.isArray(claims?.scp) ? claims.scp.map(String) : typeof claims?.scp === "string" ? claims.scp.split(/\s+/) : []),
   ].filter(Boolean);
   if (config.requiredScope && !scopes.includes(config.requiredScope)) {
     return { ok: false, reason: "insufficient_scope" };
