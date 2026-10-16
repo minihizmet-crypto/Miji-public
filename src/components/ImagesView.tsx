@@ -17,61 +17,69 @@ import { toast } from "sonner";
 
 /**
  * "Resimler" sayfası — Gemini'nin görüntü oluşturma ekranı gibi.
- * Üretim /api/image üzerinden Pollinations ile yapılır (gerçek çalışır).
+ * Üretim /api/image üzerinden ImagineDraw AI ile yapılır (anahtar yalnızca sunucuda).
  */
 
 type Ratio = { id: string; label: string; w: number; h: number };
 const RATIOS: Ratio[] = [
   { id: "1:1", label: "Kare", w: 1024, h: 1024 },
-  { id: "16:9", label: "Yatay geniş", w: 1344, h: 768 },
-  { id: "9:16", label: "Dikey", w: 768, h: 1344 },
-  { id: "4:3", label: "Yatay", w: 1152, h: 864 },
-  { id: "3:4", label: "Portre", w: 864, h: 1152 },
+  { id: "16:9", label: "Yatay geniş", w: 1024, h: 576 },
+  { id: "9:16", label: "Dikey", w: 576, h: 1024 },
+  { id: "3:2", label: "Yatay", w: 768, h: 512 },
+  { id: "3:4", label: "Portre", w: 768, h: 1024 },
 ];
 
-const TEMPLATES: { title: string; prompt: string; bg: string }[] = [
+const TEMPLATES: { id: string; title: string; prompt: string; bg: string }[] = [
   {
+    id: "oyun-makinasi",
     title: "Oyun Makinası",
     prompt:
       "Neon ışıklı bir atari salonunda, arcade makinelerinin önünde gülümseyen bir kişi, sinematik ışık, canlı renkler",
     bg: "linear-gradient(160deg,#1b1464 0%,#7b2ff7 45%,#ff4fa3 100%)",
   },
   {
+    id: "kil",
     title: "Kil",
     prompt:
       "Kil animasyon tarzında, yün kazaklı, gözlüklü bir karakter kitaplı bir odada kahve içiyor, sıcak ışık, el yapımı doku",
     bg: "linear-gradient(160deg,#6b4a3a 0%,#c98f6b 50%,#f0c9a4 100%)",
   },
   {
+    id: "on-sira",
     title: "Ön sıra",
     prompt:
       "Moda defilesinin ön sırasında oturan şık giyimli bir kişi, etrafta kamera flaşları, editoryal fotoğraf",
     bg: "linear-gradient(160deg,#0f0f12 0%,#3a3a44 55%,#8d8d9b 100%)",
   },
   {
+    id: "origami",
     title: "Origami",
     prompt:
       "Katlanmış kâğıttan yapılmış origami portre heykeli, keskin geometrik yüzeyler, yumuşak stüdyo ışığı",
     bg: "linear-gradient(160deg,#a86b00 0%,#f2b632 55%,#ffe08a 100%)",
   },
   {
+    id: "ahsap",
     title: "Ahşap",
     prompt:
       "Elle oyulmuş ahşap heykel, sakallı yaşlı bir denizci portresi, ayrıntılı doku, müze ışığı",
     bg: "linear-gradient(160deg,#3b2410 0%,#8a5a2b 55%,#c99a62 100%)",
   },
   {
+    id: "cizgi-roman",
     title: "Çizgi roman",
     prompt:
       "Çizgi roman kapağı tarzında, genç bir kahraman gece şehrinin çatısında, kalın çizgiler, canlı yarım ton dokusu",
     bg: "linear-gradient(160deg,#0b3d91 0%,#1f7ae0 50%,#f9d423 100%)",
   },
   {
+    id: "suluboya",
     title: "Suluboya",
     prompt: "Suluboya peyzaj, sisli dağlar ve göl, yumuşak pastel renkler, kâğıt dokusu",
     bg: "linear-gradient(160deg,#2a7f8f 0%,#7fc8c0 50%,#f4e3b1 100%)",
   },
 ];
+
 
 export interface ImagesViewProps {
   sidebarOpen: boolean;
@@ -131,12 +139,7 @@ export const ImagesView: React.FC<ImagesViewProps> = ({ sidebarOpen, onClose, on
       setError("");
       setPhase("generating");
       try {
-        const qs = new URLSearchParams({
-          prompt: clean,
-          width: String(r.w),
-          height: String(r.h),
-          seed: String(seed),
-        });
+        const qs = new URLSearchParams({ prompt: clean, ratio: r.id, seed: String(seed) });
         const res = await fetch(`/api/image?${qs.toString()}`, { signal: ctrl.signal });
         const type = res.headers.get("content-type") || "";
         if (!res.ok || !type.startsWith("image/")) {
@@ -212,21 +215,12 @@ export const ImagesView: React.FC<ImagesViewProps> = ({ sidebarOpen, onClose, on
         />
       </div>
       <div className="flex items-center gap-2 px-3 pb-3 pt-1">
-        <button
-          type="button"
-          title="Referans görsel"
-          aria-label="Referans görsel ekle"
-          onClick={() => toast.info("Referans görsel ekleme yakında geliyor")}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f]"
-        >
-          <Plus size={22} strokeWidth={1.6} />
-        </button>
         <span className="flex h-10 items-center gap-2 rounded-full bg-stone-100 px-3.5 text-[14px] font-medium text-stone-700 dark:bg-[#2b2c2f] dark:text-[#e8eaed]">
           <ImageIcon size={18} /> Resimler
         </span>
         <div className="flex-1" />
         <span className="hidden text-[14px] text-stone-500 dark:text-[#9aa0a6] sm:block">
-          <span className="text-stone-800 dark:text-[#e8eaed]">Mini</span> Flux
+          <span className="text-stone-800 dark:text-[#e8eaed]">Mini</span> Görsel
         </span>
         <button
           type="button"
@@ -362,7 +356,17 @@ export const ImagesView: React.FC<ImagesViewProps> = ({ sidebarOpen, onClose, on
                 style={{ background: t.bg }}
                 title={t.prompt}
               >
-                <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                <img
+                  src={`/templates/${t.id}.jpg`}
+                  alt=""
+                  loading="lazy"
+                  draggable={false}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                 <span className="absolute bottom-3 left-3.5 right-2 text-[15px] font-semibold leading-tight text-white drop-shadow">
                   {t.title}
                 </span>
