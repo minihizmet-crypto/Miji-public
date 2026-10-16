@@ -16,7 +16,7 @@ Set these in the `miniai` Vercel project for Preview first, then Production afte
 - `MCP_OAUTH_ISSUER`: exact HTTPS issuer URL from the OAuth authorization server. It must match the `iss` claim in access tokens.
 - `MCP_OAUTH_JWKS_URL`: HTTPS JSON Web Key Set URL for the issuer.
 - `MCP_OAUTH_AUDIENCE`: exact audience/resource identifier that the authorization server places in access tokens.
-- `MCP_OAUTH_REQUIRED_SCOPE`: scope required for both tools; default is `mini.read`.
+- `MCP_OAUTH_REQUIRED_SCOPE`: scope required for both tools; default is `mini.use`.
 - `MCP_RESOURCE_URL`: optional canonical MCP resource URL; default `https://miniai-eta.vercel.app/api/mcp`.
 - `MCP_RESOURCE_METADATA_URL`: optional URL of the protected-resource metadata document; default `https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`.
 
@@ -29,7 +29,7 @@ The authorization server must support an OAuth flow compatible with ChatGPT cust
 - `iss` matching `MCP_OAUTH_ISSUER`
 - `aud` containing `MCP_OAUTH_AUDIENCE`
 - `exp` and `sub`
-- the configured scope (default `mini.read`) in `scope` or `scp`
+- the configured scope (default `mini.use`) in `scope` or `scp`
 
 The provider's JWKS URL must contain the corresponding public signing key. Opaque tokens, HS256 tokens, and providers that do not issue the required audience/scope are not supported by this initial verifier. OpenAI recommends using an established identity provider rather than implementing an authorization server from scratch. Auth0 has an official MCP authorization guide: https://github.com/auth0-lab/auth0-mcp-server. Follow the provider-specific setup instructions and allowlist the exact ChatGPT redirect URI shown in ChatGPT when creating the connection.
 
