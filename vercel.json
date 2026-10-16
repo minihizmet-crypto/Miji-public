@@ -2,9 +2,11 @@
   "functions": {
     "api/agent.mjs": { "maxDuration": 60 },
     "api/chat.js": { "maxDuration": 60 },
-    "api/mobile-chat.js": { "maxDuration": 60 }
+    "api/mobile-chat.js": { "maxDuration": 60 },
+    "api/mcp.mjs": { "maxDuration": 60 }
   },
   "routes": [
+    { "src": "^/\\.well-known/oauth-protected-resource$", "dest": "/api/mcp-resource-metadata" },
     { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "/index.html" }
   ]
