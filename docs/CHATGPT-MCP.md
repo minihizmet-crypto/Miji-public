@@ -1,0 +1,66 @@
+# MiniAI ↔ ChatGPT MCP (OAuth)
+
+This branch adds a small, OAuth-protected MCP endpoint to the existing Vercel app. It does not change the MiniAI web UI or the existing chat API.
+
+## Tools in this first version
+
+- `mini_status`: reports service health and whether provider keys are configured. It never returns key values.
+- `mini_chat`: sends a text prompt to the same primary/fallback provider family used by MiniAI's default chat profile. Calls may consume the configured provider quota.
+
+There is deliberately no shell, arbitrary URL fetch, file-write, Git write, or deployment tool in this first version. Those should only be added after the OAuth flow and per-user authorization have been verified.
+
+## Required Vercel environment variables
+
+Set these in the `miniai` Vercel project for Preview first, then Production after testing:
+
+- `MCP_OAUTH_ISSUER`: exact HTTPS issuer URL from the OAuth authorization server. It must match the `iss` claim in access tokens.
+- `MCP_OAUTH_JWKS_URL`: HTTPS JSON Web Key Set URL for the issuer.
+- `MCP_OAUTH_AUDIENCE`: exact audience/resource identifier that the authorization server places in access tokens.
+- `MCP_OAUTH_REQUIRED_SCOPE`: scope required for both tools; default is `mini.read`.
+- `MCP_RESOURCE_URL`: optional canonical MCP resource URL; default `https://miniai-eta.vercel.app/api/mcp`.
+- `MCP_RESOURCE_METADATA_URL`: optional URL of the protected-resource metadata document; default `https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`.
+
+Existing `POLARGRID_API_KEY` and/or `HCN_SEC_API_KEY` environment variables are reused by `mini_chat`. Do not put provider keys in frontend variables or commit them to Git.
+
+### OAuth provider requirements
+
+The authorization server must support an OAuth flow compatible with ChatGPT custom MCP connections, expose authorization-server metadata, and issue RS256-signed JWT access tokens with:
+
+- `iss` matching `MCP_OAUTH_ISSUER`
+- `aud` containing `MCP_OAUTH_AUDIENCE`
+- `exp` and `sub`
+- the configured scope (default `mini.read`) in `scope` or `scp`
+
+The provider's JWKS URL must contain the corresponding public signing key. Opaque tokens, HS256 tokens, and providers that do not issue the required audience/scope are not supported by this initial verifier. The provider must also support the client registration/metadata approach that the ChatGPT connection UI uses, or be configured with the required ChatGPT callback URL.
+
+This repository does not currently contain an OAuth authorization server. The environment variables above configure MiniAI as the OAuth-protected **resource server**; they do not create the authorization server for you. Do not attempt the ChatGPT connection until an OAuth provider is selected and configured.
+
+## Endpoints
+
+- MCP: `POST https://miniai-eta.vercel.app/api/mcp`
+- OAuth protected-resource metadata: `GET https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`
+
+The metadata endpoint returns HTTP 503 until the OAuth variables are configured. The MCP endpoint also fails closed with HTTP 503 until configured.
+
+## Connect in ChatGPT
+
+1. Use ChatGPT on the web. Custom MCP connections are not available in the ChatGPT mobile app.
+2. Open the custom MCP server / app creation flow available to your plan and workspace.
+3. Use the MCP endpoint above and select OAuth.
+4. Complete the provider authorization, scan tools, and test `mini_status` first.
+5. Test `mini_chat` with a harmless prompt and check the provider's quota dashboard.
+6. Only after that should additional tools be considered.
+
+## Plan availability
+
+OpenAI's current docs state that custom MCP apps with full write/modify support are available on ChatGPT Business and Enterprise/Edu. Pro users can connect custom MCP servers with read/fetch permissions. Feature availability and UI vary by plan/workspace; this repository cannot enable account permissions.
+
+## Security notes
+
+- Only RS256 JWTs with a matching issuer, audience, expiry, subject, and scope are accepted.
+- Tool calls are rate-limited to 10 per minute per authenticated subject per serverless instance.
+- Prompts are capped at 8,000 characters; request bodies are capped at 16 KiB.
+- Provider errors and credentials are not returned to ChatGPT.
+- Vercel serverless in-memory rate limiting is per instance, not a global quota. Configure provider-side spend/rate limits too.
+- The endpoint does not expose shell commands, local Termux, arbitrary web browsing, file modification, or Git writes.
+- Run the OAuth provider's own security review and test with a non-production/Preview deployment before enabling Production.
