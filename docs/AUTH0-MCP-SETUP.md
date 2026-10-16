@@ -9,26 +9,31 @@ This is the concrete identity-provider setup for the MiniAI MCP endpoint. It req
 3. Identifier (this becomes the exact audience): use `https://miniai-eta.vercel.app/api/mcp`.
 4. Choose RS256 signing.
 5. In the API Permissions tab, add the permission/scope `mini.use`.
-6. Enable the API's access-token permissions for the user/application used by the MCP connection.
+6. In the API settings, enable RBAC and "Add Permissions in the Access Token" if those options are available.
+7. Configure the API's default permissions for third-party applications so dynamically registered MCP clients can receive `mini.use`. Auth0 DCR clients are separate third-party applications and otherwise may receive no API grants.
 
 ## 2. Enable ChatGPT-compatible OAuth client discovery
 
+**Important:** the SPA client ID `EXq4H1yh3f815R3POiePKIdUVjtfDSBW` and its website callback URL are not automatically the OAuth client for ChatGPT/Claude. An MCP client uses its own registered client identity (typically Auth0 DCR, with a `tpc_` client ID). Do not add the MiniAI website URL as the MCP client's callback unless the MCP client explicitly gives you that exact redirect URI. The website's Allowed Callback/Logout/Web Origin settings are for the MiniAI browser app, not for the MCP client's redirect.
+
 1. In Auth0 Dashboard, open Tenant Settings → Advanced.
-2. Enable Dynamic Client Registration if using DCR, or configure the Auth0 MCP/CIMD support documented by Auth0 for the tenant.
+2. Enable Dynamic Client Registration (DCR) if the client will register dynamically. In Auth0's DCR flow, the client supplies its own exact `redirect_uris`; Auth0 returns a separate third-party client ID. Alternatively configure a client-ID metadata document (CIMD) flow if the MCP client and tenant support it.
 3. Enable the Resource Parameter Compatibility Profile if the ChatGPT authorization request sends the MCP `resource` parameter and Auth0 otherwise ignores it.
-4. Ensure authorization-code with PKCE (S256) and refresh tokens are supported. Configure refresh/offline access so ChatGPT can renew the connection after token expiry.
+4. Ensure authorization-code with PKCE (S256) and refresh tokens are supported. If your tenant/API requires offline access, configure refresh/offline access so the MCP client can renew the connection after token expiry.
 5. If the chosen Auth0 setup requires explicit callback URLs, add the exact redirect URI shown by ChatGPT when configuring the connection. Do not guess a callback URL.
 
 Auth0 tenant and API settings vary; verify the discovery metadata before connecting. The issuer in access tokens must exactly match the issuer URL returned by Auth0 discovery.
 
 ## 3. Configure Vercel environment variables
 
+Use the tenant's discovery document as the source of truth; do not guess issuer or JWKS values. The domain for this tenant is `dev-57nq45ta3robs33n.us.auth0.com`, so open `https://dev-57nq45ta3robs33n.us.auth0.com/.well-known/openid-configuration` and copy its exact `issuer` and `jwks_uri` values.
+
 In Vercel → project `miniai` → Settings → Environment Variables, first add these to **Preview only**:
 
 - `MCP_OAUTH_ISSUER`: the exact `issuer` value from `https://YOUR_AUTH0_DOMAIN/.well-known/openid-configuration` (including its trailing slash if present).
 - `MCP_OAUTH_JWKS_URL`: the `jwks_uri` from that same discovery document.
 - `MCP_OAUTH_AUDIENCE`: exactly `https://miniai-eta.vercel.app/api/mcp` if that is the API identifier you created.
-- `MCP_OAUTH_REQUIRED_SCOPE`: `mini.use`.
+- `MCP_OAUTH_REQUIRED_SCOPE`: `mini.use` (the required permission).
 - `MCP_RESOURCE_URL`: `https://miniai-eta.vercel.app/api/mcp`.
 - `MCP_RESOURCE_METADATA_URL`: `https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`.
 
@@ -64,5 +69,6 @@ This is available only if the account/workspace permits custom MCP connections.
 
 - The current MCP tools are read-only relative to the MiniAI infrastructure. `mini_chat` generates a model response and may consume provider quota.
 - No shell execution, arbitrary browsing, file edits, GitHub writes, or deployments are exposed.
-- OAuth issuer, audience, JWKS, refresh behavior, and the ChatGPT connection cannot be validated until an operator creates/configures the Auth0 tenant and sets the Vercel variables.
+- OAuth issuer, audience, JWKS, refresh behavior, and the ChatGPT connection cannot be validated until the Vercel variables are set and a real MCP client completes the OAuth flow.
+- The MiniAI site's SPA callback URL is not a substitute for the callback URI supplied by ChatGPT or Claude.
 - ChatGPT's current documentation says full custom MCP connections are available on Business and Enterprise/Edu workspaces; Pro has read/fetch permissions, and the Free plan may not offer this connection flow. Confirm the current account UI before expecting installation.
