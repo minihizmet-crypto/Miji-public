@@ -28,15 +28,20 @@ function bearerToken(req) {
   return match ? match[1].trim() : "";
 }
 
-function authChallenge(res, reason = "invalid_token") {
+function authRequiredResult(id, reason = "invalid_token") {
   const resourceMetadataUrl = String(
     process.env.MCP_RESOURCE_METADATA_URL || "https://miniai-eta.vercel.app/.well-known/oauth-protected-resource",
   );
-  res.setHeader(
-    "WWW-Authenticate",
-    'Bearer resource_metadata="' + resourceMetadataUrl + '", error="' + reason + '"',
-  );
-  return sendJson(res, 401, { error: "unauthorized", message: "Connect MiniAI using OAuth to continue." });
+  const challenge = 'Bearer resource_metadata="' + resourceMetadataUrl + '", error="' + reason + '", error_description="Connect MiniAI with OAuth to continue"';
+  return {
+    jsonrpc: "2.0",
+    id,
+    result: {
+      isError: true,
+      content: [{ type: "text", text: "Authentication required. Connect MiniAI with OAuth and try again." }],
+      _meta: { "mcp/www_authenticate": [challenge] },
+    },
+  };
 }
 
 function rateAllowed(subject) {
@@ -72,7 +77,7 @@ function toolList() {
       description: "Read the MiniAI MCP service status and report whether its configured model providers are available. Does not expose credentials.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-      _meta: { securitySchemes: security },
+      securitySchemes: security,
     },
     {
       name: "mini_chat",
@@ -88,7 +93,7 @@ function toolList() {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-      _meta: { securitySchemes: security },
+      securitySchemes: security,
     },
   ];
 }
@@ -101,13 +106,11 @@ async function askMini(prompt, requestedProfile) {
 
   const candidates = [
     {
-      name: "polargrid",
       endpoint: "https://api.polargrid.ai/v1/chat/completions",
       key: String(process.env.POLARGRID_API_KEY || "").trim(),
       model: "qwen-3.8-27b",
     },
     {
-      name: "hcnsec",
       endpoint: "https://api.hcnsec.cn/v1/chat/completions",
       key: String(process.env.HCN_SEC_API_KEY || "").trim(),
       model: "glm-5.3",
@@ -118,7 +121,7 @@ async function askMini(prompt, requestedProfile) {
     return { ok: false, message: "MiniAI model providers are not configured on the server." };
   }
 
-  // The current web chat uses the same provider priority for its default fast/pro profiles.
+  // Matches the current MiniAI default provider priority without exposing provider keys.
   let lastStatus = 0;
   for (const candidate of candidates) {
     try {
@@ -161,11 +164,20 @@ async function askMini(prompt, requestedProfile) {
 
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") {
-    res.setHeader("Allow", "POST, OPTIONS");
+    res.setHeader("Allow", "GET, POST, OPTIONS");
     return res.status(204).end();
   }
+  if (req.method === "GET") {
+    res.setHeader("Allow", "GET, POST, OPTIONS");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json({
+      service: "MiniAI MCP",
+      protocol: "MCP Streamable HTTP",
+      status: getMcpOAuthConfig() ? "configured" : "oauth_not_configured",
+    });
+  }
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST, OPTIONS");
+    res.setHeader("Allow", "GET, POST, OPTIONS");
     return res.status(405).json({ error: "method_not_allowed" });
   }
 
@@ -180,27 +192,15 @@ export default async function handler(req, res) {
   const contentLength = Number(req.headers?.["content-length"] || 0);
   if (contentLength > MAX_BODY_BYTES) return res.status(413).json({ error: "request_too_large" });
 
-  const token = bearerToken(req);
-  if (!token) return authChallenge(res, "invalid_token");
-
-  const auth = await verifyMcpAccessToken(token);
-  if (!auth.ok) {
-    if (auth.reason === "oauth_not_configured") return res.status(503).json({ error: "oauth_not_configured" });
-    if (auth.reason === "auth_service_unavailable") return res.status(503).json({ error: "auth_service_unavailable" });
-    return authChallenge(res, auth.reason === "insufficient_scope" ? "insufficient_scope" : "invalid_token");
-  }
-
-  if (!rateAllowed(auth.subject)) {
-    res.setHeader("Retry-After", "60");
-    return sendJson(res, 429, { error: "rate_limited", message: "MiniAI MCP allows 10 calls per minute per connected user." });
-  }
-
   let body = req.body;
   if (typeof body === "string") {
     try { body = JSON.parse(body); } catch { return sendJson(res, 400, rpcError(null, -32700, "Parse error")); }
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return sendJson(res, 400, rpcError(null, -32600, "Invalid Request"));
+  }
+  if (Buffer.byteLength(JSON.stringify(body), "utf8") > MAX_BODY_BYTES) {
+    return sendJson(res, 413, rpcError(body.id ?? null, -32600, "Request too large"));
   }
 
   const id = Object.prototype.hasOwnProperty.call(body, "id") ? body.id : null;
@@ -228,15 +228,24 @@ export default async function handler(req, res) {
     }, protocolVersion);
   }
 
-  if (method === "ping") {
-    return sendJson(res, 200, { jsonrpc: "2.0", id, result: {} });
-  }
-
-  if (method === "tools/list") {
-    return sendJson(res, 200, { jsonrpc: "2.0", id, result: { tools: toolList() } });
-  }
+  if (method === "ping") return sendJson(res, 200, { jsonrpc: "2.0", id, result: {} });
+  if (method === "tools/list") return sendJson(res, 200, { jsonrpc: "2.0", id, result: { tools: toolList() } });
 
   if (method === "tools/call") {
+    const token = bearerToken(req);
+    if (!token) return sendJson(res, 200, authRequiredResult(id, "invalid_token"));
+    const auth = await verifyMcpAccessToken(token);
+    if (!auth.ok) {
+      if (auth.reason === "auth_service_unavailable") {
+        return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("MiniAI authentication service is temporarily unavailable.", true) });
+      }
+      return sendJson(res, 200, authRequiredResult(id, auth.reason === "insufficient_scope" ? "insufficient_scope" : "invalid_token"));
+    }
+    if (!rateAllowed(auth.subject)) {
+      res.setHeader("Retry-After", "60");
+      return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("MiniAI MCP allows 10 calls per minute per connected user. Try again shortly.", true) });
+    }
+
     const name = String(params.name || "");
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
 
