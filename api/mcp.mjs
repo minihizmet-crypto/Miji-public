@@ -28,20 +28,22 @@ function bearerToken(req) {
   return match ? match[1].trim() : "";
 }
 
-function authRequiredResult(id, reason = "invalid_token") {
+function sendAuthChallenge(res, status, reason, description, scope) {
   const resourceMetadataUrl = String(
     process.env.MCP_RESOURCE_METADATA_URL || "https://miniai-eta.vercel.app/.well-known/oauth-protected-resource",
   );
-  const challenge = 'Bearer resource_metadata="' + resourceMetadataUrl + '", error="' + reason + '", error_description="Connect MiniAI with OAuth to continue"';
-  return {
-    jsonrpc: "2.0",
-    id,
-    result: {
-      isError: true,
-      content: [{ type: "text", text: "Authentication required. Connect MiniAI with OAuth and try again." }],
-      _meta: { "mcp/www_authenticate": [challenge] },
-    },
-  };
+  const params = [
+    'resource_metadata="' + resourceMetadataUrl + '"',
+    ...(reason ? ['error="' + reason + '"'] : []),
+    ...(description ? ['error_description="' + description.replace(/["\\\\]/g, "") + '"'] : []),
+    ...(scope ? ['scope="' + scope + '"'] : []),
+  ];
+  res.setHeader("WWW-Authenticate", "Bearer " + params.join(", "));
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(status).json({
+    error: reason || "unauthorized",
+    message: description || "Connect MiniAI using OAuth, then retry the request.",
+  });
 }
 
 function rateAllowed(subject) {
@@ -185,7 +187,7 @@ export default async function handler(req, res) {
   if (!config) {
     return res.status(503).json({
       error: "oauth_not_configured",
-      message: "Configure the MCP OAuth environment variables before connecting ChatGPT.",
+      message: "Configure the MCP OAuth environment variables before connecting an MCP client.",
     });
   }
 
@@ -206,6 +208,24 @@ export default async function handler(req, res) {
   const id = Object.prototype.hasOwnProperty.call(body, "id") ? body.id : null;
   const method = String(body.method || "");
   const params = body.params && typeof body.params === "object" ? body.params : {};
+
+  // MCP HTTP authorization uses a real HTTP 401 challenge so clients can discover
+  // the protected-resource metadata and start the OAuth authorization-code + PKCE flow.
+  const token = bearerToken(req);
+  if (!token) {
+    return sendAuthChallenge(res, 401, "invalid_token", "A Bearer access token is required.", config.requiredScope);
+  }
+  const auth = await verifyMcpAccessToken(token);
+  if (!auth.ok) {
+    if (auth.reason === "auth_service_unavailable") {
+      res.setHeader("Retry-After", "5");
+      return res.status(503).json({ error: "auth_service_unavailable", message: "MiniAI authentication service is temporarily unavailable." });
+    }
+    if (auth.reason === "insufficient_scope") {
+      return sendAuthChallenge(res, 403, "insufficient_scope", "The access token lacks the required scope.", config.requiredScope);
+    }
+    return sendAuthChallenge(res, 401, "invalid_token", "The access token is invalid or expired.", config.requiredScope);
+  }
 
   if (method === "notifications/initialized" || method.startsWith("notifications/")) {
     res.statusCode = 202;
@@ -232,15 +252,6 @@ export default async function handler(req, res) {
   if (method === "tools/list") return sendJson(res, 200, { jsonrpc: "2.0", id, result: { tools: toolList() } });
 
   if (method === "tools/call") {
-    const token = bearerToken(req);
-    if (!token) return sendJson(res, 200, authRequiredResult(id, "invalid_token"));
-    const auth = await verifyMcpAccessToken(token);
-    if (!auth.ok) {
-      if (auth.reason === "auth_service_unavailable") {
-        return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("MiniAI authentication service is temporarily unavailable.", true) });
-      }
-      return sendJson(res, 200, authRequiredResult(id, auth.reason === "insufficient_scope" ? "insufficient_scope" : "invalid_token"));
-    }
     if (!rateAllowed(auth.subject)) {
       res.setHeader("Retry-After", "60");
       return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("MiniAI MCP allows 10 calls per minute per connected user. Try again shortly.", true) });
