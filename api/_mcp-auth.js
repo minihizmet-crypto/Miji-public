@@ -14,9 +14,11 @@ function asStringArray(value) {
 }
 
 function requiredEnv() {
-  const issuer = String(process.env.MCP_OAUTH_ISSUER || "").trim();
-  const jwksUrl = String(process.env.MCP_OAUTH_JWKS_URL || "");
-  const audience = String(process.env.MCP_OAUTH_AUDIENCE || "");
+  // Public Auth0 resource-server settings have safe defaults for this deployment.
+  // Environment variables can override them for a different Auth0 tenant/API.
+  const issuer = String(process.env.MCP_OAUTH_ISSUER || "https://dev-57nq45ta3robs33n.us.auth0.com/").trim();
+  const jwksUrl = String(process.env.MCP_OAUTH_JWKS_URL || "https://dev-57nq45ta3robs33n.us.auth0.com/.well-known/jwks.json");
+  const audience = String(process.env.MCP_OAUTH_AUDIENCE || "https://miniai-eta.vercel.app/api/mcp");
   const requiredScope = String(process.env.MCP_OAUTH_REQUIRED_SCOPE || "mini.use");
   if (!issuer || !jwksUrl || !audience) return null;
   try {
