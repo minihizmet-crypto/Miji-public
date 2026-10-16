@@ -9,6 +9,10 @@ This branch adds a small, OAuth-protected MCP endpoint to the existing Vercel ap
 
 There is deliberately no shell, arbitrary URL fetch, file-write, Git write, or deployment tool in this first version. Those should only be added after the OAuth flow and per-user authorization have been verified.
 
+## Auth0 setup note
+
+The Auth0 SPA application used by the MiniAI website is separate from the OAuth client used by ChatGPT/Claude. MCP clients must register using a supported mechanism such as Auth0 Dynamic Client Registration (DCR) or Client ID Metadata Documents (CIMD). Do not use the website origin as the MCP callback unless the MCP client explicitly supplies that exact redirect URI. For DCR, configure default API permissions so third-party clients can receive the `mini.use` scope, and enable Auth0's Resource Parameter Compatibility Profile when required for the MCP `resource` parameter.
+
 ## Required Vercel environment variables
 
 Set these in the `miniai` Vercel project for Preview first, then Production after testing:
@@ -40,7 +44,7 @@ This repository does not currently contain an OAuth authorization server. The en
 - MCP: `POST https://miniai-eta.vercel.app/api/mcp`
 - OAuth protected-resource metadata: `GET https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`
 
-The metadata endpoint returns HTTP 503 until the OAuth variables are configured. The MCP endpoint also fails closed with HTTP 503 until configured.
+The metadata endpoint returns HTTP 503 until the OAuth variables are configured. The MCP endpoint also fails closed with HTTP 503 until configured. Once configured, unauthenticated POST requests receive a real HTTP 401 `WWW-Authenticate` challenge pointing to the protected-resource metadata endpoint, which lets compatible MCP clients start OAuth discovery. Invalid/expired tokens receive HTTP 401; tokens missing the required scope receive HTTP 403.
 
 ## Connect in ChatGPT
 
