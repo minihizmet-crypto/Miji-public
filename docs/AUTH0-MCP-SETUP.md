@@ -26,18 +26,18 @@ Auth0 tenant and API settings vary; verify the discovery metadata before connect
 
 ## 3. Configure Vercel environment variables
 
-Use the tenant's discovery document as the source of truth; do not guess issuer or JWKS values. The domain for this tenant is `dev-57nq45ta3robs33n.us.auth0.com`, so open `https://dev-57nq45ta3robs33n.us.auth0.com/.well-known/openid-configuration` and copy its exact `issuer` and `jwks_uri` values.
+The code now has public defaults for this tenant's issuer, JWKS URL, audience, and required scope, so these variables are not required just to initialize the MCP endpoint. The defaults are:
 
-In Vercel → project `miniai` → Settings → Environment Variables, first add these to **Preview only**:
+- `MCP_OAUTH_ISSUER`: `https://dev-57nq45ta3robs33n.us.auth0.com/`
+- `MCP_OAUTH_JWKS_URL`: `https://dev-57nq45ta3robs33n.us.auth0.com/.well-known/jwks.json`
+- `MCP_OAUTH_AUDIENCE`: `https://miniai-eta.vercel.app/api/mcp`
+- `MCP_OAUTH_REQUIRED_SCOPE`: `mini.use`
+- `MCP_RESOURCE_URL`: `https://miniai-eta.vercel.app/api/mcp`
+- `MCP_RESOURCE_METADATA_URL`: `https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`
 
-- `MCP_OAUTH_ISSUER`: the exact `issuer` value from `https://YOUR_AUTH0_DOMAIN/.well-known/openid-configuration` (including its trailing slash if present).
-- `MCP_OAUTH_JWKS_URL`: the `jwks_uri` from that same discovery document.
-- `MCP_OAUTH_AUDIENCE`: exactly `https://miniai-eta.vercel.app/api/mcp` if that is the API identifier you created.
-- `MCP_OAUTH_REQUIRED_SCOPE`: `mini.use` (the required permission).
-- `MCP_RESOURCE_URL`: `https://miniai-eta.vercel.app/api/mcp`.
-- `MCP_RESOURCE_METADATA_URL`: `https://miniai-eta.vercel.app/.well-known/oauth-protected-resource`.
+The first two values follow Auth0's standard issuer/JWKS URL format, but the discovery document remains the source of truth: `https://dev-57nq45ta3robs33n.us.auth0.com/.well-known/openid-configuration`. Set environment variables only if the discovery document or your Auth0 API uses different values. Keep provider API keys server-side.
 
-Replace `YOUR_AUTH0_DOMAIN` with the actual tenant domain. Do not use these literal placeholder values as production settings. Keep provider API keys server-side. After Preview tests pass, mirror the correct values into Production and redeploy.
+Important: the Auth0 API itself must still exist with identifier `https://miniai-eta.vercel.app/api/mcp` and permission `mini.use`, and the tenant must allow a compatible MCP OAuth client-registration flow (DCR or CIMD). These are Auth0 dashboard settings; code defaults cannot create them automatically.
 
 ## 4. Validate discovery before connecting ChatGPT
 
