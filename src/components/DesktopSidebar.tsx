@@ -51,6 +51,8 @@ interface DesktopSidebarProps {
   onOpenImages: () => void;
   imagesActive?: boolean;
   onOpenCode: () => void;
+  onOpenMinis: () => void;
+  minisActive?: boolean;
   codeActive?: boolean;
   onOpenWorkspaceSettings: () => void;
   onOpenSettings: () => void;
@@ -83,6 +85,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onOpenImages,
   imagesActive = false,
   onOpenCode,
+  onOpenMinis,
+  minisActive = false,
   codeActive = false,
   onOpenWorkspaceSettings,
   onOpenSettings,
@@ -232,10 +236,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
       {/* Ana bölümler */}
       <nav className={`flex flex-col gap-0.5 ${open ? "px-2" : "items-center pt-1"}`}>
-        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active={!imagesActive && !codeActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active={!imagesActive && !codeActive && !minisActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Kitaplık")} label="Kitaplık" dim icon={<BookOpen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenImages} label="Resimler" active={imagesActive} icon={<ImageIcon className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenCode} label="Code" active={codeActive} icon={<Terminal className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={onOpenMinis} label="Mini'ler" active={minisActive} icon={<UserRound className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenWorkspaceSettings} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={onOpenDownloads} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />
@@ -333,7 +338,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             <MenuLabel>Tercihler</MenuLabel>
             <MenuItem icon={<Sparkles />} label="Kişisel Zeka" soon onClick={() => soon("Kişisel Zeka")} />
             <MenuItem icon={<SlidersHorizontal />} label="Beceriler" soon onClick={() => soon("Beceriler")} />
-            <MenuItem icon={<UserRound />} label="Mini'ler" soon onClick={() => soon("Mini'ler")} />
+            <MenuItem icon={<UserRound />} label="Mini'ler" onClick={run(onOpenMinis)} />
             <MenuItem
               icon={<Palette />}
               label="Tema"
