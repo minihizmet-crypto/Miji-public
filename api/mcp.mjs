@@ -69,7 +69,7 @@ function textResult(text, isError = false) {
 }
 
 function toolList() {
-  const security = [{ type: "oauth2", scopes: [String(process.env.MCP_OAUTH_REQUIRED_SCOPE || "mini.read")] }];
+  const security = [{ type: "oauth2", scopes: [String(process.env.MCP_OAUTH_REQUIRED_SCOPE || "mini.use")] }];
   return [
     {
       name: "mini_status",
