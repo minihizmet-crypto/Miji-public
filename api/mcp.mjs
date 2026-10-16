@@ -358,7 +358,8 @@ export default async function handler(req, res) {
 
     const name = String(params.name || "");
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
-    if (name === "mini_agent_task" && !hasAgentKey(req)) {
+    const advancedTools = new Set(["mini_agent_task", "mini_web_search", "mini_generate_image", "mini_image_status"]);
+    if (advancedTools.has(name) && !hasAgentKey(req)) {
       return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("This tool requires the owner-configured MINI_MCP_AGENT_KEY as an Authorization: Bearer header. No OAuth login is needed.", true) });
     }
 
