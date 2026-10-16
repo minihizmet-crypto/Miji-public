@@ -1,10 +1,12 @@
 import { MINI_SYSTEM_PROMPT } from "./_system-prompt.js";
+import { timingSafeEqual } from "node:crypto";
 
 const SERVER_NAME = "mini-ai";
 const SERVER_VERSION = "0.1.0";
 const PROTOCOL_VERSIONS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_PROMPT_CHARS = 8000;
+const MAX_AGENT_TASK_CHARS = 6000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 3;
 const buckets = new Map();
@@ -46,6 +48,65 @@ function rateAllowed(subject) {
   return true;
 }
 
+
+function hasAgentKey(req) {
+  const expected = String(process.env.MINI_MCP_AGENT_KEY || "").trim();
+  const auth = String(req.headers?.authorization || "");
+  const supplied = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function deploymentOrigin() {
+  const host = String(process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || "miniai-eta.vercel.app").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  return "https://" + host;
+}
+
+async function callAgentTask(task, sandboxId) {
+  const payload = { prompt: task, autoApprove: true, profile: "mcp:claude" };
+  if (typeof sandboxId === "string" && sandboxId.trim()) payload.sandboxId = sandboxId.trim().slice(0, 200);
+  let response;
+  try {
+    response = await fetch(deploymentOrigin() + "/api/agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(52000)
+    });
+  } catch (error) {
+    return { ok: false, text: error?.name === "TimeoutError" ? "Mini agent timed out after 52 seconds. Split the task into smaller steps and retry." : "Mini agent endpoint could not be reached." };
+  }
+  if (!response.ok) return { ok: false, text: "Mini agent returned HTTP " + response.status + "." };
+  const raw = await response.text();
+  const events = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.startsWith("data:")) continue;
+    try { events.push(JSON.parse(line.slice(5).trim())); } catch {}
+  }
+  let sandbox = "";
+  let finalText = "";
+  let finalUrl = "";
+  const errors = [];
+  for (const event of events) {
+    const data = event?.data;
+    if (event?.type === "sandbox" && data?.id) sandbox = String(data.id);
+    if (event?.type === "url") finalUrl = String(data?.url || event?.url || "");
+    if (event?.type === "response") finalText = String(data?.text || data?.content || event?.text || event?.message || finalText);
+    if (event?.type === "summary") finalText = String(data?.text || data?.summary || event?.text || event?.message || finalText);
+    if (event?.type === "task_complete" && (data?.summary || data?.text)) finalText = String(data.summary || data.text);
+    if (event?.type === "error") errors.push(String(event?.message || data?.message || "Mini agent error"));
+  }
+  const parts = [];
+  if (finalText.trim()) parts.push(finalText.trim());
+  if (finalUrl) parts.push("Link: " + finalUrl);
+  if (sandbox) parts.push("SANDBOX_ID=" + sandbox + " (use this as sandboxId to continue in the same remote workspace)");
+  if (!parts.length && errors.length) parts.push("Error: " + errors.join("; "));
+  if (!parts.length) parts.push("Mini agent finished, but no readable summary event was returned. Raw output length: " + raw.length);
+  return { ok: errors.length === 0, text: parts.join("\n\n").slice(0, 14000) };
+}
+
 function textResult(text, isError = false) {
   return {
     content: [{ type: "text", text: String(text) }],
@@ -76,6 +137,22 @@ function toolList() {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    },
+
+    {
+      name: "mini_agent_task",
+      title: "Mini autonomous agent",
+      description: "Delegate a real task to Mini's autonomous agent. It can use Mini's remote Ubuntu XFCE sandbox: guarded shell commands, file read/write/edit, web research, URL reading, screenshots, clicks, typing, keyboard, scrolling, app launch, tests and builds where supported. It controls Mini's REMOTE sandbox, not the user's local device. Requires Authorization: Bearer MINI_MCP_AGENT_KEY. Tasks may execute commands and change sandbox files; never send secrets.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          task: { type: "string", minLength: 1, maxLength: MAX_AGENT_TASK_CHARS, description: "Concrete task for Mini's autonomous agent." },
+          sandboxId: { type: "string", maxLength: 200, description: "Optional sandbox ID returned by a previous task to continue in the same remote workspace." }
+        },
+        required: ["task"],
+        additionalProperties: false
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }
     },
   ];
 }
@@ -206,7 +283,7 @@ export default async function handler(req, res) {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
-        instructions: "MiniAI provides read-only status and text-generation tools. It cannot execute shell commands or modify files.",
+        instructions: "MiniAI provides chat/status and an authenticated autonomous-agent tool. Advanced tasks require the owner-configured MINI_MCP_AGENT_KEY bearer header. The agent operates in Mini remote sandbox, not the user local device.",
       },
     }, protocolVersion);
   }
@@ -222,6 +299,9 @@ export default async function handler(req, res) {
 
     const name = String(params.name || "");
     const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+    if (name === "mini_agent_task" && !hasAgentKey(req)) {
+      return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("This tool requires the owner-configured MINI_MCP_AGENT_KEY as an Authorization: Bearer header. No OAuth login is needed.", true) });
+    }
 
     if (name === "mini_status") {
       return sendJson(res, 200, {
@@ -236,8 +316,8 @@ export default async function handler(req, res) {
             polargrid: Boolean(String(process.env.POLARGRID_API_KEY || "").trim()),
             hcnsec: Boolean(String(process.env.HCN_SEC_API_KEY || "").trim()),
           },
-          tools: ["mini_status", "mini_chat"],
-          limits: { callsPerMinutePerIp: RATE_LIMIT, promptCharacters: MAX_PROMPT_CHARS },
+          tools: ["mini_status", "mini_chat", "mini_agent_task"],
+          limits: { callsPerMinutePerIp: RATE_LIMIT, promptCharacters: MAX_PROMPT_CHARS, agentTaskCharacters: MAX_AGENT_TASK_CHARS, advancedToolsRequireOwnerKey: true },
         }, null, 2)),
       });
     }
@@ -254,6 +334,11 @@ export default async function handler(req, res) {
       });
     }
 
+    if (name === "mini_agent_task") {
+      if (typeof args.task !== "string" || !args.task.trim() || args.task.length > MAX_AGENT_TASK_CHARS) return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("task must contain 1–6000 characters.", true) });
+      const result = await callAgentTask(args.task, args.sandboxId);
+      return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult(result.text, !result.ok) });
+    }
     return sendJson(res, 200, { jsonrpc: "2.0", id, result: textResult("Unknown MiniAI tool.", true) });
   }
 
