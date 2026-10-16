@@ -165,12 +165,22 @@ async function askMini(prompt, requestedProfile) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Allow", "GET, HEAD, POST, DELETE, OPTIONS");
   if (req.method === "OPTIONS") {
-    res.setHeader("Allow", "GET, POST, OPTIONS");
+    return res.status(204).end();
+  }
+  // HEAD is useful for endpoint health checks and follows GET without a body.
+  if (req.method === "HEAD") {
+    res.setHeader("Cache-Control", "no-store");
+    res.statusCode = 200;
+    return res.end();
+  }
+  // This MCP endpoint is stateless, so there is no session to terminate.
+  if (req.method === "DELETE") {
+    res.setHeader("Cache-Control", "no-store");
     return res.status(204).end();
   }
   if (req.method === "GET") {
-    res.setHeader("Allow", "GET, POST, OPTIONS");
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).json({
       service: "MiniAI MCP",
@@ -179,7 +189,6 @@ export default async function handler(req, res) {
     });
   }
   if (req.method !== "POST") {
-    res.setHeader("Allow", "GET, POST, OPTIONS");
     return res.status(405).json({ error: "method_not_allowed" });
   }
 
