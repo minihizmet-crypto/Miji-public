@@ -17,7 +17,7 @@ function requiredEnv() {
   const issuer = String(process.env.MCP_OAUTH_ISSUER || "").trim();
   const jwksUrl = String(process.env.MCP_OAUTH_JWKS_URL || "");
   const audience = String(process.env.MCP_OAUTH_AUDIENCE || "");
-  const requiredScope = String(process.env.MCP_OAUTH_REQUIRED_SCOPE || "mini.read");
+  const requiredScope = String(process.env.MCP_OAUTH_REQUIRED_SCOPE || "mini.use");
   if (!issuer || !jwksUrl || !audience) return null;
   try {
     if (new URL(issuer).protocol !== "https:" || new URL(jwksUrl).protocol !== "https:") return null;
