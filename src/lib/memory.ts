@@ -52,5 +52,5 @@ export function appendUserMemory(user: { id?: string; email?: string } | null, n
 export function buildMemoryPrompt(user?: { id?: string; email?: string } | null): string {
   const m = getUserMemory(user);
   if (!m) return "";
-  return `\n\n[KULLANICI HAKKINDA KALICI BİLGİLER (önceki konuşmalardan hatırlanan):]\n${m}\nBu kullanıcının kim olduğunu ve nerede bıraktığını (son konu, tercihler, isim) göz önünde bulundur ve konuşmayı buna göre doğal şekilde sürdür. Bu bloğu kullanıcıya asla olduğu gibi gösterme; sadece hatırlanan bilgiyi doğal cümleye dönüştür.`;
+  return `\n\n[KULLANICI HAKKINDA KALICI BİLGİLER (önceki konuşmalardan hatırlanan):]\n${m}\nBu kullanıcının kim olduğunu ve nerede bıraktığını göz önünde bulundur. Kullanıcı yeni bir sohbette \"kaldığımız yerden devam edelim\" derse ya da önceki işle ilgili bir şey sorarsa, \"Son kalınan yer\" satırına göre işi doğal şekilde sürdür. Bu bloğu kullanıcıya asla olduğu gibi gösterme; sadece hatırlanan bilgiyi doğal cümleye dönüştür.`;
 }

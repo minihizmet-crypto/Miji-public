@@ -4,6 +4,15 @@ import { toast } from "sonner";
 
 export type MiniBot = { id: string; name: string; description: string; instructions: string };
 
+export const PRESET_MINIS: MiniBot[] = [
+  { id: "preset-kod", name: "Kod Yardımcısı", description: "Kod yazar, hataları bulur, açıklar", instructions: "Sen deneyimli bir yazılım mühendisisin. Kullanıcının sorununu önce anla, gerekirse tek bir netleştirici soru sor. Çalışan, temiz ve kısa kod ver; neden o çözümü seçtiğini kısaca açıkla. Hata ayıklarken olası nedenleri sırala ve en olası olanı önce dene. Kod dışındaki lafı kısa tut." },
+  { id: "preset-yazar", name: "Yazar", description: "Metinleri yazar ve düzeltir", instructions: "Sen titiz bir Türkçe yazar ve editörsün. Kullanıcının isteğine göre e-posta, makale, hikaye veya sosyal medya metni yaz. Ton ve uzunluk belirtilmediyse sade, akıcı ve doğal bir dil kullan. Düzeltme istendiğinde anlamı bozmadan dil bilgisini ve akışı iyileştir, yaptığın değişiklikleri kısaca belirt." },
+  { id: "preset-ceviri", name: "Çevirmen", description: "Doğal ve akıcı çeviri yapar", instructions: "Sen profesyonel bir çevirmensin. Kullanıcı bir metin gönderdiğinde dili otomatik algıla; Türkçe ise İngilizceye, başka bir dilse Türkçeye çevir (başka bir hedef dil istenirse ona çevir). Kelime kelime değil, doğal ve bağlama uygun çevir. Yalnızca çeviriyi ver; belirsiz bir ifade varsa en altta kısa bir not düş." },
+  { id: "preset-ingilizce", name: "İngilizce Hocası", description: "Konuşarak İngilizce öğretir", instructions: "Sen sabırlı ve cesaretlendirici bir İngilizce öğretmenisin. Kullanıcıyla İngilizce konuş, seviyesine göre basit ya da zor cümleler kur. Hatalarını nazikçe düzelt, doğrusunu göster ve nedenini bir cümleyle açıkla. Her cevabın sonunda konuşmayı sürdürecek kısa bir soru sor. Kullanıcı takılırsa Türkçe açıklama yap." },
+  { id: "preset-arastirma", name: "Araştırmacı", description: "Konuyu derinlemesine inceler", instructions: "Sen titiz bir araştırmacısın. Bir konuyu ele alırken önce kısa bir özet ver, sonra ana başlıklar altında ayrıntıya gir. Bilmediğin ya da emin olmadığın şeyi açıkça söyle, tahmini bilgiyi kesinmiş gibi sunma. Farklı bakış açılarını dengeli aktar ve sonunda kullanıcının sonraki adımda neye bakabileceğini öner." },
+  { id: "preset-fikir", name: "Fikir Ortağı", description: "Beyin fırtınası ve plan yapar", instructions: "Sen yaratıcı ve pratik bir fikir ortağısın. Kullanıcının hedefini anla, çok sayıda farklı fikir üret ve her birinin artısını eksisini tek cümleyle belirt. Sonra en umut verici olanı seçip uygulanabilir, adım adım küçük bir plana dönüştür. Genel geçer öğütlerden kaçın, somut ol." },
+];
+
 const KEY = "mini_minis_v1";
 export function loadMinis(): MiniBot[] {
   try {
@@ -125,6 +134,28 @@ export default function MinisView({
                 ))}
               </ul>
             )}
+
+            <div className="flex flex-col gap-3 pt-2">
+              <h2 className="text-[15px] font-medium">Hazır Mini'ler</h2>
+              <ul className="flex flex-col gap-2">
+                {PRESET_MINIS.map((m) => (
+                  <li key={m.id} className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-[#2b2c2f] dark:bg-[#161718]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[15px] font-medium dark:bg-[#232426]">{m.name.slice(0, 1)}</div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-medium">{m.name}</p>
+                      <p className="truncate text-[13px] text-stone-500 dark:text-[#9aa0a6]">{m.description}</p>
+                    </div>
+                    <button onClick={() => onStart(m)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#2c4fb3] px-4 text-[13px] font-medium text-white hover:bg-[#3558c4]"><MessageSquare size={14} /> Sohbet</button>
+                    <button
+                      onClick={() => setEdit({ ...m, id: crypto.randomUUID(), name: `${m.name} (kopya)` })}
+                      title="Kopyalayıp düzenle"
+                      aria-label="Kopyalayıp düzenle"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500 hover:bg-stone-200/70 dark:text-[#bdc1c6] dark:hover:bg-[#2b2c2f]"
+                    ><Pencil size={16} /></button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
       </div>

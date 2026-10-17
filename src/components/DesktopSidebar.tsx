@@ -52,6 +52,7 @@ interface DesktopSidebarProps {
   imagesActive?: boolean;
   onOpenCode: () => void;
   onOpenMinis: () => void;
+  onOpenMemoryImport: () => void;
   minisActive?: boolean;
   codeActive?: boolean;
   onOpenWorkspaceSettings: () => void;
@@ -86,6 +87,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   imagesActive = false,
   onOpenCode,
   onOpenMinis,
+  onOpenMemoryImport,
   minisActive = false,
   codeActive = false,
   onOpenWorkspaceSettings,
@@ -283,7 +285,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               </p>
             )}
             {filtered.map((item) => {
-              const title = item.projectName || item.prompt || "Yeni sohbet";
+              const title = item.title || item.projectName || item.prompt || "Yeni sohbet";
               return (
                 <div
                   key={item.id}
@@ -368,7 +370,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               </div>
             )}
             <MenuItem icon={<Stamp />} label="Medya filigranı" chevron soon onClick={() => soon("Medya filigranı")} />
-            <MenuItem icon={<Upload />} label="Hafızayı aktarın" soon onClick={() => soon("Hafıza aktarma")} />
+            <MenuItem icon={<Upload />} label="Hafızayı aktarın" onClick={run(onOpenMemoryImport)} />
             <MenuItem icon={<KeyRound />} label="API anahtarları" onClick={run(onOpenApiKeys)} />
 
             <MenuLabel>Veriler ve gizlilik</MenuLabel>

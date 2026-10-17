@@ -19,12 +19,14 @@ import {
 } from "lucide-react";
 import { ImagesView } from "@/components/ImagesView";
 import CodeView from "@/components/CodeView";
+import MemoryImportView from "@/components/MemoryImportView";
 import MinisView, { type MiniBot } from "@/components/MinisView";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { getCredits, isUnlimited, setUnlimited, initDemoCredits, addCredits, isProCampaignActive, getVideoQuota, recordVideoGeneration } from "@/lib/credits";
-import { getUserMemory, appendUserMemory, buildMemoryPrompt, getMemoryKey } from "@/lib/memory";
+import { getUserMemory, setUserMemory, appendUserMemory, buildMemoryPrompt, getMemoryKey } from "@/lib/memory";
+import { generateChatTitle, summarizeIntoMemory } from "@/services/chatIntelligence";
 import { getTokenState, recordTokenUsage, showQuotaExhaustedToast } from "@/lib/tokens";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -331,6 +333,7 @@ export default function Index() {
   const [imagesOpen, setImagesOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [minisOpen, setMinisOpen] = useState(false);
+  const [memImportOpen, setMemImportOpen] = useState(false);
   const [activeMini, setActiveMini] = useState<MiniBot | null>(null);
   const activeMiniRef = useRef<MiniBot | null>(null);
   activeMiniRef.current = activeMini;
@@ -2002,6 +2005,7 @@ export default function Index() {
         published_url: existingSession?.published_url || null,
         screenshot_url: existingSession?.screenshot_url || null,
         projectName: parsed.projectName || existingSession?.projectName,
+        title: existingSession?.title,
         architecturePlan: parsed.architecturePlan || existingSession?.architecturePlan,
         databaseQueries: parsed.databaseQueries || existingSession?.databaseQueries,
         projectFiles: processedFiles || existingSession?.projectFiles,
@@ -2012,6 +2016,25 @@ export default function Index() {
       const updatedHistory = [updatedProjectRow, ...otherProjects];
       const savedHistory = persistSiteHistory(storageKey, updatedHistory);
       setHistoryList(savedHistory);
+
+      // Arka planda: sohbeti adlandır + her turda kalıcı belleği özetleyerek güncelle.
+      const chatAnswer = String(finalChat || "").trim();
+      if (chatAnswer) {
+        void (async () => {
+          try {
+            if (!existingSession?.title) {
+              const title = await generateChatTitle(currentPrompt, chatAnswer);
+              if (title) {
+                const list: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
+                const next = list.map((r) => (r.id === currentSessionId ? { ...r, title } : r));
+                setHistoryList(persistSiteHistory(storageKey, next));
+              }
+            }
+            const mem = await summarizeIntoMemory(getUserMemory(user), currentPrompt, chatAnswer);
+            if (mem) setUserMemory(user, mem);
+          } catch { /* sessizce geç */ }
+        })();
+      }
 
       if (parsed.code && parsed.codeType === "html") {
         autoPublish(parsed.code, currentSessionId);
@@ -2196,6 +2219,7 @@ export default function Index() {
         imagesActive={imagesOpen}
         onOpenCode={() => { setImagesOpen(false); setMinisOpen(false); setCodeOpen(true); }}
         codeActive={codeOpen}
+        onOpenMemoryImport={() => setMemImportOpen(true)}
         onOpenMinis={() => { setImagesOpen(false); setCodeOpen(false); setMinisOpen(true); }}
         minisActive={minisOpen}
         onOpenWorkspaceSettings={() => setWorkspaceSettingsOpen(true)}
@@ -2560,6 +2584,8 @@ export default function Index() {
         </aside>
       </div>
 
+      {memImportOpen && <MemoryImportView sidebarOpen={sidebarOpen} user={user} onClose={() => setMemImportOpen(false)} />}
+
       {minisOpen && (
         <MinisView
           sidebarOpen={sidebarOpen}
@@ -2631,6 +2657,10 @@ export default function Index() {
         onOpenImages={() => {
           setMenuOpen(false);
           setImagesOpen(true);
+        }}
+        onOpenMinis={() => {
+          setMenuOpen(false);
+          setMinisOpen(true);
         }}
         onOpenWorkspaceSettings={() => {
           setMenuOpen(false);

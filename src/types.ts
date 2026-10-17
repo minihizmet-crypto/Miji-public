@@ -45,6 +45,7 @@ export type Msg = {
   projectFiles?: ProjectFile[];
   projectApiKey?: string;
   projectName?: string;
+  title?: string;
   architecturePlan?: string;
   databaseQueries?: string[];
   effort?: "Low" | "Medium" | "Max Effort" | string;
