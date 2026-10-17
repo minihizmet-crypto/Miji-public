@@ -24,14 +24,14 @@ export interface AIResponseResult {
 // Compatibility export only. Real keys must never be shipped to the browser.
 export const GROQ_KEYS: string[] = [];
 
-async function requestProxy(messages: AIMessage[], model: string, timeoutMs = 20000, effort = "", memory = ""): Promise<AIResponseResult> {
+async function requestProxy(messages: AIMessage[], model: string, timeoutMs = 20000, effort = "", memory = "", plain = false): Promise<AIResponseResult> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch("/chatrequest", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", ...(localStorage.getItem("mini_ai_uid") ? { "x-user-id": localStorage.getItem("mini_ai_uid")! } : {}), ...securityHeaders() },
-      body: JSON.stringify({ model, messages: messages.filter((message) => message.role !== "system"), ...(effort ? { effort } : {}), ...(memory ? { memory } : {}) }),
+      body: JSON.stringify({ model, messages: plain ? messages : messages.filter((message) => message.role !== "system"), ...(plain ? { plain: true, max_tokens: 400 } : {}), ...(effort ? { effort } : {}), ...(memory ? { memory } : {}) }),
       signal: controller.signal,
     });
     const raw = await response.text();
@@ -135,11 +135,11 @@ export async function executeMultiProviderChatStream(
   }
 }
 
-export async function executeMultiProviderChat(messages: AIMessage[], chosenModel?: string | { preferredProvider?: string; timeoutMs?: number; effort?: string; memory?: string }): Promise<AIResponseResult> {
+export async function executeMultiProviderChat(messages: AIMessage[], chosenModel?: string | { preferredProvider?: string; timeoutMs?: number; effort?: string; memory?: string; plain?: boolean }): Promise<AIResponseResult> {
   const model = typeof chosenModel === "string" && chosenModel ? chosenModel : typeof chosenModel === "object" && chosenModel?.preferredProvider ? chosenModel.preferredProvider : "nv:nvidia/nemotron-3-nano-30b-a3b";
   const effort = typeof chosenModel === "object" ? chosenModel?.effort || "" : "";
   const memory = typeof chosenModel === "object" ? chosenModel?.memory || "" : "";
-  return requestProxy(messages, model, typeof chosenModel === "object" ? chosenModel.timeoutMs || 20000 : 20000, effort, memory);
+  return requestProxy(messages, model, typeof chosenModel === "object" ? chosenModel.timeoutMs || 20000 : 20000, effort, memory, typeof chosenModel === "object" ? !!chosenModel.plain : false);
 }
 
 export async function callGroqVault(messages: AIMessage[], timeoutMs = 15000, _maxTokens = 4096): Promise<AIResponseResult> {

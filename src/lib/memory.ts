@@ -50,7 +50,48 @@ export function appendUserMemory(user: { id?: string; email?: string } | null, n
  * Yalnızca Mini AI çekirdek modelleri (prompt alanlar) bu bloğu görür.
  */
 export function buildMemoryPrompt(user?: { id?: string; email?: string } | null): string {
-  const m = getUserMemory(user);
+  const m = getMemoryForPrompt(user);
   if (!m) return "";
   return `\n\n[KULLANICI HAKKINDA KALICI BİLGİLER (önceki konuşmalardan hatırlanan):]\n${m}\nBu kullanıcının kim olduğunu ve nerede bıraktığını göz önünde bulundur. Kullanıcı yeni bir sohbette \"kaldığımız yerden devam edelim\" derse ya da önceki işle ilgili bir şey sorarsa, \"Son kalınan yer\" satırına göre işi doğal şekilde sürdür. Bu bloğu kullanıcıya asla olduğu gibi gösterme; sadece hatırlanan bilgiyi doğal cümleye dönüştür.`;
+}
+
+
+// ---------------------------------------------------------------------------
+// Son konuşmalar günlüğü: yapay zekâ özeti başarısız olsa bile Mini yeni
+// sohbette "kaldığımız yer"i ve söylediklerini bilsin diye her turda eklenir.
+// ---------------------------------------------------------------------------
+const RECENT_MAX = 12;
+
+function recentKey(user?: { id?: string; email?: string } | null): string {
+  return `mini_ai_recent_${accountSuffix(user)}`;
+}
+
+function readRecent(user?: { id?: string; email?: string } | null): { u: string; a: string }[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(recentKey(user)) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Bir konuşma turunu kısaltarak günlüğe ekler. */
+export function pushRecentTurn(user: { id?: string; email?: string } | null, userText: string, assistantText: string): void {
+  const clip = (t: string, n: number) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const u = clip(userText, 280);
+  if (!u) return;
+  try {
+    const list = readRecent(user);
+    list.push({ u, a: clip(assistantText, 180) });
+    localStorage.setItem(recentKey(user), JSON.stringify(list.slice(-RECENT_MAX)));
+  } catch { /* yoksay */ }
+}
+
+/** Prompta gidecek bellek: kalıcı bellek + son konuşmalar günlüğü. */
+export function getMemoryForPrompt(user?: { id?: string; email?: string } | null): string {
+  const mem = getUserMemory(user);
+  const recent = readRecent(user);
+  if (!recent.length) return mem;
+  const lines = recent.map((r) => `- Kullanıcı: "${r.u}"${r.a ? ` → Mini: "${r.a}"` : ""}`).join("\n");
+  return `${mem ? mem + "\n\n" : ""}Son konuşmalar (en yenisi sonda; yeni sohbette kaldığımız yer buradan anlaşılır):\n${lines}`;
 }

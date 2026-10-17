@@ -50,7 +50,7 @@ export const ProjectHistorySidebar: React.FC<ProjectHistorySidebarProps> = ({
   return (
     <div className="fixed inset-0 z-[99998] flex justify-start bg-black/50" onClick={onClose}>
       <aside
-        className="flex h-full w-[84%] max-w-[320px] select-none flex-col bg-[#f8f5f2] dark:bg-[#131314]"
+        className="flex max-h-[78%] w-full max-w-[640px] rounded-b-3xl shadow-xl select-none flex-col bg-[#f8f5f2] dark:bg-[#131314]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex h-14 shrink-0 items-center justify-between px-3">

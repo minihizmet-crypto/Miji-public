@@ -25,7 +25,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { getCredits, isUnlimited, setUnlimited, initDemoCredits, addCredits, isProCampaignActive, getVideoQuota, recordVideoGeneration } from "@/lib/credits";
-import { getUserMemory, setUserMemory, appendUserMemory, buildMemoryPrompt, getMemoryKey } from "@/lib/memory";
+import { getUserMemory, getMemoryForPrompt, pushRecentTurn, setUserMemory, appendUserMemory, buildMemoryPrompt, getMemoryKey } from "@/lib/memory";
 import { generateChatTitle, summarizeIntoMemory } from "@/services/chatIntelligence";
 import { getTokenState, recordTokenUsage, showQuotaExhaustedToast } from "@/lib/tokens";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -1111,7 +1111,7 @@ export default function Index() {
   async function sendRouted(value: string, options?: { think: boolean; deepSearch: boolean; mode?: "auto" | "fast" | "think" }) {
     let think = !!options?.think;
     let search = !!options?.deepSearch;
-    if (options?.mode === "auto" && !search && value.trim().length > 3 && !value.trim().startsWith("/")) {
+    if (options?.mode === "auto" && !search && value.trim().length >= 25 && !value.trim().startsWith("/")) {
       const intent = await detectIntent(value);
       think = intent.think;
       search = intent.search;
@@ -1714,7 +1714,7 @@ export default function Index() {
                 setMessages((items) => items.map((msg) => msg.createdAt === streamPlaceholderId ? { ...msg, chat: (msg.chat || "") + delta } : msg));
               },
               selectedEffort,
-              getUserMemory(user)
+              getMemoryForPrompt(user)
             );
             aiTextResponse = streamed.text || "";
             if (streamed.usage?.total) lastUsageTotal = streamed.usage.total;
@@ -1729,7 +1729,7 @@ export default function Index() {
         } else {
           // Diğer modeller: hızlı, güvenilir tam-yanıt (stream tampon beklemesi yok)
           try {
-            const providerResult = await executeMultiProviderChat(chatMsgs, { preferredProvider: activeModel, effort: selectedEffort, memory: getUserMemory(user) });
+            const providerResult = await executeMultiProviderChat(chatMsgs, { preferredProvider: activeModel, effort: selectedEffort, memory: getMemoryForPrompt(user) });
             if (providerResult.text) {
               aiTextResponse = providerResult.text;
               if (providerResult.usage?.total) lastUsageTotal = providerResult.usage.total;
@@ -2018,8 +2018,9 @@ export default function Index() {
       setHistoryList(savedHistory);
 
       // Arka planda: sohbeti adlandır + her turda kalıcı belleği özetleyerek güncelle.
-      const chatAnswer = String(finalChat || "").trim();
+      const chatAnswer = String(finalChat || aiTextResponse || "").trim();
       if (chatAnswer) {
+        pushRecentTurn(user, currentPrompt, chatAnswer);
         void (async () => {
           try {
             if (!existingSession?.title) {
@@ -2032,7 +2033,7 @@ export default function Index() {
             }
             const mem = await summarizeIntoMemory(getUserMemory(user), currentPrompt, chatAnswer);
             if (mem) setUserMemory(user, mem);
-          } catch { /* sessizce geç */ }
+          } catch (memErr) { console.warn("Bellek güncellenemedi", memErr); }
         })();
       }
 

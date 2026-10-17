@@ -470,7 +470,8 @@ async function handlerImpl(req, res) {
   // Araç (ajan) isteğinde sohbet sistem promptunu EKLEME: ajanın kendi promptu var,
   // çift prompt girdiyi büyütüp yanıtı 10-20 sn yavaşlatıyordu.
   const reqTools = Array.isArray(req.body?.tools) && req.body.tools.length ? req.body.tools : null;
-  const isMiniCore = !reqTools && (requestedModel === "joy" || requestedModel === "fast");
+  const isPlain = req.body?.plain === true;
+  const isMiniCore = !isPlain && !reqTools && (requestedModel === "joy" || requestedModel === "fast");
   let system = "";
   if (isMiniCore) {
     system = requestedModel === "joy" ? JOY5_SYSTEM_PROMPT : (isVision(messages) ? MINI_VISION_PROMPT : MINI_SYSTEM_PROMPT);

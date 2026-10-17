@@ -17,7 +17,7 @@ export async function detectIntent(text: string): Promise<Intent> {
         { role: "system", content: SYSTEM },
         { role: "user", content: text.slice(0, 1200) },
       ] as any,
-      { preferredProvider: "fast", timeoutMs: 3500 }
+      { preferredProvider: "fast", timeoutMs: 2500, plain: true }
     );
     const m = String((res as any)?.text || "").match(/\{[^{}]*\}/);
     if (!m) return fallback;

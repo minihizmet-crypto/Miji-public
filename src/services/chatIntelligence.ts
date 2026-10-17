@@ -7,7 +7,7 @@ async function ask(system: string, user: string, timeoutMs = 15000): Promise<str
         { role: "system", content: system },
         { role: "user", content: user },
       ] as any,
-      { preferredProvider: "fast", timeoutMs }
+      { preferredProvider: "fast", timeoutMs, plain: true }
     );
     return String((res as any)?.text || "").trim();
   } catch {
