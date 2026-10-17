@@ -25,7 +25,7 @@ const USES = [
 
 export default function Joy() {
   return (
-    <div className="min-h-screen bg-[#faf9f5] text-[#141413]">
+    <div className="fixed inset-0 overflow-y-auto bg-[#faf9f5] text-[#141413]">
       <header className="mx-auto flex max-w-[1100px] items-center justify-between px-6 py-5">
         <a href="/" className="flex items-center gap-2 text-[17px] font-medium">
           <img src="/mini-logo.png" alt="" className="h-7 w-7 rounded-full" /> Mini
