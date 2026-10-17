@@ -98,32 +98,12 @@ export default function CodeView({
           </p>
         </header>
 
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[15px] font-medium">Kur</h2>
-          <CopyBox text={INSTALL_CMD} label="Kurulum komutu" />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-stone-500 dark:text-[#9aa0a6]">
-            <span>Node.js 18+ gerekir · macOS, Linux, WSL, Termux</span>
-            <a href={TGZ} download className="inline-flex items-center gap-1.5 text-[#3558c4] hover:underline dark:text-[#8ab4f8]">
-              <Download size={14} /> Paketi elle indir
-            </a>
+        <section className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4 dark:border-[#2b2c2f] dark:bg-[#161718]">
+          <Terminal size={18} className="mt-0.5 shrink-0 text-stone-500 dark:text-[#9aa0a6]" />
+          <div>
+            <p className="text-[14px] font-medium">Mini CLI geçici olarak kapalı</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-stone-500 dark:text-[#9aa0a6]">Daha iyi bir sürüm üzerinde çalışıyoruz. Hazır olduğunda kurulum komutu burada yer alacak.</p>
           </div>
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[15px] font-medium">Başlarken</h2>
-          <ol className="flex flex-col divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-[#2b2c2f] dark:border-[#2b2c2f] dark:bg-[#161718]">
-            {STEPS.map((s) => (
-              <li key={s.n} className="flex gap-4 px-4 py-3.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[12px] font-medium text-stone-600 dark:bg-[#232426] dark:text-[#c4c7c5]">
-                  {s.n}
-                </span>
-                <div>
-                  <p className="text-[14px] font-medium">{s.title}</p>
-                  <p className="mt-0.5 text-[13px] text-stone-500 dark:text-[#9aa0a6]">{s.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
         </section>
 
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -136,19 +116,6 @@ export default function CodeView({
           ))}
         </section>
 
-        <section className="flex flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-[15px] font-medium">
-            <Wrench size={15} className="text-stone-500 dark:text-[#9aa0a6]" /> Komutlar
-          </h2>
-          <div className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-[#2b2c2f] dark:border-[#2b2c2f] dark:bg-[#161718]">
-            {COMMANDS.map(([cmd, desc]) => (
-              <div key={cmd} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                <code className="font-mono text-[13px]">{cmd}</code>
-                <span className="text-[13px] text-stone-500 dark:text-[#9aa0a6]">{desc}</span>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
     </div>
   );

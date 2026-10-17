@@ -336,6 +336,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             <MenuItem icon={<Star />} label="Abonelikleri göster" onClick={run(onOpenPricing)} />
 
             <MenuLabel>Tercihler</MenuLabel>
+            <MenuItem icon={<Sparkles />} label="Joy 5.1 hakkında" onClick={() => { window.location.href = "/joy"; }} />
             <MenuItem icon={<Sparkles />} label="Kişisel Zeka" soon onClick={() => soon("Kişisel Zeka")} />
             <MenuItem icon={<SlidersHorizontal />} label="Beceriler" soon onClick={() => soon("Beceriler")} />
             <MenuItem icon={<UserRound />} label="Mini'ler" onClick={run(onOpenMinis)} />

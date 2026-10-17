@@ -1,3 +1,4 @@
+import Joy from "./pages/Joy";
 import { Component, ReactNode, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
@@ -125,6 +126,8 @@ const App = () => {
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Index />} />
+              <Route path="/joy" element={<Joy />} />
+              <Route path="/joy-5-1" element={<Joy />} />
               <Route path="/yakinda" element={<Landing />} />
               <Route path="/app" element={<Index />} />
               <Route path="/auth" element={<Auth />} />

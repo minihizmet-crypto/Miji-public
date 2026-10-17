@@ -421,19 +421,19 @@ async function handlerImpl(req, res) {
   res.setHeader("X-Security", g.owned ? "owner" : "guarded");
 
   // ── Boyut koruması (max 10 KB) ──
-  if (!g.owned && !g.cli && rawBodySize(req) > MAX_BODY_BYTES) {
+  if (!g.owned && rawBodySize(req) > MAX_BODY_BYTES) {
     return res.status(413).json({ error: "Gövde çok büyük. Maksimum 10 KB gönderilebilir." });
   }
 
   // ── Rate limit: IP başına (10/dk) ──
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
-  if (!g.owned && !g.cli && !rlOk(`ip:${ip}`, RL_IP_LIMIT)) {
+  if (!g.owned && !rlOk(`ip:${ip}`, RL_IP_LIMIT)) {
     res.setHeader("Retry-After", "60");
     return res.status(429).json({ error: "Çok fazla istek gönderdiniz. Lütfen 60 saniye sonra tekrar deneyin." });
   }
   // ── Rate limit: kullanıcı başına (20/dk, istemci x-user-id; sunucu tarafı doğrulanamayan en iyi çaba) ──
   const uid = String(req.headers["x-user-id"] || "").slice(0, 64);
-  if (!g.owned && !g.cli && uid && !rlOk(`user:${uid}`, RL_USER_LIMIT)) {
+  if (!g.owned && uid && !rlOk(`user:${uid}`, RL_USER_LIMIT)) {
     res.setHeader("Retry-After", "60");
     return res.status(429).json({ error: "Çok fazla istek gönderdiniz. Lütfen 60 saniye sonra tekrar deneyin." });
   }

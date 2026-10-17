@@ -24,7 +24,7 @@ const AIChatInput = ({
   onRemoveAttachment,
   onFileDrop
 }: {
-  onSend?: (value: string, options: { think: boolean; deepSearch: boolean }) => void
+  onSend?: (value: string, options: { think: boolean; deepSearch: boolean; mode: 'auto' | 'fast' | 'think' }) => void
   onAttach?: () => void
   onVoice?: () => void
   onRemoveAttachment?: (index: number) => void
@@ -135,7 +135,7 @@ const AIChatInput = ({
 
   const submit = () => {
     if (!inputValue.trim()) return
-    onSend?.(inputValue.trim(), { think: thinkActive, deepSearch: deepSearchActive })
+    onSend?.(inputValue.trim(), { think: thinkActive, deepSearch: deepSearchActive, mode })
     setInputValue('')
     setIsActive(false)
   }

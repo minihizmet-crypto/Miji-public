@@ -9,7 +9,7 @@ export type MessageListProps = {
   isLoading?: boolean;
   welcomeText: string;
   welcomeDone?: boolean;
-  onNewPrompt?: (value: string, options?: { think: boolean; deepSearch: boolean }) => void;
+  onNewPrompt?: (value: string, options?: { think: boolean; deepSearch: boolean; mode?: 'auto' | 'fast' | 'think' }) => void;
   onAttach?: () => void;
   attachments?: { kind: "image" | "file"; name: string; data: string }[];
   onRemoveAttachment?: (index: number) => void;

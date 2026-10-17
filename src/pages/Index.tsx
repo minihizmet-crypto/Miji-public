@@ -43,6 +43,7 @@ import {
   getDailyRemaining, spendDailyCredit, generateProjectApiKey, injectAIBridge, parseAIResponse, safeUUID, exportProjectToZip, generateVirtualPreviewHtml
 } from "../utils";
 import { validateAndHealSite } from "../services/siteValidatorService";
+import { detectIntent } from "../services/intentRouter";
 import { MessageList } from "../components/MessageList";
 import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
@@ -1102,6 +1103,18 @@ export default function Index() {
       log("error", "Onay akışı hatası: " + String((e as any)?.message || e));
     }
   }, [messages]);
+
+  // Mini Otomatik: niyeti yapay zekâ belirler (düşünme derinliği + web araması).
+  async function sendRouted(value: string, options?: { think: boolean; deepSearch: boolean; mode?: "auto" | "fast" | "think" }) {
+    let think = !!options?.think;
+    let search = !!options?.deepSearch;
+    if (options?.mode === "auto" && !search && value.trim().length > 3 && !value.trim().startsWith("/")) {
+      const intent = await detectIntent(value);
+      think = intent.think;
+      search = intent.search;
+    }
+    send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low" });
+  }
 
   async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig }) {
     const activeModel = opts?.model || model;
@@ -2479,7 +2492,7 @@ export default function Index() {
                 isLoading={busy}
                 welcomeText={welcomeText}
                 welcomeDone={welcomeDone}
-                onNewPrompt={(v, options) => send({ customPrompt: options?.deepSearch ? `/webarama ${v}` : v, effort: options?.think ? "Max Effort" : "Low" })}
+                onNewPrompt={(v, options) => void sendRouted(v, options)}
                 onAttach={() => fileInputRef.current?.click()}
                 attachments={pendingAttachments}
                 onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
@@ -2529,13 +2542,7 @@ export default function Index() {
           {messages.length > 0 && (
           <AIChatInput
             variant="bottom"
-            onSend={(value, options) => {
-              if (busy) return;
-              send({
-                customPrompt: options.deepSearch ? `/webarama ${value}` : value,
-                effort: options.think ? "Max Effort" : "Low",
-              });
-            }}
+            onSend={(value, options) => { if (!busy) void sendRouted(value, options); }}
             onAttach={() => fileInputRef.current?.click()}
             attachments={pendingAttachments}
             onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
@@ -2659,9 +2666,8 @@ export default function Index() {
             <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-stone-900/70 p-5">
               <Globe2 className="w-6 h-6 text-violet-600 mb-3" />
               <h3 className="font-bold">Web & Linux</h3>
-              <p className="text-xs text-stone-500 mt-1">Web sürümünü aç veya terminalden kur.</p>
+              <p className="text-xs text-stone-500 mt-1">Web sürümünü aç.</p>
               <a href="https://miniai-eta.vercel.app" target="_blank" rel="noreferrer" className="block w-full mt-5 rounded-xl bg-sky-600 hover:bg-sky-500 px-3 py-2 text-center text-xs font-bold text-white">Web sürümünü aç</a>
-              <code className="block mt-3 rounded-xl bg-stone-950 p-3 text-[10px] text-emerald-300 overflow-x-auto whitespace-nowrap">curl -fsSL https://miniai-eta.vercel.app/install.sh | sh</code>
             </div>
           </div>
           <button onClick={requestEarlyAccess} className="w-full rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-500/20">Erken erişim talebinde bulunun</button>
@@ -3053,10 +3059,6 @@ export default function Index() {
                   <button disabled className="rounded-xl bg-stone-300/70 dark:bg-stone-800/70 px-3 py-2 text-xs font-semibold text-stone-500 dark:text-stone-500 cursor-not-allowed">Windows · Yakında</button>
                   <button disabled className="rounded-xl bg-stone-300/70 dark:bg-stone-800/70 px-3 py-2 text-xs font-semibold text-stone-500 dark:text-stone-500 cursor-not-allowed">macOS · Yakında</button>
                   <a href="https://miniai-eta.vercel.app" target="_blank" rel="noreferrer" className="rounded-xl bg-sky-600 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-sky-500">Web sürümünü aç</a>
-                </div>
-                <div className="mt-3 rounded-xl bg-stone-950 p-3 text-[11px] text-emerald-300 font-mono overflow-x-auto">
-                  <div className="mb-1 text-stone-400">Linux / Termux</div>
-                  <code>curl -fsSL https://miniai-eta.vercel.app/install.sh | sh</code>
                 </div>
                 <button onClick={requestEarlyAccess} className="mt-3 w-full rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-500/20">Erken erişim talebinde bulunun</button>
               </div>

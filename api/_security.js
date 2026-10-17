@@ -20,8 +20,6 @@ const ADMIN_HASH = process.env.ADMIN_PASSWORD_HASH
 if (!ADMIN_HASH) console.warn("[security] ADMIN_PASSWORD/ADMIN_PASSWORD_HASH tanimli degil - yonetici girisi kapali.");
 
 const GUEST_RATE_MIN = Number(process.env.GUEST_RATE_PER_MIN || 3);
-const CLI_RATE_MIN = Number(process.env.CLI_RATE_PER_MIN || 40);
-const CLI_MAX_BODY = Number(process.env.CLI_MAX_BODY_BYTES || 1024 * 1024);
 const GUEST_MAX_BODY = Number(process.env.GUEST_MAX_BODY_BYTES || 1024);
 const OWNER_RATE_MIN = Number(process.env.OWNER_RATE_PER_MIN || 100000);
 // CLOSED mode: only owner IPs are ever allowed; every other request is scored and auto-banned.
@@ -135,13 +133,6 @@ export async function gate(req) {
     const adminOk = checkAdmin(req, ip);
     await store.audit(ip, "access", adminOk ? "owner+admin granted" : "owner granted", "info");
     return { allow: true, code: 200, message: "", ip, owned: true, adminOk, rateLimit: OWNER_RATE_MIN };
-  }
-
-  // Mini CLI istemcisi: sahip olmayan kullanıcılar da kullanabilir; IP başına hız sınırı + geniş gövde limiti.
-  if (String(req.headers?.["x-miniai-client"] || "").toLowerCase() === "cli") {
-    if (!rlOk(`cli:${ip}`, CLI_RATE_MIN)) return { allow: false, code: 429, message: "Çok fazla istek. Biraz bekleyip tekrar dene.", ip, owned: false, cli: true, retryAfter: 60 };
-    if (rawBodySize(req) > CLI_MAX_BODY) return { allow: false, code: 413, message: "İstek çok büyük.", ip, owned: false, cli: true };
-    return { allow: true, code: 200, message: "", ip, owned: false, cli: true, rateLimit: CLI_RATE_MIN };
   }
 
   // CLOSED policy: the API is shut to everyone except owner IPs. Any non-owner request is
