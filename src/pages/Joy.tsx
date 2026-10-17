@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { benchmarks, MODELS, releaseDate } from "@/data/joy51";
+import { benchmarks, MODELS, releaseDate } from "@/lib/joy51Data";
 
 const serif = { fontFamily: "'Noto Serif', Georgia, serif" } as const;
 
