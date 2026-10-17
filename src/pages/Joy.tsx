@@ -4,6 +4,13 @@ import { benchmarks, MODELS, releaseDate } from "@/lib/joy51Data";
 
 const serif = { fontFamily: "'Noto Serif', Georgia, serif" } as const;
 
+const CLIPS = [
+  { src: "/joy/grimhold.mp4", title: "Grimhold" },
+  { src: "/joy/sato.mp4", title: "Şato köprüsü" },
+  { src: "/joy/orman.mp4", title: "Orman yolu" },
+  { src: "/joy/arena.mp4", title: "Gece arenası" },
+];
+
 const USES = [
   {
     title: "Kodlama",
@@ -46,13 +53,40 @@ export default function Joy() {
           </div>
         </section>
 
+        <section className="pb-14">
+          <video
+            src="/joy/trailer.mp4"
+            poster="/joy/trailer-poster.jpg"
+            controls
+            playsInline
+            preload="metadata"
+            className="w-full rounded-2xl bg-black shadow-sm"
+          />
+          <p className="mt-3 text-center text-[13px] text-[#6b6a64]">Joy 5.1'in yazdığı oyunun fragmanı</p>
+        </section>
+
         <section className="border-t border-[#e6e4dc] py-12">
           <h2 className="text-[26px]" style={serif}>Duyuru</h2>
           <div className="mt-6">
             <p className="text-[15px]"><span className="font-semibold">Joy 5.1'i tanıtıyoruz</span>{releaseDate && <span className="ml-2 text-[#6b6a64]">{releaseDate}</span>}</p>
-            <p className="mt-2 text-[16px] leading-relaxed text-[#3d3d3a]" style={serif}>
-              Kodlamada ve uzun süren, çok adımlı işlerde en yetenekli modelimiz.
-            </p>
+            <div className="mt-3 flex flex-col gap-4 text-[17px] leading-relaxed text-[#3d3d3a]" style={serif}>
+              <p>Joy 5.1, kodlama için eğittiğimiz yeni modelimiz. Bir fikri alıp planlayan, kodu yazan, çalıştırıp test eden ve hataları kendisi düzelten, uzun süren işler için tasarlandı.</p>
+              <p>Yukarıdaki fragman ve arkasındaki oyun, Joy 5.1 ile yaklaşık 25 dakikada hazırlandı: oyunun kodu, sahneleri, oynanışı ve tanıtım videosu tek oturumda üretildi.</p>
+              <p>Joy 5.1 uzun görevlerde yarıda kalmamak, bir adım başarısız olduğunda toparlamak ve ne yaptığını sana açık biçimde göstermek üzere eğitildi. Oyun geliştirmede ve ekranı görerek uygulamaları kullanmayı gerektiren işlerde özellikle güçlüdür.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-[#e6e4dc] py-12">
+          <h2 className="text-[26px]" style={serif}>Joy 5.1'in yaptığı oyunlardan</h2>
+          <p className="mt-3 text-[16px] leading-relaxed text-[#3d3d3a]" style={serif}>Aşağıdaki kısa klipler, Joy 5.1'in yazdığı oyunların oynanış kayıtlarıdır.</p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {CLIPS.map((c) => (
+              <figure key={c.src}>
+                <video src={c.src} autoPlay muted loop playsInline preload="metadata" className="aspect-video w-full rounded-xl bg-black object-cover" />
+                <figcaption className="mt-2 text-[13px] text-[#6b6a64]">{c.title}</figcaption>
+              </figure>
+            ))}
           </div>
         </section>
 
