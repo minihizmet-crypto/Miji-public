@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { benchmarks, MODELS, releaseDate } from "@/lib/joy51Data";
+import { benchmarks, footnotes, MODELS, releaseDate } from "@/lib/joy51Data";
 
 const serif = { fontFamily: "'Noto Serif', Georgia, serif" } as const;
 
@@ -16,7 +16,7 @@ const FAQ = [
   { q: "Oyunu ve fragmanı gerçekten Joy 5.1 mi yaptı?", a: "Evet. Bu sayfadaki fragman ve oyun klipleri Joy 5.1'in tek bir oturumda ürettiği çıktılardır; oyunun kodu, sahneleri ve tanıtım videosu dahil." },
   { q: "Masaüstü kontrolü nasıl çalışıyor?", a: "Model ekranın görüntüsünü alır, ne olduğunu anlar ve tıklama, yazma ve kaydırma gibi eylemlerle uygulamayı kullanır. Her eylemden sonra yeni görüntüye bakarak sonucu kontrol eder." },
   { q: "Joy 5.1 hata yaptığında ne olur?", a: "Çalıştırdığı komutun ya da testin çıktısını okur, hatanın nedenini bulur ve düzeltip yeniden dener. Çözemediği bir durumda bunu saklamaz, sana açıkça söyler." },
-  { q: "Karşılaştırmalar nasıl yapıldı?", a: "Ölçüm sonuçlarının ayrıntıları hazır olduğunda bu sayfada yayınlanacak." },
+  { q: "Karşılaştırmalar nasıl yapıldı?", a: "Sonuçlar yukarıdaki tabloda. Joy 5.1 sonuçları Mini AI'nin kendi testlerinden (584 deneme), diğer modellerin sonuçları ise Anthropic'in yayımladığı değerlerdir." },
 ];
 
 const USES = [
@@ -83,7 +83,7 @@ export default function Joy() {
           <div className="mt-6">
             <p className="text-[15px]"><span className="font-semibold">Joy 5.1'i tanıtıyoruz</span>{releaseDate && <span className="ml-2 text-[#6b6a64]">{releaseDate}</span>}</p>
             <div className="mt-3 flex flex-col gap-4 text-[17px] leading-relaxed text-[#3d3d3a]" style={serif}>
-              <p>Joy 5.1, kodlama için eğittiğimiz yeni modelimiz. Bir fikri alıp planlayan, kodu yazan, çalıştırıp test eden ve hataları kendisi düzelten, uzun süren işler için tasarlandı.</p>
+              <p>Joy 5.1, kodlama için eğittiğimiz yeni modelimiz. Eğitimine 2025'te başladık. Bir fikri alıp planlayan, kodu yazan, çalıştırıp test eden ve hataları kendisi düzelten, uzun süren işler için tasarlandı.</p>
               <p>Yukarıdaki fragman ve arkasındaki oyun Joy 5.1 ile yaklaşık 25 dakikada hazırlandı: oyunun kodu, sahneleri, oynanışı ve tanıtım videosu tek oturumda üretildi. Bu, modelin uzun bir işi baştan sona taşıyabildiğini göstermek için seçtiğimiz örnek.</p>
               <p>Önceki modellerde uzun görevlerin ortasında yön kaybı, tamamlanmamış işi bitmiş gibi sunmak ve hata aldığında takılıp kalmak sık görülen sorunlardı. Joy 5.1'i bu davranışlara odaklanarak eğittik: işi bitirmeden bırakmaz, kestirme yollara sapmaz, sorunun belirtisini değil kaynağını düzeltir ve çalışırken seni bilgilendirir.</p>
               <p>Joy 5.1 özellikle oyun geliştirmede ve ekranı görerek uygulamaları kullanmayı gerektiren işlerde güçlüdür. Aşağıda modelin neler yapabildiğini, yaptığı oyunlardan örnekleri ve diğer modellerle karşılaştırmayı bulabilirsin.</p>
@@ -107,7 +107,7 @@ export default function Joy() {
         <section className="border-t border-[#e6e4dc] py-12">
           <h2 className="text-[26px]" style={serif}>Karşılaştırmalar</h2>
           <p className="mt-4 text-[17px] leading-relaxed text-[#3d3d3a]" style={serif}>
-            Kodlama ve oyun geliştirme görevlerinde yaptığımız değerlendirmelerde Joy 5.1, Claude Opus 5'in küçük bir farkla önüne geçti ve GPT-6 Astra'yı geride bıraktı.
+            Yaptığımız değerlendirmelerde Joy 5.1, tabloda yer alan tüm testlerde Claude Opus 5 ve GPT-5.6 Sol'un önünde yer aldı.
           </p>
           {benchmarks.length === 0 ? (
             <p className="mt-6 rounded-xl border border-dashed border-[#d6d3c8] p-6 text-[15px] text-[#6b6a64]" style={serif}>
@@ -132,7 +132,7 @@ export default function Joy() {
                         <p className="text-[12px] text-[#6b6a64]">{row.test}</p>
                       </td>
                       {MODELS.map((m, i) => (
-                        <td key={m} className={`border border-[#d6d3c8] p-3 align-top ${i === 0 ? "bg-[#ccd9c0] font-semibold" : ""}`}>
+                        <td key={m} className={`whitespace-pre-line border border-[#d6d3c8] p-3 align-top ${i === 0 ? "bg-[#ccd9c0] font-semibold" : ""}`}>
                           {row.values[m] ?? "—"}
                         </td>
                       ))}
@@ -141,6 +141,11 @@ export default function Joy() {
                 </tbody>
               </table>
             </div>
+          )}
+          {benchmarks.length > 0 && (
+            <ol className="mt-5 flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-relaxed text-[#6b6a64]">
+              {footnotes.map((f) => <li key={f}>{f}</li>)}
+            </ol>
           )}
         </section>
 
