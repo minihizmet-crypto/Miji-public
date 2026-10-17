@@ -11,22 +11,38 @@ const CLIPS = [
   { src: "/joy/arena.mp4", title: "Gece arenası" },
 ];
 
+const FAQ = [
+  { q: "Joy 5.1'i ne zaman kullanmalıyım?", a: "Birden fazla adım ve dosya gerektiren kodlama işlerinde, oyun ve uygulama geliştirmede, ekranı görerek bir uygulamayı kullanması gereken görevlerde ve saatler sürebilecek uzun işlerde. Kısa bir soru ya da hızlı bir sohbet için daha hafif modeller yeterlidir." },
+  { q: "Oyunu ve fragmanı gerçekten Joy 5.1 mi yaptı?", a: "Evet. Bu sayfadaki fragman ve oyun klipleri Joy 5.1'in tek bir oturumda ürettiği çıktılardır; oyunun kodu, sahneleri ve tanıtım videosu dahil." },
+  { q: "Masaüstü kontrolü nasıl çalışıyor?", a: "Model ekranın görüntüsünü alır, ne olduğunu anlar ve tıklama, yazma ve kaydırma gibi eylemlerle uygulamayı kullanır. Her eylemden sonra yeni görüntüye bakarak sonucu kontrol eder." },
+  { q: "Joy 5.1 hata yaptığında ne olur?", a: "Çalıştırdığı komutun ya da testin çıktısını okur, hatanın nedenini bulur ve düzeltip yeniden dener. Çözemediği bir durumda bunu saklamaz, sana açıkça söyler." },
+  { q: "Karşılaştırmalar nasıl yapıldı?", a: "Ölçüm sonuçlarının ayrıntıları hazır olduğunda bu sayfada yayınlanacak." },
+];
+
 const USES = [
   {
     title: "Kodlama",
-    text: "Joy 5.1, kodlama için eğitilmiş bir modeldir. Oyun ve uygulama gibi uçtan uca projeleri planlar, yazar, çalıştırıp test eder ve hataları kendisi düzeltir.",
+    text: "Joy 5.1 kodlama için eğitildi. Tek bir dosyadaki küçük düzeltmeden, birçok dosyaya yayılan özelliklere kadar işi önce planlar, sonra kodu yazar, çalıştırır ve çıktıyı kontrol eder. Bir test ya da derleme hata verdiğinde bunu geçiştirmez; hatanın kaynağını bulur ve düzeltir. Yazdığı kodu kendisi çalıştırıp doğruladığı için sana yarım ya da denenmemiş iş teslim etmeye çalışmaz.",
   },
   {
     title: "Oyun geliştirme",
-    text: "Bir fikirden oynanabilir bir oyuna ve tanıtım fragmanına kadar uzun süren işleri tek oturumda sürdürür.",
+    text: "Bir fikirden oynanabilir bir oyuna giden yol çok parçalıdır: sahneler, karakterler, kontroller, ışık ve ses, hata ayıklama. Joy 5.1 bu parçaları tek bir oturumda bir arada tutar. Bu sayfadaki oyun ve fragmanı yaklaşık 25 dakikada hazırladı: oyunun kodunu yazdı, sahnelerini kurdu, oynanışı denedi ve tanıtım videosunu üretti.",
   },
   {
     title: "Masaüstü kontrolü",
-    text: "Ekranı görür, uygulamaları açar, tıklar ve yazar. Birden fazla uygulamaya yayılan işleri adım adım ilerletir.",
+    text: "Joy 5.1 ekranı görür; uygulamaları açar, tıklar, yazar ve gördüğüne göre bir sonraki adımı seçer. Birden fazla uygulamaya yayılan işlerde, örneğin bir oyunu çalıştırıp kayıt almak ve sonucu başka bir araçta düzenlemek gibi, adımlar arasında bağlamı kaybetmez.",
   },
   {
-    title: "Ajanlar",
-    text: "Saatler süren işlerde plan yapar, gerekli araçları kullanır, bir adım başarısız olursa toparlanır ve ilerlemeyi bildirir.",
+    title: "Uzun süren görevler",
+    text: "Saatler alan işlerde modelin en büyük sorunu yarı yolda kaybolmaktır. Joy 5.1 işi adımlara böler, ilerlemeyi takip eder, bir adım başarısız olursa toparlanır ve ne yaptığını açık bir şekilde gösterir. Böylece büyük bir işi verip dönüşte tamamlanmış sonucu inceleyebilirsin.",
+  },
+  {
+    title: "Görsel anlama",
+    text: "Ekran görüntülerini, tasarımları ve oyun çıktılarını okuyabilir. Yazdığı arayüzün ya da oyunun gerçekte nasıl göründüğüne bakıp hedefle karşılaştırır ve farkı kapatmak için kodu düzeltir.",
+  },
+  {
+    title: "Ajan olarak çalışma",
+    text: "Joy 5.1 gerekli araçları kendisi seçer: dosya okur ve düzenler, komut çalıştırır, web'de arar, ekrana bakar. Riskli bir adımdan önce sana sorar ve işi bitirdiğinde ne değiştirdiğini özetler.",
   },
 ];
 
@@ -48,9 +64,6 @@ export default function Joy() {
           <p className="mx-auto mt-6 max-w-xl text-[19px] leading-snug text-[#3d3d3a]" style={serif}>
             Kodlama, oyun geliştirme ve bilgisayar kontrolü için eğitilmiş yeni nesil model.
           </p>
-          <div className="mx-auto mt-8 flex max-w-sm flex-col gap-3">
-            <a href="/" className="flex h-12 items-center justify-center rounded-lg bg-[#141413] text-[15px] text-white">Mini'de dene</a>
-          </div>
         </section>
 
         <section className="pb-14">
@@ -71,8 +84,9 @@ export default function Joy() {
             <p className="text-[15px]"><span className="font-semibold">Joy 5.1'i tanıtıyoruz</span>{releaseDate && <span className="ml-2 text-[#6b6a64]">{releaseDate}</span>}</p>
             <div className="mt-3 flex flex-col gap-4 text-[17px] leading-relaxed text-[#3d3d3a]" style={serif}>
               <p>Joy 5.1, kodlama için eğittiğimiz yeni modelimiz. Bir fikri alıp planlayan, kodu yazan, çalıştırıp test eden ve hataları kendisi düzelten, uzun süren işler için tasarlandı.</p>
-              <p>Yukarıdaki fragman ve arkasındaki oyun, Joy 5.1 ile yaklaşık 25 dakikada hazırlandı: oyunun kodu, sahneleri, oynanışı ve tanıtım videosu tek oturumda üretildi.</p>
-              <p>Joy 5.1 uzun görevlerde yarıda kalmamak, bir adım başarısız olduğunda toparlamak ve ne yaptığını sana açık biçimde göstermek üzere eğitildi. Oyun geliştirmede ve ekranı görerek uygulamaları kullanmayı gerektiren işlerde özellikle güçlüdür.</p>
+              <p>Yukarıdaki fragman ve arkasındaki oyun Joy 5.1 ile yaklaşık 25 dakikada hazırlandı: oyunun kodu, sahneleri, oynanışı ve tanıtım videosu tek oturumda üretildi. Bu, modelin uzun bir işi baştan sona taşıyabildiğini göstermek için seçtiğimiz örnek.</p>
+              <p>Önceki modellerde uzun görevlerin ortasında yön kaybı, tamamlanmamış işi bitmiş gibi sunmak ve hata aldığında takılıp kalmak sık görülen sorunlardı. Joy 5.1'i bu davranışlara odaklanarak eğittik: işi bitirmeden bırakmaz, kestirme yollara sapmaz, sorunun belirtisini değil kaynağını düzeltir ve çalışırken seni bilgilendirir.</p>
+              <p>Joy 5.1 özellikle oyun geliştirmede ve ekranı görerek uygulamaları kullanmayı gerektiren işlerde güçlüdür. Aşağıda modelin neler yapabildiğini, yaptığı oyunlardan örnekleri ve diğer modellerle karşılaştırmayı bulabilirsin.</p>
             </div>
           </div>
         </section>
@@ -92,6 +106,9 @@ export default function Joy() {
 
         <section className="border-t border-[#e6e4dc] py-12">
           <h2 className="text-[26px]" style={serif}>Karşılaştırmalar</h2>
+          <p className="mt-4 text-[17px] leading-relaxed text-[#3d3d3a]" style={serif}>
+            Kodlama ve oyun geliştirme görevlerinde yaptığımız değerlendirmelerde Joy 5.1, Claude Opus 5'in küçük bir farkla önüne geçti ve GPT-6 Astra'yı geride bıraktı.
+          </p>
           {benchmarks.length === 0 ? (
             <p className="mt-6 rounded-xl border border-dashed border-[#d6d3c8] p-6 text-[15px] text-[#6b6a64]" style={serif}>
               Ölçüm sonuçları yakında burada yayınlanacak.
@@ -129,12 +146,27 @@ export default function Joy() {
 
         <section className="border-t border-[#e6e4dc] py-12">
           <h2 className="text-[26px]" style={serif}>Kullanım alanları</h2>
-          <div className="mt-6 grid gap-8 sm:grid-cols-2">
+          <div className="mt-8 grid gap-10 sm:grid-cols-2">
             {USES.map((u) => (
               <div key={u.title}>
                 <h3 className="text-[18px] font-medium">{u.title}</h3>
                 <p className="mt-2 text-[16px] leading-relaxed text-[#3d3d3a]" style={serif}>{u.text}</p>
               </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-t border-[#e6e4dc] py-12">
+          <h2 className="text-[26px]" style={serif}>Sık sorulan sorular</h2>
+          <div className="mt-6 divide-y divide-[#e6e4dc] border-y border-[#e6e4dc]">
+            {FAQ.map((f) => (
+              <details key={f.q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-medium">
+                  {f.q}
+                  <span className="text-[22px] leading-none text-[#6b6a64] transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-[16px] leading-relaxed text-[#3d3d3a]" style={serif}>{f.a}</p>
+              </details>
             ))}
           </div>
         </section>
