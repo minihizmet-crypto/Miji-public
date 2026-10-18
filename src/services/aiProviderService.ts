@@ -62,7 +62,7 @@ export async function executeMultiProviderChatStream(
   const model = preferredProvider || "joy";
   const controller = new AbortController();
   // Uzun yanıtlarda (site/kod üretimi) akışın yarıda kesilmemesi için üst sınırı 120 sn yap.
-  const timer = window.setTimeout(() => controller.abort(), 45000);
+  const timer = window.setTimeout(() => controller.abort(), 120000);
   try {
     const response = await fetch("/chatrequest", {
       method: "POST",
