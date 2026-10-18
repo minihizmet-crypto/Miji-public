@@ -76,3 +76,20 @@ export const MEMORY_EXPORT_PROMPT = `Bir yapay zekâ asistanından diğerine ba�
 - Şu anda yarım kalmış işler ve en son nerede kaldığım
 
 Şifre, kart/kimlik numarası gibi gizli bilgileri yazma. Emin olmadığın şeyleri tahmin etme. Yalnızca özeti yaz.`;
+
+/** Tek istekte hem sohbet başlığı (gerekirse) hem güncel bellek üretir — istek sayısını azaltır. */
+export async function titleAndMemory(existing: string, userText: string, assistantText: string, needTitle: boolean): Promise<{ title: string; memory: string }> {
+  const out = await ask(
+    MEMORY_SYSTEM + (needTitle
+      ? '\n\nÇIKTI BİÇİMİ (zorunlu):\nBAŞLIK: <2-5 kelimelik Türkçe sohbet başlığı>\nBELLEK:\n<güncel bellek metni>'
+      : '\n\nÇIKTI BİÇİMİ (zorunlu):\nBELLEK:\n<güncel bellek metni>'),
+    `MEVCUT BELLEK:\n${(existing || "(boş)").slice(0, 1500)}\n\nYENİ KONUŞMA:\nKullanıcı: ${userText.slice(0, 800)}\n\nAsistan: ${assistantText.slice(0, 800)}`,
+    20000
+  );
+  if (!out) return { title: "", memory: "" };
+  const tm = out.match(/BAŞLIK:\s*(.+)/i);
+  const title = tm ? tm[1].replace(/^["'“”‘’\s]+|["'“”‘’.\s]+$/g, "").slice(0, 60) : "";
+  const mm = out.match(/BELLEK:\s*([\s\S]*)$/i);
+  const memory = (mm ? mm[1] : needTitle ? "" : out).trim().slice(0, 2000);
+  return { title: title.length >= 2 ? title : "", memory: memory.length >= 10 ? memory : "" };
+}

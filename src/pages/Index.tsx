@@ -26,7 +26,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { getCredits, isUnlimited, setUnlimited, initDemoCredits, addCredits, isProCampaignActive, getVideoQuota, recordVideoGeneration } from "@/lib/credits";
 import { getUserMemory, getMemoryForPrompt, pushRecentTurn, setUserMemory, appendUserMemory, buildMemoryPrompt, getMemoryKey } from "@/lib/memory";
-import { generateChatTitle, summarizeIntoMemory } from "@/services/chatIntelligence";
+import { titleAndMemory } from "@/services/chatIntelligence";
 import { getTokenState, recordTokenUsage, showQuotaExhaustedToast } from "@/lib/tokens";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -400,7 +400,11 @@ export default function Index() {
   const [smartEdit, setSmartEdit] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
-    try { return localStorage.getItem("mini_sidebar_open") !== "0"; } catch { return true; }
+    try {
+      const saved = localStorage.getItem("mini_sidebar_open");
+      if (saved !== null) return saved !== "0";
+      return window.innerWidth >= 1024; // telefon yatayında ince çubuk olarak başla
+    } catch { return true; }
   });
   const toggleSidebar = () => setSidebarOpen((v) => {
     const next = !v;
@@ -1115,15 +1119,13 @@ export default function Index() {
     void (async () => {
       try {
         const list0: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
-        if (!list0.find((r) => r.id === sessionId)?.title) {
-          const title = await generateChatTitle(userText, ans);
-          if (title) {
-            const list: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
-            setHistoryList(persistSiteHistory(storageKey, list.map((r) => (r.id === sessionId ? { ...r, title } : r))));
-          }
+        const needTitle = !list0.find((r) => r.id === sessionId)?.title;
+        const { title, memory } = await titleAndMemory(getUserMemory(user), userText, ans, needTitle);
+        if (title) {
+          const list: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
+          setHistoryList(persistSiteHistory(storageKey, list.map((r) => (r.id === sessionId ? { ...r, title } : r))));
         }
-        const mem = await summarizeIntoMemory(getUserMemory(user), userText, ans);
-        if (mem) setUserMemory(user, mem);
+        if (memory) setUserMemory(user, memory);
       } catch (memErr) { console.warn("Bellek güncellenemedi", memErr); }
     })();
   }
