@@ -13,7 +13,7 @@ export default {
       },
     },
     extend: {
-      screens: { md: "640px" },
+      screens: { md: "0px" },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

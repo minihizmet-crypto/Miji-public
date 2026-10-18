@@ -90,7 +90,7 @@ export const SiteEngineSelectionModal: React.FC<SiteEngineSelectionModalProps> =
                 </span>
               </div>
               <h3 className="text-base font-bold text-stone-100 mb-1 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-400" /> Mini AI Hızlı SaaS
+                <Zap className="w-4 h-4 text-amber-400" /> Hızlı SaaS
               </h3>
               <p className="text-xs text-stone-400 mb-4 leading-relaxed">
                 Ultra hızlı canlı visual akış, Tailwind & Lucide entegreli, anında çalışan SPA ve tek tıkla canlı yayın.

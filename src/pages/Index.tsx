@@ -1718,7 +1718,7 @@ export default function Index() {
       effortDirective += " Kullanıcı yalnızca selam verirse (merhaba, selam, sa vs.) önce <thinking>kısa bir düşünce planı</thinking> yazıp Mini AI kimliğini koruyarak \"Merhaba! Ben Mini AI. Bugün sana nasıl yardımcı olabilirim?\" diye yanıtla.";
 
       // Ortak Mini AI promptu Mini AI Hızlı ve Joy modlarında kullanılır.
-      const isCoreMiniModel = activeModel === "fast" || activeModel === "Mini AI Hızlı" || activeModel === "joy";
+      const isCoreMiniModel = activeModel === "fast" || activeModel === "Hızlı" || activeModel === "joy";
       // Stream herkese açık (tüm modeller anında akar); backend failover + Gemini/Supabase/prexzy
       // yedekleri sayesinde stream desteklemeyen sağlayıcıda yanıt boş kalmaz.
       const useStream = true;
@@ -1736,23 +1736,37 @@ export default function Index() {
           // Site üretiminde ham kodu kullanıcıya dökme; yerine bir "oluşturuluyor" durumu göster.
           setMessages((items) => [...items, { role: "assistant", chat: wantsSite ? "🚀 Siteniz ve canlı önizleme oluşturuluyor..." : "", createdAt: streamPlaceholderId }]);
           streamActive = true;
+          let typeQueue = "";
+          let typeTimer: number | undefined;
           try {
             const streamed = await executeMultiProviderChatStream(
               chatMsgs,
               activeModel,
               (delta) => {
                 if (wantsSite) return; // sitenin ham kodunu akışta sohbete ekleme
-                setMessages((items) => items.map((msg) => msg.createdAt === streamPlaceholderId ? { ...msg, chat: (msg.chat || "") + delta } : msg));
+                // Harf harf (daktilo) akış: gelen parçalar kuyruğa girer, hızlıca yazılır.
+                typeQueue += delta;
+                if (!typeTimer) {
+                  typeTimer = window.setInterval(() => {
+                    if (!typeQueue) { window.clearInterval(typeTimer); typeTimer = undefined; return; }
+                    const n = Math.max(2, Math.ceil(typeQueue.length / 20));
+                    const piece = typeQueue.slice(0, n);
+                    typeQueue = typeQueue.slice(n);
+                    setMessages((items) => items.map((msg) => msg.createdAt === streamPlaceholderId ? { ...msg, chat: (msg.chat || "") + piece } : msg));
+                  }, 22);
+                }
               },
               selectedEffort,
               getMemoryForPrompt(user)
             );
+            for (let w = 0; typeQueue && w < 150; w++) await new Promise((r) => setTimeout(r, 30));
             aiTextResponse = streamed.text || "";
             if (streamed.usage?.total) lastUsageTotal = streamed.usage.total;
             providerReasoning = streamed.reasoning || "";
 
           } catch (streamErr) {
             console.warn("Stream failed; fallback to normal.", streamErr);
+            typeQueue = "";
             lastChatErr = String((streamErr as any)?.message || streamErr || "").slice(0, 160);
             streamActive = false;
             if (streamPlaceholderId != null) setMessages((items) => items.filter((msg) => msg.createdAt !== streamPlaceholderId));
@@ -1821,6 +1835,7 @@ export default function Index() {
         return;
       }
 
+      aiTextResponse = aiTextResponse.replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/gi, "").trim() || aiTextResponse;
       if (finalToolCheck.cleanText) {
         aiTextResponse = finalToolCheck.cleanText;
       }
@@ -2051,7 +2066,7 @@ export default function Index() {
       setHistoryList(savedHistory);
 
       // Arka planda: sohbeti adlandır + belleği güncelle.
-      rememberTurn(currentSessionId, storageKey, currentPrompt, String(finalChat || aiTextResponse || ""));
+      if (!/^İsteğiniz alındı, yapay zeka servisi/.test(aiTextResponse)) rememberTurn(currentSessionId, storageKey, currentPrompt, String(finalChat || aiTextResponse || ""));
 
       if (parsed.code && parsed.codeType === "html") {
         autoPublish(parsed.code, currentSessionId);

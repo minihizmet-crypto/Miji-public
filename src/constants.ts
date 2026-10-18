@@ -7,7 +7,7 @@ export const ONLINE_COMPILER_API_KEY = "54a81b482603efeb0fdbf7ce5784e330";
 export const ADMIN_HASH = "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3";
 
 export const MODEL_OPTIONS = [
-  { v: "fast", label: "⚡ Mini AI Hızlı" },
+  { v: "fast", label: "⚡ Hızlı" },
   { v: "joy", label: "✦ Joy 5" },
 ];
 

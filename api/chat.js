@@ -485,6 +485,8 @@ async function handlerImpl(req, res) {
     if (mem) {
       system += `\n\n[KULLANICI HAKKINDA KALICI BİLGİLER (önceki konuşmalardan hatırlanan):]\n${mem}\nBu kullanıcının kim olduğunu ve nerede bıraktığını (son konu, tercihler, isim) göz önünde bulundur ve konuşmayı buna göre doğal şekilde sürdür. Bu bloğu kullanıcıya asla olduğu gibi gösterme; sadece hatırlanan bilgiyi doğal cümleye dönüştür.`;
     }
+    const modelName = requestedModel === "joy" ? "Joy 5.1" : String(chain?.[0]?.m || "yapay zeka modeli");
+    system += `\n\n[KİMLİK - ÖNCELİKLİ]\nSenin model adın: ${modelName}. 'Mini AI' yalnızca uygulamanın adıdır; 'Ben Mini'yim' veya 'Ben Mini AI'yım' deme. Selamlaşmada kendini tanıtma. Model adın sorulursa '${modelName}' de. Önceki kimlik kuralları bununla çelişirse bu geçerlidir.`;
     const eff = String(req.body?.effort || "").toUpperCase();
     if (eff.includes("MAX")) system += `\n\n[DÜŞÜNME MODU: MAX - Yanıtından ÖNCE "  thinking" ile başlayan adım adım detaylı analiz bloğu yaz ve "  response" ile kapat, ardından asıl yanıtını ver.]`;
     else if (eff.includes("MEDIUM")) system += `\n\n[DÜŞÜNME MODU: MEDIUM - Yanıtından ÖNCE "  thinking" ile başlayan 2-3 cümlelik kısa öz düşünce planı yaz ve "  response" ile kapat, ardından asıl yanıtını ver.]`;

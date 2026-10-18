@@ -54,7 +54,7 @@ export async function importIntoMemory(existing: string, pasted: string): Promis
       '- Son satır her zaman şu biçimde olsun: "- Son kalınan yer: <son konuşmada ne yapıldığı ve sıradaki adım, tek cümle>".',
       '- Mevcut belleğte "Son kalınan yer" satırı varsa onu koru.'
     ),
-    `MEVCUT BELLEK:\n${existing || "(boş)"}\n\nAKTARILAN BİLGİLER:\n${pasted.slice(0, 8000)}`,
+    `MEVCUT BELLEK:\n${(existing || "(boş)").slice(0, 1500)}\n\nAKTARILAN BİLGİLER:\n${pasted.slice(0, 5500)}`,
     30000
   );
   if (out && out.length >= 10) return out.slice(0, 2000);
