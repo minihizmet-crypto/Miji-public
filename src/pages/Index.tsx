@@ -1107,19 +1107,45 @@ export default function Index() {
     }
   }, [messages]);
 
+  // Her turdan sonra: son konuşmalar günlüğü + sohbet başlığı + kalıcı bellek özeti (arka planda).
+  function rememberTurn(sessionId: string, storageKey: string, userText: string, answer: string) {
+    const ans = String(answer || "").trim();
+    if (!ans || !userText.trim()) return;
+    pushRecentTurn(user, userText, ans);
+    void (async () => {
+      try {
+        const list0: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        if (!list0.find((r) => r.id === sessionId)?.title) {
+          const title = await generateChatTitle(userText, ans);
+          if (title) {
+            const list: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
+            setHistoryList(persistSiteHistory(storageKey, list.map((r) => (r.id === sessionId ? { ...r, title } : r))));
+          }
+        }
+        const mem = await summarizeIntoMemory(getUserMemory(user), userText, ans);
+        if (mem) setUserMemory(user, mem);
+      } catch (memErr) { console.warn("Bellek güncellenemedi", memErr); }
+    })();
+  }
+
   // Mini Otomatik: niyeti yapay zekâ belirler (düşünme derinliği + web araması).
   async function sendRouted(value: string, options?: { think: boolean; deepSearch: boolean; mode?: "auto" | "fast" | "think" }) {
     let think = !!options?.think;
     let search = !!options?.deepSearch;
-    if (options?.mode === "auto" && !search && value.trim().length >= 25 && !value.trim().startsWith("/")) {
-      const intent = await detectIntent(value);
+    let agent = false;
+    const v = value.trim();
+    if (options?.mode === "auto" && !search && v.length >= 25 && !v.startsWith("/")) {
+      const intent = await detectIntent(v);
       think = intent.think;
       search = intent.search;
+      agent = intent.agent;
+    } else if (v.startsWith("/")) {
+      agent = true;
     }
-    send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low" });
+    send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent });
   }
 
-  async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig }) {
+  async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig; chatOnly?: boolean }) {
     const activeModel = opts?.model || model;
     const rawPrompt = (opts?.customPrompt !== undefined ? opts.customPrompt : input).trim();
     if (!rawPrompt && pendingAttachments.length === 0) return;
@@ -1378,7 +1404,7 @@ export default function Index() {
     const isScreenshotToCode = isScreenshotToCodeRequest(currentPrompt, hasImages);
     const wantsSite = !isFix && !isImageOnly && hasSiteSlash; // keyword tabanlı tespit KALDIRILDI (AI anlar)
     // Ajan modu HER ZAMAN açık (buton kaldırıldı); yalnızca açık /site komutu site üreticiye gider.
-    const useAgent = !hasSiteSlash;
+    const useAgent = !hasSiteSlash && (!opts?.chatOnly || pendingAttachments.some((a) => a.kind === "file"));
 
     // ⚡ AKILLI YÖNLENDİRME: keyword listesiyle site üretimine ZORLAMA YOK.
     // Yalnızca kullanıcı açıkça "/site" (veya /siteuret|/web|/sayfa) yazarsa site
@@ -1428,7 +1454,8 @@ export default function Index() {
         const fileContentNote = uploadedFile && !isZip && uploadedFile.data
           ? `\n\n[Kullanıcının Gönderdiği Dosya: "${uploadedFile.name}"]\n\`\`\`\n${uploadedFile.data.slice(0, 30000)}\n\`\`\`\n`
           : "";
-        const effectivePrompt = currentPrompt + fileContentNote;
+        const memNote = getMemoryForPrompt(user);
+        const effectivePrompt = (memNote ? `[KULLANICI HAKKINDA HATIRLANANLAR - gerekirse kullan, kullanıcıya olduğu gibi gösterme]\n${memNote}\n\n[KULLANICI MESAJI]\n` : "") + currentPrompt + fileContentNote;
         // Ajan metnini olaylardan topla (yanıt her koşulda görünsün)
         let agentText = "";
         const meta = await streamAgentSession(
@@ -1488,11 +1515,12 @@ export default function Index() {
             created_at: prev?.created_at || new Date().toISOString(),
             updated_at: new Date().toISOString(),
             published_url: prev?.published_url || null, screenshot_url: null,
-            projectName: prev?.projectName, messages: slimMsgs,
+            projectName: prev?.projectName, title: prev?.title, messages: slimMsgs,
           };
           const others = hist.filter((p) => p.id !== sid);
           setHistoryList(persistSiteHistory(hKey, [row, ...others]));
           log("success", "💾 Ajan konuşması geçmişe kaydedildi");
+          rememberTurn(sid, hKey, currentPrompt, agentText);
         } catch { /* kota */ }
 
         // ── CANLI YAYIN: üretilen siteyi herkesin erişebileceği linke yayınla (rastgele kelimeler) ──
@@ -1673,7 +1701,7 @@ export default function Index() {
       let streamPlaceholderId: number | null = null;
       let streamActive = false;
 
-      const selectedEffort = opts?.effort || "Medium";
+      const selectedEffort = opts?.effort || "Low";
       let effortDirective = "";
       if (selectedEffort === "Medium") {
         effortDirective = "[DÜŞÜNME MODU: MEDIUM - Yanıtından önce mutlaka <think>2-3 cümlelik kısa ve öz düşünce planı</think> bloğu yaz, ardından asıl yanıtını ver.]";
@@ -2017,25 +2045,8 @@ export default function Index() {
       const savedHistory = persistSiteHistory(storageKey, updatedHistory);
       setHistoryList(savedHistory);
 
-      // Arka planda: sohbeti adlandır + her turda kalıcı belleği özetleyerek güncelle.
-      const chatAnswer = String(finalChat || aiTextResponse || "").trim();
-      if (chatAnswer) {
-        pushRecentTurn(user, currentPrompt, chatAnswer);
-        void (async () => {
-          try {
-            if (!existingSession?.title) {
-              const title = await generateChatTitle(currentPrompt, chatAnswer);
-              if (title) {
-                const list: SiteRow[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
-                const next = list.map((r) => (r.id === currentSessionId ? { ...r, title } : r));
-                setHistoryList(persistSiteHistory(storageKey, next));
-              }
-            }
-            const mem = await summarizeIntoMemory(getUserMemory(user), currentPrompt, chatAnswer);
-            if (mem) setUserMemory(user, mem);
-          } catch (memErr) { console.warn("Bellek güncellenemedi", memErr); }
-        })();
-      }
+      // Arka planda: sohbeti adlandır + belleği güncelle.
+      rememberTurn(currentSessionId, storageKey, currentPrompt, String(finalChat || aiTextResponse || ""));
 
       if (parsed.code && parsed.codeType === "html") {
         autoPublish(parsed.code, currentSessionId);
