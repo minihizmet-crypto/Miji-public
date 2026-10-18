@@ -1696,6 +1696,7 @@ export default function Index() {
         ];
       }
 
+      let lastChatErr = "";
       let aiTextResponse = "";
       let lastUsageTotal: number | undefined;
       let providerReasoning = "";
@@ -1752,6 +1753,7 @@ export default function Index() {
 
           } catch (streamErr) {
             console.warn("Stream failed; fallback to normal.", streamErr);
+            lastChatErr = String((streamErr as any)?.message || streamErr || "").slice(0, 160);
             streamActive = false;
             if (streamPlaceholderId != null) setMessages((items) => items.filter((msg) => msg.createdAt !== streamPlaceholderId));
             streamPlaceholderId = null;
@@ -1779,6 +1781,7 @@ export default function Index() {
         try {
           const resp = await fetch(`${FN_BASE}/generate-site`, {
             method: "POST",
+            signal: AbortSignal.timeout(25000),
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${ANON}` },
             body: JSON.stringify({
               prompt: promptToSend, history: aiHistory, images: imgs,
@@ -1797,7 +1800,7 @@ export default function Index() {
       }
 
       if (!aiTextResponse) {
-        aiTextResponse = "İsteğiniz alındı, yapay zeka servisi şu anda meşgul olabilir. Lütfen tekrar deneyiniz.";
+        aiTextResponse = `İsteğiniz alındı, yapay zeka servisi şu anda meşgul olabilir. Lütfen tekrar deneyiniz.${lastChatErr ? `\n\n(Teknik ayrıntı: ${lastChatErr})` : ""}`;
       }
 
       // Token kullanımını kaydet (günlük 50M kota)
