@@ -11,6 +11,9 @@
     },
     "api/mobile-chat.js": {
       "maxDuration": 60
+    },
+    "api/chatrequest.js": {
+      "maxDuration": 60
     }
   },
   "routes": [
