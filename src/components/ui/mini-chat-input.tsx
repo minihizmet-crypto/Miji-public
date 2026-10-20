@@ -167,7 +167,7 @@ const AIChatInput = ({
   const hasText = inputValue.trim().length > 0
 
   const modePill = (
-    <div className="relative" ref={modeRef}>
+    <div className="relative max-sm:mr-auto" ref={modeRef}>
       <button
         type="button"
         onClick={e => {
@@ -298,7 +298,7 @@ const AIChatInput = ({
   ) : null
 
   const textInput = (
-    <div className="relative min-w-0 flex-1">
+    <div className="relative min-w-0 flex-1 max-sm:order-first max-sm:basis-full">
       <input
         type="text"
         value={inputValue}
@@ -401,7 +401,7 @@ const AIChatInput = ({
         ) : (
           <div className="flex w-full flex-col">
             {attachmentStrip}
-            <div className="flex w-full items-center gap-1.5 p-3">
+            <div className="flex w-full flex-wrap items-center gap-1.5 p-3 max-sm:px-2">
               {plusBtn}
               {textInput}
               {deepChip}

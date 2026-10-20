@@ -24,6 +24,10 @@ export interface AIResponseResult {
 // Compatibility export only. Real keys must never be shipped to the browser.
 export const GROQ_KEYS: string[] = [];
 
+// Seçili özel Mini'nin adı + talimatı. Sistem mesajları sunucuya gönderilmediği için ayrı alanla iletilir.
+let activePersona = "";
+export function setActivePersona(text: string) { activePersona = String(text || "").slice(0, 2500); }
+
 async function requestProxy(messages: AIMessage[], model: string, timeoutMs = 20000, effort = "", memory = "", plain = false): Promise<AIResponseResult> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -31,7 +35,7 @@ async function requestProxy(messages: AIMessage[], model: string, timeoutMs = 20
     const response = await fetch("/chatrequest", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", ...(localStorage.getItem("mini_ai_uid") ? { "x-user-id": localStorage.getItem("mini_ai_uid")! } : {}), ...securityHeaders() },
-      body: JSON.stringify({ model, messages: plain ? messages : messages.filter((message) => message.role !== "system"), ...(plain ? { plain: true, max_tokens: 900 } : {}), ...(effort ? { effort } : {}), ...(memory ? { memory } : {}) }),
+      body: JSON.stringify({ model, messages: plain ? messages : messages.filter((message) => message.role !== "system"), ...(plain ? { plain: true, max_tokens: 900 } : {}), ...(effort ? { effort } : {}), ...(memory ? { memory } : {}), ...(!plain && activePersona ? { persona: activePersona } : {}) }),
       signal: controller.signal,
     });
     const raw = await response.text();
@@ -78,6 +82,7 @@ export async function executeMultiProviderChatStream(
         stream: true,
         ...(effort ? { effort } : {}),
         ...(memory ? { memory } : {}),
+        ...(activePersona ? { persona: activePersona } : {}),
       }),
       signal: controller.signal,
     });

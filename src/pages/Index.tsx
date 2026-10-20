@@ -45,7 +45,7 @@ import {
   getDailyRemaining, spendDailyCredit, generateProjectApiKey, injectAIBridge, parseAIResponse, safeUUID, exportProjectToZip, generateVirtualPreviewHtml
 } from "../utils";
 import { validateAndHealSite } from "../services/siteValidatorService";
-import { detectIntent } from "../services/intentRouter";
+import { detectIntent, looksLikeAgentTask } from "../services/intentRouter";
 import { MessageList } from "../components/MessageList";
 import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
@@ -60,7 +60,7 @@ import UserProfilePopover from "../components/UserProfilePopover";
 import { ProjectFileTree } from "../components/ProjectFileTree";
 import { DatabaseSchemaViewer } from "../components/DatabaseSchemaViewer";
 import { MultiFileSandboxPreview } from "../components/MultiFileSandboxPreview";
-import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse } from "../services/aiProviderService";
+import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse, setActivePersona } from "../services/aiProviderService";
 import { runRoboflowInference, analyzeUploadedImage } from "../services/roboflowVisionService";
 import { performGeminiWebSearch, formatSearchResultsForAI, shouldAutoWebSearch } from "../services/webSearchService";
 import { parseAIToolCalls, ParsedQuestionItem } from "../utils/aiToolParser";
@@ -337,6 +337,10 @@ export default function Index() {
   const [activeMini, setActiveMini] = useState<MiniBot | null>(null);
   const activeMiniRef = useRef<MiniBot | null>(null);
   activeMiniRef.current = activeMini;
+  useEffect(() => {
+    setActivePersona(activeMini ? `${activeMini.name}\n${activeMini.instructions || ""}` : "");
+    return () => setActivePersona("");
+  }, [activeMini]);
   const [contactOpen, setContactOpen] = useState(false);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
@@ -1136,7 +1140,9 @@ export default function Index() {
     let search = !!options?.deepSearch;
     let agent = false;
     const v = value.trim();
-    if (options?.mode === "auto" && !search && v.length >= 25 && !v.startsWith("/")) {
+    if (options?.mode === "auto" && !search && !v.startsWith("/") && v.length < 25 && looksLikeAgentTask(v)) {
+      agent = true;
+    } else if (options?.mode === "auto" && !search && v.length >= 25 && !v.startsWith("/")) {
       const intent = await detectIntent(v);
       think = intent.think;
       search = intent.search;
