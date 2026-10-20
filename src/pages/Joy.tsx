@@ -53,7 +53,10 @@ export default function Joy() {
         <a href="/" className="flex items-center gap-2 text-[17px] font-medium">
           <img src="/mini-logo.png" alt="" className="h-7 w-7 rounded-full" /> Mini
         </a>
-        <a href="/" className="rounded-full bg-[#141413] px-4 py-2 text-[14px] text-white">Mini'yi aç</a>
+        <div className="flex items-center gap-2">
+          <a href="/hakkinda" className="rounded-full border border-[#dedbd1] px-3 py-2 text-[12px] text-[#55544e] transition hover:border-[#d7b5a7] hover:text-[#141413] sm:px-4 sm:text-[13px]">Geliştirici hakkında</a>
+          <a href="/" className="rounded-full bg-[#141413] px-4 py-2 text-[13px] text-white sm:text-[14px]">Mini'yi aç</a>
+        </div>
       </header>
 
       <main className="mx-auto max-w-[900px] px-6 pb-24">
