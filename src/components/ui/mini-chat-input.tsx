@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Mic, Globe, Paperclip, Plus, ArrowUp, X, ChevronDown, Check, Sparkles, Zap, Brain } from 'lucide-react'
+import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, X, ChevronDown, Check, Sparkles, Zap, Brain } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
@@ -185,7 +185,7 @@ const AIChatInput = ({
       {modeMenuOpen && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-50 mb-2 w-72 rounded-2xl border border-stone-200 bg-white p-1.5 text-stone-800 shadow-xl dark:border-[#3a3b3f] dark:bg-[#2b2c2f] dark:text-[#e8eaed]"
+          className="absolute bottom-full left-0 z-50 mb-2 max-h-[60vh] w-72 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-1.5 text-stone-800 shadow-xl dark:border-[#3a3b3f] dark:bg-[#2b2c2f] dark:text-[#e8eaed]"
           onClick={e => e.stopPropagation()}
         >
           {([
@@ -209,6 +209,18 @@ const AIChatInput = ({
               {mode === item.id && <Check size={18} className="text-blue-500" />}
             </button>
           ))}
+          <div
+            role="menuitem"
+            aria-disabled="true"
+            title="Joy 5.1 30 Kasım'da duyurulacak"
+            className="flex w-full cursor-not-allowed select-none items-center gap-3 rounded-xl px-3 py-2.5 text-left opacity-60"
+          >
+            <span className="text-stone-500 dark:text-[#bdc1c6]"><Lock size={18} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-medium">Joy 5.1</span>
+              <span className="block text-[12px] text-stone-500 dark:text-[#9aa0a6]">30 Kasım'da duyurulacak</span>
+            </span>
+          </div>
           <div className="my-1 h-px bg-stone-200 dark:bg-[#3a3b3f]" />
           <button
             type="button"
