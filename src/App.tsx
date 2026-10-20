@@ -19,6 +19,7 @@ import AgentPage from "./pages/AgentPage.tsx";
 import ClaudeInputDemo from "./pages/ClaudeInputDemo.tsx";
 import ParticleTextPage from "./pages/ParticleTextPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import AboutAhmet from "./pages/AboutAhmet";
 
 const queryClient = new QueryClient();
 
@@ -125,6 +126,9 @@ const App = () => {
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Landing />} />
+              <Route path="/hakkinda" element={<AboutAhmet />} />
+              <Route path="/about" element={<AboutAhmet />} />
+              <Route path="/ahmet-avci" element={<AboutAhmet />} />
               <Route path="/app" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/admin" element={<Admin />} />
