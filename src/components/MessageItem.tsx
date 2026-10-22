@@ -584,8 +584,8 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
                 <Globe className="h-3.5 w-3.5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold text-neutral-900 dark:text-[#e3e3e3]">Web'den bulunanlar</span>
-                <span className="block text-[10px] text-neutral-500 dark:text-[#9aa0a6]">{m.webSearchSources.length} kaynak · Mini'nin yanıtını destekliyor</span>
+                <span className="block text-xs font-semibold text-neutral-900 dark:text-[#e3e3e3]">{m.webSearchSources.some((source) => !!source.videoId) ? "YouTube videoları" : "Bulunan kaynaklar"}</span>
+                <span className="block text-[10px] text-neutral-500 dark:text-[#9aa0a6]">{m.webSearchSources.length} video/kaynak · Mini'nin yanıtını destekliyor</span>
               </span>
               <span className="rounded-full border border-neutral-200 px-2 py-1 text-[10px] text-neutral-500 dark:border-[#3c4043] dark:text-[#bdc1c6]">Canlı araştırma</span>
             </div>
@@ -607,6 +607,9 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
                       <ExternalLink className="ml-auto h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
                     </span>
                     <span className="line-clamp-2 text-xs font-semibold leading-5 text-neutral-900 dark:text-[#e8eaed]">{source.title || source.url}</span>
+                    {source.thumbnail && (
+                      <img src={source.thumbnail} alt="" loading="lazy" className="mt-2 aspect-video w-full rounded-lg object-cover bg-neutral-200 dark:bg-[#303134]" />
+                    )}
                     {source.snippet && (
                       <span className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-neutral-600 dark:text-[#bdc1c6]">{source.snippet}</span>
                     )}
