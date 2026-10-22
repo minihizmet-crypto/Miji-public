@@ -289,21 +289,35 @@ ${items}
 }
 
 
-/** Server-side Google Search grounding via Gemini; the API key never reaches the browser. */
-export async function performGeminiWebSearch(query: string): Promise<WebSearchResult[]> {
-  const response = await fetch("/api/web-search", {
+/** Detect when inline YouTube videos add value to the current chat answer. */
+export function shouldAutoYouTubeSearch(text: string): boolean {
+  const q = text.toLocaleLowerCase("tr");
+  const patterns = [
+    /youtube/, /video(?:su|ları|lari|lar|larım|ları)?/, /izle(?:mek|me|yeyim|yelim)?/,
+    /nasıl yapılır/, /nasıl yapabilirim/, /adım adım/, /öğretici/, /tutorial/,
+    /ders anlatımı/, /konu anlatımı/, /şarkı/, /müzik/, /klip/, /gameplay/,
+    /oynanış/, /inceleme videosu/, /ürün inceleme/, /karşılaştırma videosu/,
+    /belgesel/, /fragman/, /film önerisi/, /kanalı/, /kanal öner/
+  ];
+  return patterns.some((pattern) => pattern.test(q));
+}
+
+/** YouTube Data API v3 server endpoint. The key stays on Vercel. */
+export async function performYouTubeSearch(query: string): Promise<WebSearchResult[]> {
+  const response = await fetch("/api/youtube-search", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ query: query.trim() }),
-    signal: AbortSignal.timeout(16000),
+    signal: AbortSignal.timeout(12000),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error || "Web search is temporarily delayed.");
-
-  const answer = typeof data?.text === "string" ? data.text.trim() : "";
-  const sources = Array.isArray(data?.sources) ? data.sources : [];
-  return [
-    ...(answer ? [{ title: "Google Search ile oluşturulan güncel araştırma", url: "https://www.google.com/search?q=" + encodeURIComponent(query), snippet: answer.slice(0, 450), source: "Gemini 2.5 Flash + Google Search", deepContent: answer, readSuccess: true }] : []),
-    ...sources.map((source: WebSearchResult) => ({ ...source, source: source.source || "Google Search" })),
-  ];
+  if (!response.ok) throw new Error(data?.error || "YouTube video search is temporarily unavailable.");
+  return Array.isArray(data?.videos) ? data.videos.map((video: any) => ({
+    title: String(video.title || "YouTube videosu"),
+    url: String(video.url || ""),
+    source: String(video.channelTitle || "YouTube"),
+    snippet: String(video.description || ""),
+    thumbnail: typeof video.thumbnail === "string" ? video.thumbnail : undefined,
+    videoId: typeof video.videoId === "string" ? video.videoId : undefined,
+  })).filter((video: WebSearchResult) => /^https:\/\//i.test(video.url)) : [];
 }
