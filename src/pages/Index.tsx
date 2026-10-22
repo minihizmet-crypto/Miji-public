@@ -2244,7 +2244,7 @@ export default function Index() {
   }
 
   return (
-    <div className={`relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#0e0f11] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
+    <div className={`relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
       <DesktopSidebar
         open={sidebarOpen}
         onToggle={toggleSidebar}
@@ -2281,7 +2281,7 @@ export default function Index() {
         userAvatar={user?.avatar || user?.user_metadata?.avatar_url || "/mini-avatar.png"}
         userName={user?.name || user?.user_metadata?.full_name || user?.user_metadata?.name || localStorage.getItem("mini_ai_user_name") || (user?.email ? String(user.email).split("@")[0] : "Mini AI")}
       />
-      <header className="shrink-0 relative z-20 h-14 border-b border-stone-200/60 dark:border-stone-800/80 bg-[#faf7f5]/90 dark:bg-[#0e0f11]/90 md:border-b-0 md:bg-transparent md:dark:bg-transparent backdrop-blur-md transition-colors duration-200">
+      <header className="shrink-0 relative z-20 h-14 border-b border-stone-200/60 dark:border-stone-800/80 bg-[#faf7f5]/90 dark:bg-[#131314]/90 md:border-b-0 md:bg-transparent md:dark:bg-transparent backdrop-blur-md transition-colors duration-200">
         <div className="flex items-center justify-between px-3 sm:px-5 h-14 gap-2">
           <div className="flex items-center gap-2">
             <button
