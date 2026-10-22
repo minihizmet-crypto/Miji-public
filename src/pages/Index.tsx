@@ -1369,8 +1369,8 @@ export default function Index() {
     // YouTube aramasını yalnızca kullanıcı video/kanal kaynağı istediğinde çalıştır.
     let youtubeResults: NonNullable<Msg["youtubeResults"]> | undefined;
     const youtubeIntent = !isFix && !isImageOnly && !isVideoOnly &&
-      ((/(youtube|you\\s*tube|youtube'da|youtube da)/i.test(currentPrompt) && /\\b(ara|araştır|bul|göster|öner|listele|kaynak|video|kanal|oynatma listesi)\\b/i.test(currentPrompt))
-       || /\\b(video|kanal|oynatma listesi)\\b.{0,45}\\b(bul|ara|öner|göster|listele)\\b/i.test(currentPrompt));
+      ((/(youtube|you\s*tube|youtube'da|youtube da)/i.test(currentPrompt) && /\b(ara|araştır|bul|göster|öner|listele|kaynak|video|kanal|oynatma listesi)\b/i.test(currentPrompt))
+       || /\b(video|kanal|oynatma listesi)\b.{0,45}\b(bul|ara|öner|göster|listele)\b/i.test(currentPrompt));
     if (youtubeIntent) {
       try {
         const kind: "video" | "channel" | "playlist" = /kanal/i.test(currentPrompt) ? "channel" : /oynatma listesi|playlist/i.test(currentPrompt) ? "playlist" : "video";
