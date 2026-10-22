@@ -62,7 +62,7 @@ import { DatabaseSchemaViewer } from "../components/DatabaseSchemaViewer";
 import { MultiFileSandboxPreview } from "../components/MultiFileSandboxPreview";
 import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse, setActivePersona } from "../services/aiProviderService";
 import { runRoboflowInference, analyzeUploadedImage } from "../services/roboflowVisionService";
-import { performGeminiWebSearch, formatSearchResultsForAI, shouldAutoWebSearch } from "../services/webSearchService";
+import { performYouTubeSearch, formatSearchResultsForAI, shouldAutoYouTubeSearch } from "../services/webSearchService";
 import { parseAIToolCalls, ParsedQuestionItem } from "../utils/aiToolParser";
 import { InteractiveQuestionsWidget } from "../components/InteractiveQuestionsWidget";
 import { SiteEngineSelectionModal, SiteEngineType } from "../components/SiteEngineSelectionModal";
@@ -1666,23 +1666,27 @@ export default function Index() {
       let capturedWebQuery: string | undefined = undefined;
       let capturedWebSources: any[] | undefined = undefined;
 
-      const needsWebSearch = isWebSearchMode || isWebSearch;
-      if (needsWebSearch && !isFix) {
+      // YouTube Data API v3: mevcut sohbet içinde, video/tanıtım/öğretici içerik gerektiğinde otomatik araştır.
+      // Manuel derin arama anahtarı da aynı akışı kullanır; ayrı arama sayfası/butonu eklenmez.
+      const needsYouTubeSearch = (isWebSearchMode || isWebSearch || shouldAutoYouTubeSearch(currentPrompt)) && !isFix && !isImageOnly && !isVideoOnly;
+      if (needsYouTubeSearch) {
         setIsWebSearchMode(false);
         capturedWebQuery = currentPrompt;
-        log("ai", `🔍 Web Arama: "${currentPrompt}" taranıyor...`);
-        toast.info(`Web Arama: "${currentPrompt.slice(0, 45)}..."`);
+        log("ai", `▶ YouTube: "${currentPrompt}" için videolar aranıyor...`);
         try {
-          const searchResults = await performGeminiWebSearch(currentPrompt);
-          capturedWebSources = searchResults;
-          log("success", `🌐 Web: ${searchResults.length} canlı kaynak bulundu.`);
-          const formattedResults = formatSearchResultsForAI(currentPrompt, searchResults);
-          promptToSend = `${formattedResults}\n\n[KULLANICI SORUSU: ${promptToSend}]`;
+          const searchResults = await performYouTubeSearch(currentPrompt);
+          if (searchResults.length) {
+            capturedWebSources = searchResults;
+            log("success", `▶ YouTube Data API v3: ${searchResults.length} video bulundu.`);
+            const formattedResults = formatSearchResultsForAI(currentPrompt, searchResults);
+            promptToSend = `${formattedResults}\n\n[KULLANICI SORUSU: ${promptToSend}]`;
+          } else {
+            log("ai", "YouTube bu sorgu için video sonucu döndürmedi; normal sohbet devam ediyor.");
+          }
         } catch (searchErr) {
-          console.warn("Pre-prompt web search error:", searchErr);
-          const delayMessage = "Üzgünüz, şu an kısa bir gecikme yaşanabilir. Lütfen saygı gösteriniz; en kısa süre içinde çözeceğiz.";
-          log("error", delayMessage);
-          toast.error(delayMessage);
+          console.warn("YouTube Data API v3 lookup error:", searchErr);
+          // Araştırma başarısız olursa asıl sohbeti engelleme.
+          log("ai", "YouTube videolarına şu anda ulaşılamadı; normal sohbet devam ediyor.");
         }
       }
 
