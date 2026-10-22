@@ -1204,6 +1204,31 @@ export default function Index() {
       const videoPrompt = currentPrompt || "cinematic nature scene, beautiful landscape";
       const userMsg: Msg = { role: "user", chat: `🎬 Video Üret: ${videoPrompt}` };
       setMessages(m => [...m, userMsg]);
+
+    // YouTube aramasını yalnızca kullanıcı video/kanal kaynağı istediğinde çalıştır.
+    let youtubeResults: NonNullable<Msg["youtubeResults"]> | undefined;
+    const youtubeIntent = !isFix && !isImageOnly && !isVideoOnly &&
+      ((/(youtube|you\\s*tube|youtube'da|youtube da)/i.test(currentPrompt) && /\\b(ara|araştır|bul|göster|öner|listele|kaynak|video|kanal|oynatma listesi)\\b/i.test(currentPrompt))
+       || /\\b(video|kanal|oynatma listesi)\\b.{0,45}\\b(bul|ara|öner|göster|listele)\\b/i.test(currentPrompt));
+    if (youtubeIntent) {
+      try {
+        const kind: "video" | "channel" | "playlist" = /kanal/i.test(currentPrompt) ? "channel" : /oynatma listesi|playlist/i.test(currentPrompt) ? "playlist" : "video";
+        const searchResponse = await fetch("/api/youtube-search?" + new URLSearchParams({ q: currentPrompt.slice(0, 180), type: kind, maxResults: "6" }).toString());
+        const searchData = await searchResponse.json();
+        if (searchResponse.ok && Array.isArray(searchData.items)) {
+          youtubeResults = searchData.items;
+          log("success", "YouTube: " + youtubeResults.length + " sonuç bulundu.");
+        } else {
+          log("info", "YouTube araması bu istekte sonuç döndürmedi.");
+        }
+      } catch (error) {
+        console.warn("Inline YouTube search failed:", error);
+      }
+    }
+    const youtubeContext = youtubeResults && youtubeResults.length
+      ? "\\n\\n[GERÇEK YOUTUBE ARAMA SONUÇLARI — yanıt verirken bu kaynakları kullan, video başlıklarını uydurma]:\\n" + youtubeResults.map((v, i) => (i + 1) + ". " + v.title + " — " + v.channelTitle + " — " + v.url + "\\n" + v.description).join("\\n")
+      : "";
+
       log("info", `📤 🎬 Video Üret: ${videoPrompt.slice(0, 60)}`);
 
       const newMsg: Msg = {
@@ -1390,7 +1415,7 @@ export default function Index() {
         // ⚠ Kimlik (referans) karşılaştırması yerine SABİT runId kullan:
         // nesne ilk güncellemede değiştiği için sonraki olaylar düşüyordu.
         const agentRunId = Date.now() + Math.floor(Math.random() * 1000);
-        const placeholder: Msg = { role: "assistant", chat: "", autoEvents: [], autoUrl: undefined, createdAt: agentRunId };
+        const placeholder: Msg = { role: "assistant", chat: "", autoEvents: [], autoUrl: undefined, youtubeResults, createdAt: agentRunId };
         setMessages(m => [...m, placeholder]);
         const isZip = !!uploadedFile && /\.zip$/i.test(uploadedFile.name);
         const fileBase64 = uploadedFile
@@ -1404,7 +1429,7 @@ export default function Index() {
         const fileContentNote = uploadedFile && !isZip && uploadedFile.data
           ? `\n\n[Kullanıcının Gönderdiği Dosya: "${uploadedFile.name}"]\n\`\`\`\n${uploadedFile.data.slice(0, 30000)}\n\`\`\`\n`
           : "";
-        const effectivePrompt = currentPrompt + fileContentNote;
+        const effectivePrompt = currentPrompt + fileContentNote + youtubeContext;
         // Ajan metnini olaylardan topla (yanıt her koşulda görünsün)
         let agentText = "";
         const meta = await streamAgentSession(
@@ -1503,7 +1528,7 @@ export default function Index() {
       const isPro = model === "pro";
 
       const textFiles = pendingAttachments.filter(a => a.kind === "file" && !/\.zip$/i.test(a.name));
-      let promptToSend = currentPrompt;
+      let promptToSend = currentPrompt + youtubeContext;
       if (textFiles.length > 0) {
         const fileBlocks = textFiles.map(f => `[DOSYA: ${f.name}]\n${f.data}\n[/DOSYA]`).join("\n\n");
         promptToSend = `${fileBlocks}\n\n${currentPrompt}`;
@@ -1877,6 +1902,7 @@ export default function Index() {
         imageGenStatus: aiImagePrompt ? "generating" : undefined,
         webSearchQuery: capturedWebQuery,
         webSearchSources: capturedWebSources,
+        youtubeResults,
         effort: opts?.effort || "Medium",
         thought: providerReasoning || undefined,
         agentCandidates: allCandidates,
@@ -1911,6 +1937,7 @@ export default function Index() {
           thought: providerReasoning || msg.thought,
           webSearchQuery: capturedWebQuery,
           webSearchSources: capturedWebSources,
+          youtubeResults,
           effort: opts?.effort || "Medium",
         } : msg));
         streamPlaceholderId = null;
