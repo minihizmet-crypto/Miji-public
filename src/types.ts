@@ -51,7 +51,7 @@ export type Msg = {
   effort?: "Low" | "Medium" | "Max Effort" | string;
   thoughtDuration?: number;
   webSearchQuery?: string;
-  webSearchSources?: { title: string; url: string; source: string; snippet?: string }[];
+  webSearchSources?: { title: string; url: string; source: string; snippet?: string; thumbnail?: string; videoId?: string }[];
   imageGenPrompt?: string;
   siteEngine?: "native" | "bolt";
   imageGenStatus?: "generating" | "completed" | "failed";
