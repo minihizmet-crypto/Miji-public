@@ -51,6 +51,7 @@ export type Msg = {
   thoughtDuration?: number;
   webSearchQuery?: string;
   webSearchSources?: { title: string; url: string; source: string; snippet?: string }[];
+  youtubeResults?: { id: string; kind: "video" | "channel" | "playlist"; title: string; description: string; channelTitle: string; publishedAt: string | null; thumbnail: string | null; url: string }[];
   imageGenPrompt?: string;
   siteEngine?: "native" | "bolt";
   imageGenStatus?: "generating" | "completed" | "failed";
