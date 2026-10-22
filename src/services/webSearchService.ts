@@ -12,6 +12,8 @@ export interface WebSearchResult {
   source: string;
   deepContent?: string; // Siteden bizzat kazınan gerçek sayfa metni
   readSuccess?: boolean;
+  thumbnail?: string;
+  videoId?: string;
 }
 
 /**
@@ -280,12 +282,12 @@ URL: ${r.url}
 ${deepSection}`;
   }).join("\n\n════════════════════════════════════\n\n");
 
-  return `### 🌐 GERÇEK ZAMANLI WEB ARAMA VE SİTE İÇERİKLERİ ("${query}"):
-Aşağıdaki siteler ziyaret edilmiş ve içerikleri başarıyla kazınmıştır:
+  return `### ▶ YOUTUBE DATA API V3 VİDEO SONUÇLARI ("${query}"):
+Aşağıdaki video başlıkları, kanal adları ve açıklamaları YouTube Data API v3 aramasından alınmıştır:
 
 ${items}
 
-[KULLANIM KURALI]: Yukarıda ziyaret edilen web sitelerindeki gerçek metinleri, verileri ve bilgileri analiz ederek kullanıcının sorusuna en güncel, eksiksiz ve doğru cevabı ver.`;
+[KULLANIM KURALI]: Video başlıklarını ve açıklamalarını sorguyla ilişkileri açısından değerlendir. Videoları izlemiş gibi davranma; sadece başlık/açıklamanın desteklediği bilgileri kullan ve kullanıcı sorusunu doğrudan yanıtla.`;
 }
 
 
