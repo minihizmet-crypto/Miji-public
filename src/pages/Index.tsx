@@ -1205,29 +1205,7 @@ export default function Index() {
       const userMsg: Msg = { role: "user", chat: `🎬 Video Üret: ${videoPrompt}` };
       setMessages(m => [...m, userMsg]);
 
-    // YouTube aramasını yalnızca kullanıcı video/kanal kaynağı istediğinde çalıştır.
-    let youtubeResults: NonNullable<Msg["youtubeResults"]> | undefined;
-    const youtubeIntent = !isFix && !isImageOnly && !isVideoOnly &&
-      ((/(youtube|you\\s*tube|youtube'da|youtube da)/i.test(currentPrompt) && /\\b(ara|araştır|bul|göster|öner|listele|kaynak|video|kanal|oynatma listesi)\\b/i.test(currentPrompt))
-       || /\\b(video|kanal|oynatma listesi)\\b.{0,45}\\b(bul|ara|öner|göster|listele)\\b/i.test(currentPrompt));
-    if (youtubeIntent) {
-      try {
-        const kind: "video" | "channel" | "playlist" = /kanal/i.test(currentPrompt) ? "channel" : /oynatma listesi|playlist/i.test(currentPrompt) ? "playlist" : "video";
-        const searchResponse = await fetch("/api/youtube-search?" + new URLSearchParams({ q: currentPrompt.slice(0, 180), type: kind, maxResults: "6" }).toString());
-        const searchData = await searchResponse.json();
-        if (searchResponse.ok && Array.isArray(searchData.items)) {
-          youtubeResults = searchData.items;
-          log("success", "YouTube: " + youtubeResults.length + " sonuç bulundu.");
-        } else {
-          log("info", "YouTube araması bu istekte sonuç döndürmedi.");
-        }
-      } catch (error) {
-        console.warn("Inline YouTube search failed:", error);
-      }
-    }
-    const youtubeContext = youtubeResults && youtubeResults.length
-      ? "\\n\\n[GERÇEK YOUTUBE ARAMA SONUÇLARI — yanıt verirken bu kaynakları kullan, video başlıklarını uydurma]:\\n" + youtubeResults.map((v, i) => (i + 1) + ". " + v.title + " — " + v.channelTitle + " — " + v.url + "\\n" + v.description).join("\\n")
-      : "";
+
 
       log("info", `📤 🎬 Video Üret: ${videoPrompt.slice(0, 60)}`);
 
@@ -1388,6 +1366,29 @@ export default function Index() {
     setMessages(m => [...m, userMsg]);
     log("info", `📤 ${isFix ? "🔧 Düzeltme: " : isImageOnly ? "🎨 Görsel Üret: " : ""}${currentPrompt.slice(0, 60) || "(sadece ek)"}`);
     log("ai", isImageOnly ? "🎨 Görsel tasarlanıyor..." : hasImages ? "📸 Görsel taranıyor (Screenshot-to-Code)..." : "⚡ Mini AI düşünüyor...");
+    // YouTube aramasını yalnızca kullanıcı video/kanal kaynağı istediğinde çalıştır.
+    let youtubeResults: NonNullable<Msg["youtubeResults"]> | undefined;
+    const youtubeIntent = !isFix && !isImageOnly && !isVideoOnly &&
+      ((/(youtube|you\\s*tube|youtube'da|youtube da)/i.test(currentPrompt) && /\\b(ara|araştır|bul|göster|öner|listele|kaynak|video|kanal|oynatma listesi)\\b/i.test(currentPrompt))
+       || /\\b(video|kanal|oynatma listesi)\\b.{0,45}\\b(bul|ara|öner|göster|listele)\\b/i.test(currentPrompt));
+    if (youtubeIntent) {
+      try {
+        const kind: "video" | "channel" | "playlist" = /kanal/i.test(currentPrompt) ? "channel" : /oynatma listesi|playlist/i.test(currentPrompt) ? "playlist" : "video";
+        const searchResponse = await fetch("/api/youtube-search?" + new URLSearchParams({ q: currentPrompt.slice(0, 180), type: kind, maxResults: "6" }).toString());
+        const searchData = await searchResponse.json();
+        if (searchResponse.ok && Array.isArray(searchData.items)) {
+          youtubeResults = searchData.items;
+          log("success", "YouTube: " + youtubeResults.length + " sonuç bulundu.");
+        } else {
+          log("info", "YouTube araması bu istekte sonuç döndürmedi.");
+        }
+      } catch (error) {
+        console.warn("Inline YouTube search failed:", error);
+      }
+    }
+    const youtubeContext = youtubeResults && youtubeResults.length
+      ? "\n\n[GERÇEK YOUTUBE ARAMA SONUÇLARI — yanıt verirken bu kaynakları kullan, video başlıklarını uydurma]:\n" + youtubeResults.map((v, i) => (i + 1) + ". " + v.title + " — " + v.channelTitle + " — " + v.url + "\n" + v.description).join("\n")
+      : "";
 
     // Uzun mobil sohbetlerde bütün geçmişi (özellikle çok büyük yanıtları) her istekte
     // yeniden göndermek gecikmeyi ve bellek kullanımını büyütür. En yeni bağlamı koruyarak sınırla.
