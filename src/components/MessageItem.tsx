@@ -3,7 +3,7 @@ import {
   Sparkle, CheckCircle2, Layers, KeyRound, ChevronRight, ChevronDown, Eye, ShieldCheck, Globe,
   Zap, Download, ImageIcon, FileText, Loader2, Play, Video, X, ExternalLink, RefreshCw,
   FolderTree, Database, Code2, Sparkles, Box, ThumbsUp, ThumbsDown, Copy, Check, Volume2, VolumeX,
-  Share2, Send, Pencil, MoreHorizontal, FileCode2, Terminal as TermIcon
+  Share2, Send, Pencil, MoreHorizontal, FileCode2, Terminal as TermIcon, Youtube
 } from "lucide-react";
 import { toast } from "sonner";
 import { Msg, ProjectFile } from "../types";
@@ -603,6 +603,25 @@ function MessageItemBase({ message: m, messageIndex = 0, isStreaming, onImageCli
               ))}
             </div>
           </details>
+        )}
+
+
+        {m.youtubeResults && m.youtubeResults.length > 0 && (
+          <section className="mt-3 w-full max-w-2xl overflow-hidden rounded-2xl border border-red-200/70 bg-white dark:border-red-900/50 dark:bg-zinc-900">
+            <div className="flex items-center gap-2 border-b border-neutral-200/70 px-4 py-3 dark:border-zinc-800">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400"><Youtube className="h-4 w-4" /></span>
+              <div className="min-w-0"><p className="text-sm font-semibold text-neutral-900 dark:text-zinc-100">YouTube sonuçları</p><p className="text-[11px] text-neutral-500 dark:text-zinc-400">Mini'nin yanıtına eşlik eden kaynaklar</p></div>
+              <span className="ml-auto rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-medium text-neutral-600 dark:bg-zinc-800 dark:text-zinc-300">{m.youtubeResults.length} sonuç</span>
+            </div>
+            <div className="grid gap-3 p-3 sm:grid-cols-2">
+              {m.youtubeResults.slice(0, 8).map((video) => (
+                <a key={video.id} href={video.url} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-xl border border-neutral-200/80 bg-neutral-50/70 transition hover:border-red-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/50 dark:hover:border-red-900">
+                  {video.thumbnail && <div className="aspect-video overflow-hidden bg-neutral-100 dark:bg-zinc-900"><img src={video.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" /></div>}
+                  <div className="p-3"><p className="line-clamp-2 text-[13px] font-semibold leading-5 text-neutral-900 dark:text-zinc-100">{video.title}</p><p className="mt-1 truncate text-[11px] text-red-600 dark:text-red-400">{video.channelTitle}</p><p className="mt-1 line-clamp-2 text-[11px] leading-4 text-neutral-500 dark:text-zinc-400">{video.description}</p><span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-700 dark:text-zinc-200">YouTube'da izle <ExternalLink className="h-3 w-3" /></span></div>
+                </a>
+              ))}
+            </div>
+          </section>
         )}
 
         {(m.presentationSlides || m.presentationPreviewUrl) && <PresentationPreview slides={m.presentationSlides} design={m.presentationConfig?.design || "Sade"} previewUrl={m.presentationPreviewUrl} downloadUrl={m.presentationDownloadUrl} />}
