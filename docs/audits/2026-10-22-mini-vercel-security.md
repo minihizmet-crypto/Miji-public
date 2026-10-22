@@ -36,6 +36,17 @@ This is a static triage note based on the GitHub `main` files and the Vercel dep
 - Previous inspection raised concerns about broad public policies on the `sites` table/storage. This note does not independently validate the live Supabase policies.
 - Do not change RLS or storage policies without checking the live policy definitions and testing publish/view/edit flows against a staging project.
 
+### P0/P1 — Feature project environment is incomplete compared with the working MiniAI project
+- The Vercel environment-variable **names only** were compared; values were not decrypted or copied.
+- `miniai-site-feature-updated` exposes only six variables: `API_KEY_RATE_PER_MIN`, `KEY_MAX_BODY_BYTES`, `API_KEYS`, `OWNER_ONLY`, `VITE_AI_SUPABASE_PUBLISHABLE_KEY`, and `VITE_AI_SUPABASE_URL`.
+- The `miniai` project has 43 environment-variable entries, including server-side provider keys such as `POLARGRID_API_KEY`, `HCN_SEC_API_KEY`, `E2B_API_KEY`/ `E2B_API_KEYS`, plus `VITE_GOOGLE_CLIENT_ID` and other integrations. These keys are not present in the feature project’s visible environment list.
+- Consequently, API routes in the feature project that rely on these providers are likely to return configuration errors or fallbacks. The homepage itself returns HTTP 200, but that does not prove chat, agent, auth, or site-generation features work.
+- Do not copy all production secrets into the feature project automatically. First decide which integrations are intended in preview, then provision only the necessary keys as encrypted environment variables with the narrowest targets.
+
+### P2 — Build passes with frontend bundle warnings
+- The deployment build completed successfully and transformed 2,431 modules.
+- Vite emitted a roughly 1.47 MB main JavaScript chunk and warnings that `stableHordeService.ts` and `credits.ts` are both statically and dynamically imported. These are not build failures, but point to an opportunity for deliberate code-splitting and bundle-size reduction.
+
 ## Safe next sequence
 
 1. Confirm the actual production deployment and its source revision.
