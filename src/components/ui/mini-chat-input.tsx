@@ -374,10 +374,10 @@ const AIChatInput = ({
     <div className="flex w-full justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
-        className={`mini-composer w-full ${isBottom ? 'max-w-[calc(100%-1rem)] sm:max-w-[760px]' : 'max-w-3xl'} border bg-white dark:bg-[#1e1f20] ${
+        className={`mini-composer w-full ${isBottom ? 'max-w-[calc(100%-1rem)] sm:max-w-[760px]' : 'max-w-3xl'} border bg-white dark:bg-[#1e1f20] focus-within:border-stone-300 dark:focus-within:border-[#5f6368] focus-within:shadow-[0_4px_24px_rgba(0,0,0,0.10)] dark:focus-within:shadow-[0_4px_28px_rgba(0,0,0,0.35)] ${
           isDragging
             ? 'border-blue-500 bg-blue-50/20 ring-2 ring-blue-400/50 dark:bg-blue-950/20'
-            : 'border-stone-200 dark:border-transparent'
+            : 'border-stone-200 dark:border-[#3c4043]'
         } shadow-[0_2px_14px_rgba(0,0,0,0.12)] transition-colors dark:shadow-[0_2px_14px_rgba(0,0,0,0.35)]`}
         initial={false}
         style={{ borderRadius: isBottom ? 28 : 32, minHeight: isBottom ? undefined : 68 }}
