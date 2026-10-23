@@ -47,7 +47,7 @@ async function connect() {
       await api(`${base}/groups`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "default", location: "iad" }),
+        body: JSON.stringify({ name: "default", location: "lhr" }),
       });
     } catch (error) {
       // Another request may have created the group concurrently; verify below.
