@@ -6,7 +6,6 @@ import {
 } from "../services/tursoHistoryClientV2";
 
 const HISTORY_KEYS = ["mini_ai_sites", "mini_sites", "mini_history"];
-const OWNER_KEY = "mini_turso_history_bridge_installed";
 
 function isHistoryKey(key: string | null) {
   return !!key && (
@@ -25,6 +24,7 @@ function currentHistoryKey() {
 }
 
 let syncing = false;
+let installed = false;
 
 export async function hydrateTursoHistory() {
   if (syncing || typeof window === "undefined") return;
@@ -49,8 +49,8 @@ export async function hydrateTursoHistory() {
 }
 
 export function installTursoHistoryBridge() {
-  if (typeof window === "undefined" || localStorage.getItem(OWNER_KEY) === "1") return;
-  localStorage.setItem(OWNER_KEY, "1");
+  if (typeof window === "undefined" || installed) return;
+  installed = true;
 
   const storage = Storage.prototype;
   const originalSetItem = storage.setItem;
