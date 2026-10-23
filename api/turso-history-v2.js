@@ -4,9 +4,14 @@ let dbUrl = null;
 let dbToken = null;
 
 const send = (res, status, body) => res.status(status).json(body);
+const pick = (object, ...keys) => keys.map((key) => object?.[key]).find((value) => value !== undefined && value !== null && value !== "");
+const list = (object, ...keys) => {
+  const value = pick(object, ...keys);
+  return Array.isArray(value) ? value : [];
+};
 function owner(req) {
-  const u = new URL(req.url, "http://localhost");
-  const value = req.body?.ownerId || u.searchParams.get("ownerId");
+  const url = new URL(req.url, "http://localhost");
+  const value = req.body?.ownerId || url.searchParams.get("ownerId");
   return typeof value === "string" && /^[A-Za-z0-9._:@-]{8,180}$/.test(value) ? value : null;
 }
 async function api(path, init = {}) {
@@ -22,8 +27,7 @@ async function api(path, init = {}) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = data?.error || data?.message || `Turso Platform API ${response.status}`;
-    throw new Error(detail);
+    throw new Error(pick(data, "error", "message", "Error", "Message") || `Turso Platform API ${response.status}`);
   }
   return data;
 }
@@ -32,17 +36,16 @@ async function connect() {
   const orgResponse = await api("/v1/organizations");
   const organizations = Array.isArray(orgResponse)
     ? orgResponse
-    : (orgResponse.organizations || orgResponse.data || []);
+    : list(orgResponse, "organizations", "Organizations", "data");
   if (!organizations.length) throw new Error("No Turso organization is available");
   const organization = organizations[0];
-  const slug = organization.slug || organization.name;
+  const slug = pick(organization, "slug", "Slug", "name", "Name");
   if (!slug) throw new Error("Turso organization slug missing");
   const base = `/v1/organizations/${encodeURIComponent(slug)}`;
 
   let groupsResponse = await api(`${base}/groups`);
-  let groups = groupsResponse.groups || groupsResponse.data || [];
+  let groups = list(groupsResponse, "groups", "Groups", "data");
   if (!groups.length) {
-    // A new Turso account may not have its default group yet.
     try {
       await api(`${base}/groups`, {
         method: "POST",
@@ -50,28 +53,40 @@ async function connect() {
         body: JSON.stringify({ name: "default", location: "aws-us-east-1" }),
       });
     } catch (error) {
-      // Another request may have created the group concurrently; verify below.
       const refreshed = await api(`${base}/groups`);
-      if (!(refreshed.groups || refreshed.data || []).length) throw error;
+      if (!list(refreshed, "groups", "Groups", "data").length) throw error;
     }
     groupsResponse = await api(`${base}/groups`);
-    groups = groupsResponse.groups || groupsResponse.data || [];
+    groups = list(groupsResponse, "groups", "Groups", "data");
   }
   if (!groups.length) throw new Error("Turso group creation failed");
-  const group = groups[0].name || "default";
+  const group = pick(groups[0], "name", "Name") || "default";
 
-  const databasesResponse = await api(`${base}/databases`);
-  const databases = databasesResponse.databases || databasesResponse.data || [];
-  let database = databases.find((item) => item.name === DB);
+  const findDatabase = async () => {
+    const response = await api(`${base}/databases`);
+    const databases = list(response, "databases", "Databases", "data");
+    return databases.find((item) => pick(item, "name", "Name") === DB) || null;
+  };
+  let database = await findDatabase();
   if (!database) {
-    const created = await api(`${base}/databases`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: DB, group }),
-    });
-    database = created.database || created;
+    try {
+      const created = await api(`${base}/databases`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: DB, group }),
+      });
+      database = pick(created, "database", "Database") || created;
+    } catch (error) {
+      // Concurrent cold starts can race to create the same database.
+      database = await findDatabase();
+      if (!database) throw error;
+    }
   }
-  const hostname = database.hostname || database.url;
+  let hostname = pick(database, "hostname", "Hostname", "url", "Url");
+  if (!hostname) {
+    database = await findDatabase();
+    hostname = pick(database, "hostname", "Hostname", "url", "Url");
+  }
   if (!hostname) throw new Error("Turso database hostname missing");
   dbUrl = /^https?:\/\//.test(hostname) ? hostname : `https://${hostname}`;
 
@@ -79,7 +94,7 @@ async function connect() {
     `${base}/databases/${encodeURIComponent(DB)}/auth/tokens`,
     { method: "POST" }
   );
-  dbToken = tokenResponse.jwt || tokenResponse.token || tokenResponse.value;
+  dbToken = pick(tokenResponse, "jwt", "JWT", "token", "Token", "value");
   if (!dbToken) throw new Error("Turso database auth token missing");
 }
 async function sql(requests) {
@@ -93,7 +108,7 @@ async function sql(requests) {
     body: JSON.stringify({ requests }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error || `Turso database ${response.status}`);
+  if (!response.ok) throw new Error(pick(data, "error", "message") || `Turso database ${response.status}`);
   const failed = data.results?.find((result) => result.type === "error" || result.error);
   if (failed) throw new Error(failed.error?.message || failed.error || "Turso SQL request failed");
   return data;
@@ -112,9 +127,7 @@ export default async function handler(req, res) {
   try {
     const ownerId = owner(req);
     if (!ownerId) return send(res, 400, { error: "ownerId required" });
-    if (!["GET", "POST", "DELETE"].includes(req.method)) {
-      return send(res, 405, { error: "Method not allowed" });
-    }
+    if (!["GET", "POST", "DELETE"].includes(req.method)) return send(res, 405, { error: "Method not allowed" });
     await ensureSchema();
 
     if (req.method === "GET") {
@@ -131,9 +144,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === "POST") {
-      const incoming = Array.isArray(req.body?.chats)
-        ? req.body.chats
-        : (req.body?.chat ? [req.body.chat] : []);
+      const incoming = Array.isArray(req.body?.chats) ? req.body.chats : (req.body?.chat ? [req.body.chat] : []);
       const chats = incoming.slice(0, 50).filter((chat) => chat && typeof chat.id === "string");
       const requests = [statement("DELETE FROM chats WHERE owner_id = ?", [ownerId])];
       for (const chat of chats) {
@@ -141,14 +152,8 @@ export default async function handler(req, res) {
         if (payload.length > 900000) continue;
         requests.push(statement(
           "INSERT INTO chats (id, owner_id, title, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-          [
-            chat.id,
-            ownerId,
-            String(chat.prompt || chat.title || "Yeni Sohbet").slice(0, 160),
-            payload,
-            String(chat.created_at || new Date().toISOString()),
-            String(chat.updated_at || new Date().toISOString()),
-          ]
+          [chat.id, ownerId, String(chat.prompt || chat.title || "Yeni Sohbet").slice(0, 160), payload,
+            String(chat.created_at || new Date().toISOString()), String(chat.updated_at || new Date().toISOString())]
         ));
       }
       await sql(requests);
@@ -158,13 +163,9 @@ export default async function handler(req, res) {
     const url = new URL(req.url, "http://localhost");
     const all = url.searchParams.get("all") === "1";
     const id = url.searchParams.get("id");
-    if (all) {
-      await sql([statement("DELETE FROM chats WHERE owner_id = ?", [ownerId])]);
-    } else if (id) {
-      await sql([statement("DELETE FROM chats WHERE owner_id = ? AND id = ?", [ownerId, id])]);
-    } else {
-      return send(res, 400, { error: "id or all=1 required" });
-    }
+    if (all) await sql([statement("DELETE FROM chats WHERE owner_id = ?", [ownerId])]);
+    else if (id) await sql([statement("DELETE FROM chats WHERE owner_id = ? AND id = ?", [ownerId, id])]);
+    else return send(res, 400, { error: "id or all=1 required" });
     return send(res, 200, { ok: true });
   } catch (error) {
     console.error("Turso history:", error);
