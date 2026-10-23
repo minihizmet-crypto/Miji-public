@@ -67,8 +67,10 @@ export async function hydrateTursoHistory() {
       if (isHistoryKey(storedKey)) storage.__miniOriginalRemoveItem.call(localStorage, storedKey);
     }
   } catch (error) {
+    // Do not fall back to persisted browser history; allow the rest of Mini to start.
+    // The current history remains empty in memory until a successful cloud load.
+    try { memoryHistory.set(currentHistoryKey(), "[]"); } catch {}
     console.error("Cloud history could not be loaded; history is unavailable until online:", error);
-    throw error;
   } finally {
     syncing = false;
   }
