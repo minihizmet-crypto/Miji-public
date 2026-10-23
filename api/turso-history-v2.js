@@ -113,9 +113,19 @@ async function sql(requests) {
   if (failed) throw new Error(failed.error?.message || failed.error || "Turso SQL request failed");
   return data;
 }
+const encodeValue = (value) => {
+  if (value === null || value === undefined) return { type: "null" };
+  if (typeof value === "boolean") return { type: "integer", value: value ? "1" : "0" };
+  if (typeof value === "number") {
+    return Number.isInteger(value)
+      ? { type: "integer", value: String(value) }
+      : { type: "float", value };
+  }
+  return { type: "text", value: String(value) };
+};
 const statement = (sqlText, args = []) => ({
   type: "execute",
-  stmt: { sql: sqlText, args },
+  stmt: { sql: sqlText, args: args.map(encodeValue) },
 });
 async function ensureSchema() {
   await sql([
