@@ -28,8 +28,8 @@ export async function loadTursoChatHistory(): Promise<SiteRow[]> {
   return Array.isArray(data?.chats) ? data.chats : [];
 }
 
-export async function saveTursoChatHistory(chat: SiteRow): Promise<void> {
-  await request("", { method: "POST", body: JSON.stringify({ chat }) });
+export async function replaceTursoChatHistory(chats: SiteRow[]): Promise<void> {
+  await request("", { method: "POST", body: JSON.stringify({ chats: chats.slice(0, 50), replace: true }) });
 }
 
 export async function deleteTursoChatHistory(id: string): Promise<void> {
