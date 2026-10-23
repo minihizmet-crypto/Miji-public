@@ -1,10 +1,173 @@
-const API="https://api.turso.tech", DB="miniai-chat-history";
-let url=null, token=null;
-const send=(res,s,b)=>res.status(s).json(b);
-function owner(req){const u=new URL(req.url,"http://localhost"),v=req.body?.ownerId||u.searchParams.get("ownerId");return typeof v==="string"&&/^[A-Za-z0-9._:@-]{8,180}$/.test(v)?v:null}
-async function api(path,init={}){const t=process.env.TURSO_PLATFORM_TOKEN;if(!t)throw Error("TURSO_PLATFORM_TOKEN missing");const r=await fetch(API+path,{...init,headers:{Authorization:`Bearer ${t}`,Accept:"application/json",...(init.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d?.error||`Turso API ${r.status}`);return d}
-async function connect(){if(url&&token)return;const os=await api("/v1/organizations"), list=Array.isArray(os)?os:os.organizations||[];if(!list.length)throw Error("No Turso organization");const org=list[0],slug=org.slug||org.name;const gs=await api(`/v1/organizations/${encodeURIComponent(slug)}/groups`),groups=gs.groups||[];if(!groups.length)throw Error("No Turso group");const group=groups[0].name;const ds=await api(`/v1/organizations/${encodeURIComponent(slug)}/databases`);let db=(ds.databases||[]).find(x=>x.name===DB);if(!db){const made=await api(`/v1/organizations/${encodeURIComponent(slug)}/databases`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:DB,group})});db=made.database||made}const host=db.hostname||db.url;if(!host)throw Error("Turso hostname missing");url=/^https?:\/\//.test(host)?host:`https://${host}`;const td=await api(`/v1/organizations/${encodeURIComponent(slug)}/databases/${encodeURIComponent(DB)}/auth/tokens`,{method:"POST"});token=td.jwt||td.token||td.value;if(!token)throw Error("Turso database token missing")}
-async function sql(reqs){await connect();const r=await fetch(url.replace(/\/$/,"")+"/v2/pipeline",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({requests:reqs})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d?.error||`Turso DB ${r.status}`);return d}
-const x=(sql,args=[])=>({type:"execute",stmt:{sql,args}});
-async function schema(){await sql([x("CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"),x("CREATE INDEX IF NOT EXISTS chats_owner_updated ON chats(owner_id,updated_at DESC)")])}
-export default async function handler(req,res){try{const id=owner(req);if(!id)return send(res,400,{error:"ownerId required"});await schema();if(req.method==="GET"){const d=await sql([x("SELECT payload FROM chats WHERE owner_id=? ORDER BY updated_at DESC LIMIT 50",[id])]),rows=d.results?.[0]?.response?.result?.rows||[];return send(res,200,{chats:rows.map(r=>{try{return JSON.parse(r[0].value??r[0])}catch{return null}}).filter(Boolean)})}if(req.method==="POST"){const chats=(Array.isArray(req.body?.chats)?req.body.chats:[req.body?.chat]).slice(0,50),q=[x("DELETE FROM chats WHERE owner_id=?",[id])];for(const c of chats){if(!c?.id)continue;const p=JSON.stringify(c);if(p.length>900000)continue;q.push(x("INSERT INTO chats(id,owner_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?)",[c.id,id,String(c.prompt||c.title||"Yeni Sohbet").slice(0,160),p,String(c.created_at||new Date().toISOString()),String(c.updated_at||new Date().toISOString())]))}await sql(q);return send(res,200,{ok:true})}if(req.method==="DELETE"){const u=new URL(req.url,"http://localhost"),all=u.searchParams.get("all")==="1",q=all?x("DELETE FROM chats WHERE owner_id=?",[id]):x("DELETE FROM chats WHERE owner_id=? AND id=?",[id,u.searchParams.get("id")]);await sql([q]);return send(res,200,{ok:true})}return send(res,405,{error:"Method not allowed"})}catch(e){console.error("Turso history:",e);return send(res,500,{error:"Turso sohbet geçmişi kullanılamıyor"})}}
+const API = "https://api.turso.tech";
+const DB = "miniai-chat-history";
+let dbUrl = null;
+let dbToken = null;
+
+const send = (res, status, body) => res.status(status).json(body);
+function owner(req) {
+  const u = new URL(req.url, "http://localhost");
+  const value = req.body?.ownerId || u.searchParams.get("ownerId");
+  return typeof value === "string" && /^[A-Za-z0-9._:@-]{8,180}$/.test(value) ? value : null;
+}
+async function api(path, init = {}) {
+  const platformToken = process.env.TURSO_PLATFORM_TOKEN;
+  if (!platformToken) throw new Error("TURSO_PLATFORM_TOKEN missing");
+  const response = await fetch(API + path, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${platformToken}`,
+      Accept: "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = data?.error || data?.message || `Turso Platform API ${response.status}`;
+    throw new Error(detail);
+  }
+  return data;
+}
+async function connect() {
+  if (dbUrl && dbToken) return;
+  const orgResponse = await api("/v1/organizations");
+  const organizations = Array.isArray(orgResponse)
+    ? orgResponse
+    : (orgResponse.organizations || orgResponse.data || []);
+  if (!organizations.length) throw new Error("No Turso organization is available");
+  const organization = organizations[0];
+  const slug = organization.slug || organization.name;
+  if (!slug) throw new Error("Turso organization slug missing");
+  const base = `/v1/organizations/${encodeURIComponent(slug)}`;
+
+  let groupsResponse = await api(`${base}/groups`);
+  let groups = groupsResponse.groups || groupsResponse.data || [];
+  if (!groups.length) {
+    // A new Turso account may not have its default group yet.
+    try {
+      await api(`${base}/groups`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "default", location: "iad" }),
+      });
+    } catch (error) {
+      // Another request may have created the group concurrently; verify below.
+      const refreshed = await api(`${base}/groups`);
+      if (!(refreshed.groups || refreshed.data || []).length) throw error;
+    }
+    groupsResponse = await api(`${base}/groups`);
+    groups = groupsResponse.groups || groupsResponse.data || [];
+  }
+  if (!groups.length) throw new Error("Turso group creation failed");
+  const group = groups[0].name || "default";
+
+  const databasesResponse = await api(`${base}/databases`);
+  const databases = databasesResponse.databases || databasesResponse.data || [];
+  let database = databases.find((item) => item.name === DB);
+  if (!database) {
+    const created = await api(`${base}/databases`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: DB, group }),
+    });
+    database = created.database || created;
+  }
+  const hostname = database.hostname || database.url;
+  if (!hostname) throw new Error("Turso database hostname missing");
+  dbUrl = /^https?:\/\//.test(hostname) ? hostname : `https://${hostname}`;
+
+  const tokenResponse = await api(
+    `${base}/databases/${encodeURIComponent(DB)}/auth/tokens`,
+    { method: "POST" }
+  );
+  dbToken = tokenResponse.jwt || tokenResponse.token || tokenResponse.value;
+  if (!dbToken) throw new Error("Turso database auth token missing");
+}
+async function sql(requests) {
+  await connect();
+  const response = await fetch(dbUrl.replace(/\/$/, "") + "/v2/pipeline", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${dbToken}`,
+    },
+    body: JSON.stringify({ requests }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error || `Turso database ${response.status}`);
+  const failed = data.results?.find((result) => result.type === "error" || result.error);
+  if (failed) throw new Error(failed.error?.message || failed.error || "Turso SQL request failed");
+  return data;
+}
+const statement = (sqlText, args = []) => ({
+  type: "execute",
+  stmt: { sql: sqlText, args },
+});
+async function ensureSchema() {
+  await sql([
+    statement("CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"),
+    statement("CREATE INDEX IF NOT EXISTS chats_owner_updated ON chats(owner_id, updated_at DESC)"),
+  ]);
+}
+export default async function handler(req, res) {
+  try {
+    const ownerId = owner(req);
+    if (!ownerId) return send(res, 400, { error: "ownerId required" });
+    if (!["GET", "POST", "DELETE"].includes(req.method)) {
+      return send(res, 405, { error: "Method not allowed" });
+    }
+    await ensureSchema();
+
+    if (req.method === "GET") {
+      const result = await sql([
+        statement("SELECT payload FROM chats WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 50", [ownerId]),
+      ]);
+      const rows = result.results?.[0]?.response?.result?.rows || [];
+      const chats = rows.map((row) => {
+        const cell = row[0];
+        const value = cell && typeof cell === "object" && "value" in cell ? cell.value : cell;
+        try { return JSON.parse(value); } catch { return null; }
+      }).filter(Boolean);
+      return send(res, 200, { chats });
+    }
+
+    if (req.method === "POST") {
+      const incoming = Array.isArray(req.body?.chats)
+        ? req.body.chats
+        : (req.body?.chat ? [req.body.chat] : []);
+      const chats = incoming.slice(0, 50).filter((chat) => chat && typeof chat.id === "string");
+      const requests = [statement("DELETE FROM chats WHERE owner_id = ?", [ownerId])];
+      for (const chat of chats) {
+        const payload = JSON.stringify(chat);
+        if (payload.length > 900000) continue;
+        requests.push(statement(
+          "INSERT INTO chats (id, owner_id, title, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+          [
+            chat.id,
+            ownerId,
+            String(chat.prompt || chat.title || "Yeni Sohbet").slice(0, 160),
+            payload,
+            String(chat.created_at || new Date().toISOString()),
+            String(chat.updated_at || new Date().toISOString()),
+          ]
+        ));
+      }
+      await sql(requests);
+      return send(res, 200, { ok: true, saved: chats.length });
+    }
+
+    const url = new URL(req.url, "http://localhost");
+    const all = url.searchParams.get("all") === "1";
+    const id = url.searchParams.get("id");
+    if (all) {
+      await sql([statement("DELETE FROM chats WHERE owner_id = ?", [ownerId])]);
+    } else if (id) {
+      await sql([statement("DELETE FROM chats WHERE owner_id = ? AND id = ?", [ownerId, id])]);
+    } else {
+      return send(res, 400, { error: "id or all=1 required" });
+    }
+    return send(res, 200, { ok: true });
+  } catch (error) {
+    console.error("Turso history:", error);
+    return send(res, 500, { error: "Turso sohbet geçmişi kullanılamıyor" });
+  }
+}
