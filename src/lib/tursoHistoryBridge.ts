@@ -40,3 +40,8 @@ export function installTursoHistoryBridge() {
     if (!syncing) void wipeTursoHistory();
   };
 }
+
+if (typeof window !== "undefined") {
+  installTursoHistoryBridge();
+  void hydrateTursoHistory();
+}
