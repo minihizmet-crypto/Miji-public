@@ -6,7 +6,7 @@
 // hem de Ajan paneli (AgentPanel) bunu kullanır → tutarlı görünüm.
 // ============================================================================
 import { createElement } from "react";
-import { Monitor } from "lucide-react";
+import { Monitor, SquareTerminal } from "lucide-react";
 import type { TraceNode, DiffRow } from "@/components/ui/ai-agent-response";
 import { BashTool } from "@/components/ui/bash-tool";
 
@@ -44,7 +44,10 @@ export function buildAgentTrace(events: any[] = []): BuildResult {
     primary: "Komut Çalıştır",
     secondary: cmd.slice(0, 70),
     mono: true,
-    status: "completed",
+    icon: SquareTerminal,
+    command: cmd,
+    output,
+    status: output === undefined ? "running" : "completed",
     renderContent: () =>
       createElement(BashTool, {
         state: output === undefined ? "running" : "idle",

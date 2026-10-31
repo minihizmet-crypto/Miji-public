@@ -15,6 +15,7 @@ import { PresentationPreview } from "./PresentationPreview";
 import DevinAgentView from "./DevinAgentView";
 import { HighlightText } from "@/components/ui/highlight-text";
 import { MarkdownRenderer, copyTextToClipboard } from "./MarkdownRenderer";
+import { FadeText } from "./FadeText";
 
 export type MessageItemProps = {
   message: Msg;
@@ -572,7 +573,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         <div className="space-y-2 text-neutral-900 dark:text-zinc-100">
           {cleanChatText && (
             <div className="space-y-1.5 leading-relaxed">
-              <MarkdownRenderer content={cleanChatText} />
+              <FadeText content={cleanChatText} streaming={!!isStreaming} />
             </div>
           )}
         </div>
