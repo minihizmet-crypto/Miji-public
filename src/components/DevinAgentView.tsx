@@ -12,6 +12,7 @@ import { BashTool } from "@/components/ui/bash-tool";
 import { buildAgentPhases } from "@/lib/agentEvents";
 import { FileDiff, type TraceNode } from "@/components/ui/ai-agent-response";
 import { FadeText } from "@/components/FadeText";
+import { stripInternalText } from "@/lib/cleanText";
 import type { Msg } from "../types";
 
 type Props = {
@@ -243,7 +244,7 @@ export default function DevinAgentView({ msg, onApprove }: Props) {
             {(nodes.length > 0 || ph.working) && (
               <ToolRow label={label} hint={hint} running={anyRunning} Icon={Icon} onClick={() => openAt(null)} />
             )}
-            {ph.message && <FadeText content={ph.message} streaming={streamingMsg} />}
+            {ph.message && stripInternalText(ph.message) && <FadeText content={stripInternalText(ph.message)} streaming={streamingMsg} />}
           </div>
         );
       })}

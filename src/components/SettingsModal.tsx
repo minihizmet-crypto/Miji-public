@@ -106,7 +106,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-1 px-6 pt-3 border-b border-neutral-100 dark:border-zinc-800 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-x-1 px-4 pt-3 border-b border-neutral-100 dark:border-zinc-800">
           {[
             { id: "profile", label: "Profil & Hesap", icon: User },
             { id: "credits", label: "Token & Plan", icon: Zap },

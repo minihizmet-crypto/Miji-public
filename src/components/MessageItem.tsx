@@ -16,6 +16,7 @@ import DevinAgentView from "./DevinAgentView";
 import { HighlightText } from "@/components/ui/highlight-text";
 import { MarkdownRenderer, copyTextToClipboard } from "./MarkdownRenderer";
 import { FadeText } from "./FadeText";
+import { stripInternalText } from "@/lib/cleanText";
 
 export type MessageItemProps = {
   message: Msg;
@@ -130,7 +131,11 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   let thoughtContent: string | null = null;
   const htmlMatch = (m.chat || "").match(THINK_HTML_RE);
   const blockMatch = (m.chat || "").match(thinkBlockRe);
-  if (blockMatch && blockMatch[0]) {
+  // Akış sürerken "thinking ..." başladı ama kapanış ("response") henüz gelmediyse: hepsi düşüncedir, ana metne SIZMASIN.
+  const openThink = !blockMatch && !(htmlMatch && htmlMatch.length) && /^\s*[.\-*•]?\s*(?:thinking|düşünme)\b/i.test(m.chat || "");
+  if (openThink) {
+    thoughtContent = String(m.chat || "").replace(/^\s*[.\-*•]?\s*(?:thinking|düşünme)\b/i, "").trim() || null;
+  } else if (blockMatch && blockMatch[0]) {
     thoughtContent = blockMatch[0]
       .replace(/^\s*[.\-*•]?\s*(?:thinking|düşünme)\b/i, "")
       .replace(/\s*\bresponse\b\s*$/i, "")
@@ -141,12 +146,15 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   let rawChatWithoutThink = String(m.chat || "")
     .replace(THINK_HTML_RE, "")
     .replace(thinkBlockRe, "")
+    .replace(/<\s*thinking\s*>[\s\S]*$/i, "")
     .replace(/<\s*\/?\s*think(ing)?\s*>/gi, "")
     .replace(/^\s*\bresponse\b\s*/i, "")
     .trim();
+  if (openThink) rawChatWithoutThink = "";
+  rawChatWithoutThink = stripInternalText(rawChatWithoutThink);
   // GÜVENLİK: cevap yanlışlıkla düşünce bloğuna yazıldıysa ana metin boş kalır.
   // Böyle durumlarda düşünceyi ana cevap olarak göster (düşünceyi sakla).
-  if (thoughtContent && (!rawChatWithoutThink || rawChatWithoutThink.length < 2)) {
+  if (thoughtContent && (!rawChatWithoutThink || rawChatWithoutThink.length < 2) && !(isStreaming && openThink)) {
     rawChatWithoutThink = thoughtContent;
     thoughtContent = null;
   }
@@ -498,7 +506,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
   return (
     <div className="mini-assistant-row flex gap-3.5 animate-fade-in my-6 w-full text-neutral-900 dark:text-[#e8eaed] font-sans">
       {/* 🤖 Orijinal CSS Animasyonlu Yapay Zeka Avatarı */}
-      <div className={`shrink-0 mt-0.5 items-start justify-center ${isStreaming ? "flex" : "hidden"}`} style={{ width: 28, height: 28 }}>
+      <div className={`shrink-0 mt-0.5 items-start justify-center ${isStreaming && !(m.autoEvents && m.autoEvents.length) ? "flex" : "hidden"}`} style={{ width: 28, height: 28 }}>
         <div className="main" style={{ position: 'relative', fontSize: '2.2px', marginTop: '14px' }}>
           <div className="loaders" style={{ position: 'relative' }}>
             <div className="loader" /><div className="loader" /><div className="loader" />

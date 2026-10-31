@@ -26,6 +26,7 @@ export async function streamAgentSession(
     history?: { role: "user" | "assistant"; content: string }[];
     sandboxId?: string;
     images?: string[];
+    intent?: { tools: boolean; desktop: boolean };
   },
   opts: {
     onEvent: (events: AutoEvent[]) => void;

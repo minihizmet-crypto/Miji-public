@@ -45,7 +45,7 @@ import {
   getDailyRemaining, spendDailyCredit, generateProjectApiKey, injectAIBridge, parseAIResponse, safeUUID, exportProjectToZip, generateVirtualPreviewHtml
 } from "../utils";
 import { validateAndHealSite } from "../services/siteValidatorService";
-import { detectIntent, looksLikeAgentTask } from "../services/intentRouter";
+import { detectIntent } from "../services/intentRouter";
 import { MessageList } from "../components/MessageList";
 import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
@@ -405,6 +405,8 @@ export default function Index() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     try {
+      // Dokunmatik cihaz: menü tam ekran açılır, her açılışta kapalı başla
+      if (window.matchMedia?.("(pointer: coarse)").matches) return false;
       const saved = localStorage.getItem("mini_sidebar_open");
       if (saved !== null) return saved !== "0";
       return window.innerWidth >= 1024; // telefon yatayında ince çubuk olarak başla
@@ -412,7 +414,7 @@ export default function Index() {
   });
   const toggleSidebar = () => setSidebarOpen((v) => {
     const next = !v;
-    try { localStorage.setItem("mini_sidebar_open", next ? "1" : "0"); } catch {}
+    try { if (!window.matchMedia?.("(pointer: coarse)").matches) localStorage.setItem("mini_sidebar_open", next ? "1" : "0"); } catch {}
     return next;
   });
   const [attachOpen, setAttachOpen] = useState(false);
@@ -1139,21 +1141,21 @@ export default function Index() {
     let think = !!options?.think;
     let search = !!options?.deepSearch;
     let agent = false;
+    let desktop = false;
     const v = value.trim();
-    if (options?.mode === "auto" && !search && !v.startsWith("/") && v.length < 25 && looksLikeAgentTask(v)) {
-      agent = true;
-    } else if (options?.mode === "auto" && !search && v.length >= 25 && !v.startsWith("/")) {
+    if (options?.mode === "auto" && !search && !v.startsWith("/")) {
       const intent = await detectIntent(v);
       think = intent.think;
       search = intent.search;
       agent = intent.agent;
+      desktop = intent.desktop;
     } else if (v.startsWith("/")) {
       agent = true;
     }
-    send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent });
+    send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent, ...(agent ? { intent: { tools: true, desktop } } : {}) });
   }
 
-  async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig; chatOnly?: boolean }) {
+  async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig; chatOnly?: boolean; intent?: { tools: boolean; desktop: boolean } }) {
     const activeModel = opts?.model || model;
     const rawPrompt = (opts?.customPrompt !== undefined ? opts.customPrompt : input).trim();
     if (!rawPrompt && pendingAttachments.length === 0) return;
@@ -1405,8 +1407,6 @@ export default function Index() {
     }
 
     const lower = currentPrompt.toLowerCase();
-    const explicitAutomation = !isFix && !isImageOnly && /\b(terminal|linux|bash|otomasyon|vm|e2b)\b/.test(lower);
-    const isSiteIntent = hasSiteSlash || /(site|web|websayfa|websitesi|saas|uygulama|uygula|dashboard|landing|panel|proje|portal|e[- ]?ticaret|mağaza|magaza|blog|portfolyo|otel|restoran|cafe|kafe|dükkan|dukkan|berber|kuaför|avukat|doktor|klinik|şirket|sirket|firma|marka|oyun|quiz|anket|hesaplama|takip|yönetim|yonetim|stok|randevu|rezervasyon|sipariş|siparis|menü|menu|müşteri|musteri|okul|kurs|emlak|ilan|galeri|vitrin|tanıtım|açılış|kampanya)\w*\s+(yap|kur|oluştur|olustur|tasarla|geliştir|gelistir|yaz|üret|uret|yarat|kodla|başlat|baslat|hazırla|kurmak|yapmak|üretmek|uretmem|oluşturmak|geliştirmek)\w*|(sitesi|websitesi|websayfa\w*)\b|\b(?:site|web.?sitesi|websayfa)\s+(?:istersen|yapsana|yapman\s+gerek|yapmalısın|lazım|gerek)\b|bana\s+bir\s+(\w+\s+)?(?:site|websitesi|uygulama)\b/i.test(lower);
     const attachedImages = pendingAttachments.filter(a => a.kind === "image");
     const hasImages = attachedImages.length > 0;
     const isScreenshotToCode = isScreenshotToCodeRequest(currentPrompt, hasImages);
@@ -1418,13 +1418,11 @@ export default function Index() {
     // Yalnızca kullanıcı açıkça "/site" (veya /siteuret|/web|/sayfa) yazarsa site
     // üretimi; aksi halde istek AI'ya gider ve NE istendiğini AI anlar.
     const explicitSite = hasSiteSlash;
-    const _disabledKeywordIntent = isSiteIntent; // (artık kullanılmıyor)
-    void _disabledKeywordIntent;
     const wantsSiteFinal = !isFix && !isImageOnly && explicitSite;
 
     const uploadedFile = !isFix ? pendingAttachments.find(a => a.kind === "file") : undefined;
     const isZip = !!uploadedFile && /\.zip$/i.test(uploadedFile.name);
-    const wantsZipEdit = isZip && /\b(düzelt|düzenle|değiştir|güncelle|ekle|kaldır|sil|çevir|refactor|fix|edit|update|değistir)\b/.test(lower);
+    const wantsZipEdit = isZip; // zip ekliyse dosya düzenleme akışı (kelime listesi yok)
     const shouldUseFileEdit = useAgent && !isFix && wantsZipEdit;
 
     const userMsg: Msg = { 
@@ -1469,7 +1467,7 @@ export default function Index() {
         const meta = await streamAgentSession(
           shouldUseFileEdit && uploadedFile
             ? { operation: "file-edit", fileName: uploadedFile.name, fileBase64, instruction: currentPrompt, sandboxId, images: imgs }
-            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.chat && !m.autoEvents).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat) })), sandboxId, images: imgs },
+            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.chat && !m.autoEvents).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat) })), sandboxId, images: imgs, intent: opts?.intent },
           {
             onEvent: (snap) => {
               const lastEv: any = snap[snap.length - 1];
@@ -2248,7 +2246,7 @@ export default function Index() {
   }
 
   return (
-    <div className={`relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
+    <div data-sidebar={sidebarOpen ? "open" : "closed"} className={`mini-shell relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
       <DesktopSidebar
         open={sidebarOpen}
         onToggle={toggleSidebar}
@@ -2722,7 +2720,7 @@ export default function Index() {
             <DialogTitle className="text-2xl font-bold text-stone-900 dark:text-stone-100">Mini AI’yi indir</DialogTitle>
             <p className="text-sm text-stone-500 dark:text-stone-400">Platform seçenekleri ve erken erişim bağlantıları</p>
           </DialogHeader>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3">
+          <div className="grid grid-cols-1 min-[640px]:grid-cols-3 gap-4 pt-3">
             <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-stone-900/70 p-5">
               <Monitor className="w-6 h-6 text-sky-600 mb-3" />
               <h3 className="font-bold">Desktop App</h3>

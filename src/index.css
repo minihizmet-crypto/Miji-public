@@ -715,3 +715,17 @@ All colors MUST be HSL.
 @keyframes mini-fade { from { opacity: 0; } }
 @keyframes mini-sheet-up { from { transform: translateY(100%); } }
 @keyframes mini-dot { 0%, 80%, 100% { opacity: .25; transform: scale(.75); } 40% { opacity: 1; transform: scale(1); } }
+
+/* Dokunmatik ekran: menü açılınca görünen alanı TAM kaplasın, sayfa yana itilip sıkışmasın */
+@media (pointer: coarse) {
+  .mini-shell[data-sidebar="open"] { padding-left: 0 !important; }
+  .mini-sidebar[data-open="true"] {
+    left: var(--mini-vvl, 0px) !important;
+    top: var(--mini-vvt, 0px) !important;
+    bottom: auto !important;
+    height: var(--mini-vvh, 100dvh) !important;
+    width: var(--mini-vvw, 100vw) !important;
+    z-index: 120 !important;
+    border-right: 0 !important;
+  }
+}

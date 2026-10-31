@@ -104,6 +104,30 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   userEmail = "",
   isGuest = false,
 }) => {
+  // Dokunmatik cihazda menü TAM EKRAN açılır (görünen alanı kaplar); bir öğeye dokununca kapanır.
+  const coarse = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  useEffect(() => {
+    if (!coarse || !open) return;
+    const vv = window.visualViewport;
+    const set = () => {
+      const r = document.documentElement.style;
+      r.setProperty("--mini-vvw", `${vv ? vv.width : window.innerWidth}px`);
+      r.setProperty("--mini-vvh", `${vv ? vv.height : window.innerHeight}px`);
+      r.setProperty("--mini-vvl", `${vv ? vv.offsetLeft : 0}px`);
+      r.setProperty("--mini-vvt", `${vv ? vv.offsetTop : 0}px`);
+    };
+    set();
+    vv?.addEventListener("resize", set);
+    vv?.addEventListener("scroll", set);
+    return () => {
+      vv?.removeEventListener("resize", set);
+      vv?.removeEventListener("scroll", set);
+    };
+  }, [coarse, open]);
+  const nav = <A extends any[]>(fn?: (...a: A) => void) => (...a: A) => {
+    fn?.(...a);
+    if (coarse && open) onToggle();
+  };
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -176,6 +200,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
   return (
     <aside
+      data-open={open ? "true" : "false"}
       className="mini-sidebar fixed bottom-0 left-0 top-0 z-30 hidden flex-col border-r border-stone-200/70 bg-[#f3efea] text-stone-800 transition-[width] duration-200 dark:border-[#2c2d30] dark:bg-[#1a1b1d] dark:text-[#e8eaed] md:flex"
       style={{ width: open ? SIDEBAR_OPEN_PX : SIDEBAR_CLOSED_PX }}
       aria-label="Kenar menü"
@@ -238,14 +263,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
       {/* Ana bölümler */}
       <nav className={`flex flex-col gap-0.5 ${open ? "px-2" : "items-center pt-1"}`}>
-        <SideItem open={open} onClick={onNewProject} label="Yeni sohbet" active={!imagesActive && !codeActive && !minisActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onNewProject)} label="Yeni sohbet" active={!imagesActive && !codeActive && !minisActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Kitaplık")} label="Kitaplık" dim icon={<BookOpen className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={onOpenImages} label="Resimler" active={imagesActive} icon={<ImageIcon className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={onOpenCode} label="Code" active={codeActive} icon={<Terminal className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={onOpenMinis} label="Mini'ler" active={minisActive} icon={<UserRound className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenImages)} label="Resimler" active={imagesActive} icon={<ImageIcon className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenCode)} label="Code" active={codeActive} icon={<Terminal className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenMinis)} label="Mini'ler" active={minisActive} icon={<UserRound className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={onOpenWorkspaceSettings} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
-        <SideItem open={open} onClick={onOpenDownloads} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenWorkspaceSettings)} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenDownloads)} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />
       </nav>
 
       {/* Not defterleri + sohbetler (yalnızca açıkken) */}
@@ -289,7 +314,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               return (
                 <div
                   key={item.id}
-                  onClick={() => onSelectProject(item)}
+                  onClick={nav(() => onSelectProject(item))}
                   className="group flex h-9 cursor-pointer items-center justify-between gap-1 rounded-full px-3 text-[14px] font-medium text-stone-700 hover:bg-stone-200/70 dark:text-[#e8eaed] dark:hover:bg-[#2b2c2f]"
                   title={title}
                 >

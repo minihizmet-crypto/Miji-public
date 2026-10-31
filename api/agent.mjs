@@ -37884,6 +37884,7 @@ var activeId = null;
 var desiredId = null;
 var currentRes = null;
 var announced = false;
+var wantsDesktop = false;
 var lastShot = null;
 var desktopObserved = false;
 var desktopNeedsScreenshot = false;
@@ -38154,7 +38155,10 @@ async function runDesktop(name, args, res) {
 (${Date.now() - t0}ms)`).slice(0, 4e3);
 }
 async function runTool(name, args, res) {
-  if (name.startsWith("desktop_")) return runDesktop(name, args, res);
+  if (name.startsWith("desktop_")) {
+    if (!wantsDesktop) return "Masaüstü (GUI) araçları bu görevde kapalı; komut ve dosya araçlarını kullan.";
+    return runDesktop(name, args, res);
+  }
   const s = await getDesktop(desiredId);
   const t0 = Date.now();
   let out = "";
@@ -38374,6 +38378,24 @@ function agentClientIp(req) {
   return String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim().slice(0, 64) || "unknown";
 }
 
+// NİYET: kelime listesi yok — yapay zekâ, mesajın araç/masaüstü gerektirip gerektirmediğine karar verir.
+async function classifyIntent(task) {
+  const sys = 'Sen bir niyet sınıflandırıcısısın. YALNIZCA şu JSON\'u döndür: {"tools": boolean, "desktop": boolean}\n' +
+    '- tools: kullanıcı senden bir bilgisayarda İŞ yapmanı istiyorsa true (dosya/proje/site/uygulama oluşturma veya düzenleme, kod yazıp çalıştırma, komut, paket kurma, derleme, araştırma, indirme, ekranda/tarayıcıda işlem). Sohbet, selamlama, soru-cevap, açıklama, çeviri, öneri, yazı yazma, basit hesap için false.\n' +
+    '- desktop: yalnızca GRAFİK ARAYÜZ gerektiren iş için true (masaüstünde uygulama/tarayıcı açma, tıklama, form doldurma, ekran görüntüsü alma, ekrana bakma). Terminal/dosya/kod işleri için false. "masaüstü" kelimesinin yalnızca geçmesi (klasör yolu, tarif, kavram, konu) desktop=true yapmaz.\n' +
+    'Başka hiçbir şey yazma.';
+  try {
+    const r = await llm([{ role: "system", content: sys }, { role: "user", content: String(task).slice(0, 800) }], { max_tokens: 40, timeoutMs: 4500 });
+    const m = String((r && r.text) || "").match(/\{[^{}]*\}/);
+    if (m) {
+      const j = JSON.parse(m[0]);
+      const tools = j.tools === true;
+      return { tools, desktop: tools && j.desktop === true };
+    }
+  } catch (_) {
+  }
+  return { tools: true, desktop: false };
+}
 async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -38402,11 +38424,11 @@ async function handler(req, res) {
   const cookieId = cookieM ? decodeURIComponent(cookieM[1]) : null;
   desiredId = typeof b.sandboxId === "string" && b.sandboxId ? b.sandboxId : cookieId;
   const imgs = Array.isArray(b.images) ? b.images.filter((x) => typeof x === "string" && x.startsWith("data:image")).slice(0, 3) : [];
-  const isChatNow = task.length < 60 && /^(merhaba|selam|hey|hi|hello|nasılsın|nasilsin|naber|ne haber|teşekkür|tesekkur|sağ ol|sagol|günaydın|gunaydin|iyi akşamlar|kimsin|adın ne|sen nesin)\b/i.test(task.trim());
-  const isExplicitTask = /\b(site|web\s*sitesi|dosya|kodla|yaz|oluştur|olustur|çalıştır|calistir|terminal|bash|komut|indir|düzenle|duzenle|refactor|test|araştır|arastir|screenshot|ekran|tıkla|tikla|search)\b/i.test(task);
-  const isSimpleMathOrFact = /^[\d\s+\-*/().=]+(\s*(kaç|kac|eder|nedir|hesapla|kaçtır|kactir))?\s*\??$/i.test(task.trim()) || (!isExplicitTask && task.length < 90 && /\b(nedir|kimdir|ne demek|nerede|nasıl|nasil|hangi|kaçtır|kactir|meaning|what is|who is|where is|which|why)\b/i.test(task));
   const upFiles = Array.isArray(b.files) ? b.files.filter((f) => f && typeof f.name === "string" && typeof f.base64 === "string" && f.base64).slice(0, 5) : [];
-  const toolModeNow = (!!task && !isChatNow && !isSimpleMathOrFact && imgs.length === 0) || upFiles.length > 0;
+  let intent = b.intent && typeof b.intent === "object" ? { tools: b.intent.tools !== false, desktop: b.intent.desktop === true } : null;
+  if (!intent && task && !imgs.length && !upFiles.length) intent = await classifyIntent(task);
+  wantsDesktop = !!(intent && intent.tools && intent.desktop);
+  const toolModeNow = (!!task && !!intent && intent.tools && imgs.length === 0) || upFiles.length > 0;
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -38458,7 +38480,7 @@ async function handler(req, res) {
   const autoApprove = b.autoApprove === true;
   const profileSummary = typeof b.profile === "string" ? b.profile.slice(0, 500) : "";
   try {
-    const isChat = isChatNow || isSimpleMathOrFact;
+    const isChat = !toolModeNow;
     const SYS = "Sen Mini adlı otonom bir ajansın. Elinde TEK ve KALICI bir Ubuntu masaüstü (XFCE) vardır; aynı sohbette hep aynı masaüstünü kullanırsın.\nÇALIŞMA DİZİNİ: /home/user (HOME). Dosyaları buraya yaz, örn. /home/user/rapor.txt. run_command varsayılan dizini de /home/user'dır.\nVERİMLİLİK: Aynı komutu/işlemi TEKRARLAMA. Bir kez dene, sonucu gör; hata yoksa ilerle. Gereksiz keşif yapma.\nHIZ: Süre sınırlı (60 sn). Dosyaları TEK yanıtta BİRDEN FAZLA write_file çağrısı olarak üret (hepsini aynı anda gönder), böylece hızlı biter.\nARAÇLAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masaüstü).\nMASAÜSTÜ KURALLARI:\n- desktop_screenshot EKRANI alır; görüntü kullanıcıya gösterilir ve tespit edilen nesneler (Roboflow) koordinatlarıyla SANA METİN olarak verilir. Tıklama koordinatını bu tespit listesinden/pencere bilgisinden seç; tahmin etme.\n- Masaüstü çözünürlüğü 1024x768'dir.\n- ADIM DÖNGÜSÜ: (1) desktop_screenshot al → (2) görüntüye göre TEK sonraki aksiyonu seç (desktop_click/desktop_type/desktop_key) → (3) uygula → (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu gözle.\n- DÜŞÜNME MODU: Her adımdan ÖNCE, araç çağırmadan önce, KISA bir Türkçe düşünce yaz (ne yaptığını/neden/planını 1-2 cümle). Bu düşünce kullanıcıya 'Düşünüyor…' olarak gösterilir. Sonra aracı çağır.\n- Gerçek tarayıcı işlemi için: desktop_open ile URL aç → desktop_screenshot ile gör → koordinatı belirle → desktop_click ile tıkla → form alanına tıkla ve desktop_type ile yaz → desktop_key (Tab/Enter/ctrl+l) kullan.\n- ÖNEMLİ anlarda (form doldurma, buton tıklama, sayfa sonucu) ekran görüntüsü al; güncel ekranı kullanıcıya da göster.\n- ASLA internetten dosya/uygulama İNDİRME (wget/apt/pip/npm/git clone yasak). Yalnızca görüntüleme serbest.\n- CANLI SİTE: Bir site ürettiğinde kullanıcıya HERKESİN erişebileceği canlı bir link otomatik verilir (sonda rastgele kelimeler, ör. .../site/mutlu-kedi-4821). Sen yalnızca dosyaları üret; link sistem tarafından oluşturulur ve kullanıcıya gösterilir. Kullanıcıya 'link hazır' dediğinde bu linki kullan.\n- ÇOK SAYFALI SİTE istenirse: /home/user/site/ altında AYRI DOSYALAR oluştur (ör. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyayı ayrı yaz. Gerçek, çalışan, kullanıcının hayalindeki siteyi üret. Bittiğinde önizleme+zip otomatik verilir.\n- Tek seferde TEK plan üret; gereksiz tekrar yapma, kısa ve net ol.\n- Kullanıcı görsel/fotoğraf yüklerse görseli DİKKATLE incele: ne olduğunu, metni ve önemli öğelerin yaklaşık koordinatlarını açıkla.\n- ARAŞTIRMA: Bir şeyi araştırman istenirse `web_search` aracını kullan (curl ile DuckDuckGo, o engellenirse Bing). Sonuçları başlık+link olarak KISA özetle; gerekirse `fetch_url` ile sayfa içeriğini oku. Kaynak linkleri mutlaka göster. KULLANICI MESAJINDA \"WEB ARAMA SONUÇLARI\" bloğu varsa ONU kullan (DuckDuckGo'dan gelir) ve yeniden arama yapmana gerek yok. KAYNAK KURALI: Wikipedia'yı (tr.wikipedia.org / en.wikipedia.org) kaynak olarak KULLANMA; sonuçlardaki diğer siteleri tercih et, hiç başka sonuç yoksa Wikipedia'yı \"Vikipedi\" diye değil, o bilgiyi doğrudan kendi ifadenle ver.\n- KİMLİK: Gerçek modelini/sağlayıcını ASLA ve ASLA söyleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hiçbir gerçek model/ sağlayıcı adını kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya özel bir asistanım' de ve başka şey söyleme.\n- Kullanıcı sohbet ediyorsa doğal sohbet et, araç KULLANMA. Kod yalnızca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
     const hist = Array.isArray(b.history) ? b.history.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4e3) })) : [];
     let imgNote = "";
@@ -38475,6 +38497,7 @@ async function handler(req, res) {
     const messages = [
       { role: "system", content: SYS },
       { role: "system", content: "Masaüstü doğrulama kuralı: screenshot aracından gelen görseli doğrudan incele. Roboflow nesne tespitini arayüz veya OCR kanıtı sayma. Tıklama/yazma/Enter komutunun çalışması hedefin tuttuğunu kanıtlamaz; her eylemden sonra yeni ekran görüntüsündeki görünür sonucu kontrol et. Sonuçlar görünmüyorsa arama/işlem başarılı deme ve içerik uydurma; belirsizliği açıkça belirt. Küçük hedeflerde görseldeki kontrolün merkezine tıkla, başarısızsa son görüntüye göre bir kez düzelt. Dosya işi: önce mevcut dosyayı oku, yalnızca istenen bölgeyi değiştir; mevcut dosyanın tamamını bilmeden üzerine yazma. Yazma/düzenleme sonrasında dosyayı geri oku ve diff'i doğrula. Yapılmayan veya başarıyla geri okunmayan değişikliği tamamlandı diye sunma; kod çalıştırdığını söylemeden önce gerçekten çalıştır." },
+      ...(wantsDesktop ? [] : [{ role: "system", content: "Bu görevde masaüstü (GUI) araçları KAPALI: ekran görüntüsü alma, tıklama, tarayıcı/uygulama açma yapma. Kullanıcı mesajında \"masaüstü\" kelimesi geçse bile yalnızca komut ve dosya araçlarıyla çalış." }]),
       ...hist,
       { role: "user", content: userContent }
     ];
@@ -38565,7 +38588,7 @@ async function handler(req, res) {
         return res.end();
       }
       rounds = step + 1;
-      const r = await llm(messages, { tools: toolMode ? TOOLS : void 0, max_tokens: 4096 });
+      const r = await llm(messages, { tools: toolMode ? (wantsDesktop ? TOOLS : TOOLS.filter((t) => !String(t.function.name).startsWith("desktop_"))) : void 0, max_tokens: 4096 });
       if (r.__err) lastProviderErr = r.__err;
       if ((!r.toolCalls || !r.toolCalls.length) && r.text) {
         const ex = extractInlineToolCalls(r.text);
@@ -38594,7 +38617,7 @@ async function handler(req, res) {
         feedShot(messages);
         continue;
       }
-      finalText = toolMode ? stripCode(r.text || "") : r.text || "";
+      finalText = toolMode ? stripCode(r.text || "") : String(r.text || "").replace(/<tool_calls?>[\s\S]*?(?:<\/tool_calls?>|$)/gi, "").replace(/<\/?(?:function|parameter)(?:=[^>]*)?>/gi, "").trim();
       if (toolMode && desktopNeedsScreenshot) {
         messages.push({ role: "system", content: "Son masaüstü eylemi henüz doğrulanmadı. Tamamlandı diye cevap verme; önce desktop_screenshot çağır, görsel analizde sonuç görünüyorsa ancak sonra devam et." });
         finalText = "";

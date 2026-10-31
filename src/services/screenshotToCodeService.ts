@@ -31,7 +31,6 @@ export function isScreenshotToCodeRequest(prompt: string, hasImages: boolean): b
 
   // Fotoğraf yüklendiğinde /siteklonla veya klonlama niyeti varsa tetikle
   if (hasCloneSlash) return true;
-  if (hasImages && hasCloneKeywords) return true;
   if (hasImages && /^\/(?:site|siteüret|siteuret|web)\b/i.test(lower)) return true;
 
   return false;
