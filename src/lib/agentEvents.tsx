@@ -308,7 +308,7 @@ export function buildAgentPhases(events: any[] = []): { phases: AgentPhaseView[]
       if (e.text || e.response) finalText = String(e.text || e.response);
       continue;
     }
-    if (type === "thinking" && sawPlan) {
+    if (type === "thinking") {
       const text = String(e.text || "").trim();
       if (!text) continue;
       if (cur.message) {
@@ -353,4 +353,43 @@ export function buildAgentPhases(events: any[] = []): { phases: AgentPhaseView[]
   }
 
   return { phases, running };
+}
+
+
+/** Olaylardan nihai yanıt metnini çıkarır (response_delta / response / task_complete). */
+export function agentFinalText(events: any[] = []): string {
+  let t = "";
+  for (const raw of events) {
+    const e = raw?.data ?? raw;
+    if (raw?.type === "response_delta") t += String(e?.text || "");
+    else if (raw?.type === "response" || raw?.type === "task_complete") {
+      const v = e?.text || e?.response;
+      if (v) t = String(v);
+    }
+  }
+  return t.trim();
+}
+
+/** Geçmişe kaydetmek için ajan olaylarını küçültür: görüntü/base64 atılır, uzun çıktılar kısaltılır,
+ *  yanıt tek `response` olayında toplanır ve akış her zaman "bitti" olarak kapatılır. */
+export function slimAgentEvents(events: any[] = []): any[] {
+  const out: any[] = [];
+  const skip = new Set(["sandbox", "log", "site_pack", "continue", "await_approval", "response", "response_delta", "task_complete", "done", "summary"]);
+  for (const raw of events) {
+    if (!raw || skip.has(raw.type)) continue;
+    const d = raw.data && typeof raw.data === "object" ? { ...raw.data } : null;
+    if (d) {
+      for (const k of Object.keys(d)) {
+        const v = d[k];
+        if (/image|screenshot|b64|base64/i.test(k) || (typeof v === "string" && v.startsWith("data:"))) delete d[k];
+        else if (typeof v === "string" && v.length > 900) d[k] = v.slice(0, 900) + "…";
+      }
+    }
+    out.push(d ? { type: raw.type, data: d } : { type: raw.type, message: raw.message });
+    if (out.length >= 80) break;
+  }
+  const finalText = agentFinalText(events);
+  if (finalText) out.push({ type: "response", data: { text: finalText.slice(0, 12000) } });
+  out.push({ type: "done", ok: true });
+  return out;
 }

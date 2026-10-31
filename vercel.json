@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/agent.mjs": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/chat.js": {
       "maxDuration": 60

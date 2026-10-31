@@ -272,6 +272,8 @@ var desiredId = null;
 var currentRes = null;
 var announced = false;
 var wantsDesktop = false;
+var SOFT_MS = Number(process.env.AGENT_SOFT_MS || 2.2e5);
+var LLM_TURN_MS = SOFT_MS > 1e5 ? 45e3 : 25e3;
 var lastShot = null;
 var desktopObserved = false;
 var desktopNeedsScreenshot = false;
@@ -308,8 +310,8 @@ async function getDesktop(sandboxId) {
       const s2 = await import_e2b.Sandbox.connect(want, { apiKey: e2bKey() });
       await s2.setTimeout(SBX_TTL_MS).catch(() => {
       });
-      const alive = await s2.commands.run("pgrep -x xfce4-session >/dev/null 2>&1 && DISPLAY=:0 xdpyinfo >/dev/null 2>&1 && echo ok", { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").includes("ok")).catch(() => false);
-      if (!alive) await bootDesktop(s2);
+      const alive = !wantsDesktop || await s2.commands.run("pgrep -x xfce4-session >/dev/null 2>&1 && DISPLAY=:0 xdpyinfo >/dev/null 2>&1 && echo ok", { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").includes("ok")).catch(() => false);
+      if (wantsDesktop && !alive) await bootDesktop(s2);
       activeSbx = s2;
       activeId = want;
       announceSandbox();
@@ -328,7 +330,7 @@ async function getDesktop(sandboxId) {
     await sleep(2e3);
     s = await import_e2b.Sandbox.create("desktop", { apiKey: e2bKey(), timeoutMs: SBX_TTL_MS, envs: { DISPLAY: ":0" }, metadata: SBX_META });
   }
-  await bootDesktop(s);
+  if (wantsDesktop) await bootDesktop(s);
   activeSbx = s;
   activeId = s.sandboxId;
   announceSandbox();
@@ -963,20 +965,28 @@ async function handler(req, res) {
       }
       feedShot(messages);
     }
-    const MAX_STEPS = 12;
+    const MAX_STEPS = 30;
     let finalText = "";
     let verified = false;
     let rounds = 0;
+    let emptyRetries = 0;
     let stepTrace = [];
     for (let step = 0; step < MAX_STEPS; step++) {
-      if (Date.now() - reqStart > 4e4) {
+      if (Date.now() - reqStart > SOFT_MS) {
         await saveState({ messages: stripImages(messages), step, task, toolMode });
         send(res, { type: "continue", data: { reason: "time" } });
         return res.end();
       }
       rounds = step + 1;
-      const r = await llm(messages, { tools: toolMode ? (wantsDesktop ? TOOLS : TOOLS.filter((t) => !String(t.function.name).startsWith("desktop_"))) : void 0, max_tokens: 4096 });
+      const r = await llm(messages, { tools: toolMode ? (wantsDesktop ? TOOLS : TOOLS.filter((t) => !String(t.function.name).startsWith("desktop_"))) : void 0, max_tokens: 4096, timeoutMs: LLM_TURN_MS });
       if (r.__err) lastProviderErr = r.__err;
+      if (!String(r.text || "").trim() && !(r.toolCalls && r.toolCalls.length) && emptyRetries < 3) {
+        emptyRetries++;
+        send(res, { type: "step", data: { title: "Model yanıt vermedi, tekrar deniyorum (" + emptyRetries + "/3)…" } });
+        await sleep(900 * emptyRetries);
+        step--;
+        continue;
+      }
       if ((!r.toolCalls || !r.toolCalls.length) && r.text) {
         const ex = extractInlineToolCalls(r.text);
         if (ex.calls.length) {
@@ -1002,6 +1012,7 @@ async function handler(req, res) {
           messages.push({ role: "tool", tool_call_id: tc.id, content: out });
         }
         feedShot(messages);
+        await saveState({ messages: stripImages(messages), step, task, toolMode });
         continue;
       }
       finalText = toolMode ? stripCode(r.text || "") : String(r.text || "").replace(/<tool_calls?>[\s\S]*?(?:<\/tool_calls?>|$)/gi, "").replace(/<\/?(?:function|parameter)(?:=[^>]*)?>/gi, "").trim();
@@ -1010,7 +1021,7 @@ async function handler(req, res) {
         finalText = "";
         continue;
       }
-      if (toolMode && finalText && !verified && step < MAX_STEPS - 1) {
+      if (toolMode && finalText && !verified && stepTrace.length > 0 && step < MAX_STEPS - 1) {
         const v = await llm([...messages, { role: "assistant", content: finalText }, { role: "system", content: "Yukar\u0131daki g\xF6rev TAM olarak tamamland\u0131 m\u0131? Yan\u0131t SADECE 'TAMAM' ya da 'EKSIK: <k\u0131sa a\xE7\u0131klama>' olsun. Eksikse gereken ara\xE7 \xE7a\u011Fr\u0131lar\u0131n\u0131 da \xFCret." }], { tools: TOOLS, max_tokens: 800 });
         if (v.toolCalls && v.toolCalls.length) {
           v.toolCalls = serialDesktopCalls(v.toolCalls);
@@ -1040,6 +1051,15 @@ async function handler(req, res) {
         }
       }
       break;
+    }
+    // GERÇEK YAZI GARANTİSİ: döngü boş/yarım bittiyse (adım sınırı, sağlayıcı hatası) modelden son özeti al.
+    if (toolMode && !String(finalText || "").trim()) {
+      try {
+        const fs2 = await llm([...messages, { role: "system", content: "Görevi şimdi bitir: ne yaptığını ve sonucu kullanıcıya Türkçe, kısa ve net özetle. Araç çağırma." }], { max_tokens: 900, timeoutMs: 25e3 });
+        finalText = stripCode(String(fs2.text || "").trim());
+      } catch (_) {
+      }
+      if (!finalText) finalText = lastToolOut ? "Adımlar çalıştırıldı. Son çıktı:\n" + String(lastToolOut).slice(0, 400) : "Görev tamamlanamadı: model yanıt vermedi. Tekrar dene ya da \"devam\" yaz.";
     }
     await clearState();
     let siteInfo = null;

@@ -46,6 +46,7 @@ import {
 } from "../utils";
 import { validateAndHealSite } from "../services/siteValidatorService";
 import { detectIntent } from "../services/intentRouter";
+import { agentFinalText, slimAgentEvents } from "../lib/agentEvents";
 import { MessageList } from "../components/MessageList";
 import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
@@ -388,13 +389,17 @@ export default function Index() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const stickRef = useRef(true);
   const handleChatScroll = () => {
     const el = chatScrollRef.current;
     if (!el) return;
-    setShowScrollDown(el.scrollHeight - el.scrollTop - el.clientHeight > 140);
+    const far = el.scrollHeight - el.scrollTop - el.clientHeight > 140;
+    stickRef.current = !far;
+    setShowScrollDown(far);
   };
   const scrollToBottom = () => {
     const el = chatScrollRef.current;
+    stickRef.current = true;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     setShowScrollDown(false);
   };
@@ -496,7 +501,7 @@ export default function Index() {
     loadHistory(); 
   }, [user]);
 
-  useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(() => { if (stickRef.current) chatEndRef.current?.scrollIntoView({ behavior: "auto", block: "end" }); }, [messages]);
   useEffect(() => { logsEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [logs]);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -1188,6 +1193,7 @@ export default function Index() {
       return;
     }
 
+    stickRef.current = true; // yeni gönderimde en alta in
     const isFix = !!opts?.fix;
     const isVideoOnly = /^\/(?:videoüret|videouret|video)\b/i.test(rawPrompt);
     const isImageOnly = !!opts?.forceImage || isImageMode || /^\/(?:çiz|ciz|görsel|resim|çizim)\b/i.test(rawPrompt);
@@ -1464,12 +1470,14 @@ export default function Index() {
         const effectivePrompt = (memNote ? `[KULLANICI HAKKINDA HATIRLANANLAR - gerekirse kullan, kullanıcıya olduğu gibi gösterme]\n${memNote}\n\n[KULLANICI MESAJI]\n` : "") + currentPrompt + fileContentNote;
         // Ajan metnini olaylardan topla (yanıt her koşulda görünsün)
         let agentText = "";
+        let lastSnap: any[] = [];
         const meta = await streamAgentSession(
           shouldUseFileEdit && uploadedFile
             ? { operation: "file-edit", fileName: uploadedFile.name, fileBase64, instruction: currentPrompt, sandboxId, images: imgs }
-            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.chat && !m.autoEvents).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat) })), sandboxId, images: imgs, intent: opts?.intent },
+            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && (m.chat || m.autoEvents?.length)).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 4000) })).filter((m) => m.content.trim()), sandboxId, images: imgs, intent: opts?.intent },
           {
             onEvent: (snap) => {
+              lastSnap = snap;
               const lastEv: any = snap[snap.length - 1];
               if (lastEv?.type === "response_delta" && lastEv.data?.text) agentText += lastEv.data.text;
               if (lastEv?.type === "response" && lastEv.data?.text) agentText = lastEv.data.text;
@@ -1510,10 +1518,15 @@ export default function Index() {
           const hist: SiteRow[] = JSON.parse(localStorage.getItem(hKey) || "[]");
           const prev = hist.find((p) => p.id === sid);
           const title = prev?.prompt || (currentPrompt.length > 40 ? currentPrompt.slice(0, 40) + "..." : currentPrompt) || "Yeni Sohbet";
+          const savedEvents = slimAgentEvents(lastSnap);
+          const savedText = (agentText || "").trim() || agentFinalText(lastSnap) || "(Ajan görevi yürüttü)";
           const slimMsgs: Msg[] = [
-            ...messages.filter((m) => m.chat).map((m) => ({ role: m.role, chat: m.chat, createdAt: m.createdAt })),
+            ...messages.filter((m) => m.chat || m.autoEvents?.length).map((m) => (m.autoEvents?.length
+              ? { role: m.role, chat: m.chat || "", createdAt: m.createdAt, autoEvents: slimAgentEvents(m.autoEvents) }
+              : { role: m.role, chat: m.chat, createdAt: m.createdAt })),
             { role: "user", chat: currentPrompt, createdAt: Date.now() },
-            { role: "assistant", chat: (agentText || "").trim() || "(Ajan görevi yürüttü)", createdAt: agentRunId },
+            // Yanıt olaylarda varsa balonda tekrar etme; yoksa düz metin olarak sakla
+            { role: "assistant", chat: savedEvents.some((e: any) => e.type === "response") ? "" : savedText, createdAt: agentRunId, autoEvents: savedEvents },
           ];
           const row: SiteRow = {
             id: sid, prompt: title, code: prev?.code || "(Ajan görevi)",
@@ -1526,7 +1539,7 @@ export default function Index() {
           const others = hist.filter((p) => p.id !== sid);
           setHistoryList(persistSiteHistory(hKey, [row, ...others]));
           log("success", "💾 Ajan konuşması geçmişe kaydedildi");
-          rememberTurn(sid, hKey, currentPrompt, agentText);
+          rememberTurn(sid, hKey, currentPrompt, (agentText || "").trim() || agentFinalText(lastSnap));
         } catch { /* kota */ }
 
         // ── CANLI YAYIN: üretilen siteyi herkesin erişebileceği linke yayınla (rastgele kelimeler) ──
