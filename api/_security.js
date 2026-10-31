@@ -101,7 +101,7 @@ const ATTACK_RE = /(union\s+(all\s+)?select|\bdrop\s+(table|database|schema|colu
 // sıradan cümleler geniş kalıplara takılıp risk biriktirip meşru kullanıcıyı banlardı
 // (kendi kendine DoS). Sohbette yalnızca URL ve başlıklar taranır; yürütme yüzeyleri için
 // gövde taraması sürer.
-const CHAT_BODY_PATHS = /\/api\/(chat|mobile-chat|agent|mobile-search)\b/;
+const CHAT_BODY_PATHS = /\/(api\/)?(chat|chatrequest|mobile-chat|agent|mobile-search)\b/;
 function attackDetect(req) {
   const chatBody = CHAT_BODY_PATHS.test(String(req.url || ""));
   const s = [req.url, req.method].join(" ") + " " +
