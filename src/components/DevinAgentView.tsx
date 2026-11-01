@@ -20,6 +20,8 @@ type Props = {
   msg: Msg;
   /** Kullanıcı komutu onaylarsa/atlar ise çağrılır */
   onApprove?: (approved: boolean) => void;
+  /** Mesaj şu an akıyorsa, ilk olay gelmeden de "Çalışıyor" göster */
+  streaming?: boolean;
 };
 
 const isTool = (n: TraceNode) => n.type === "tool" || n.type === "terminal" || n.type === "diffs" || n.status === "failed";
@@ -194,7 +196,7 @@ function Sheet({ nodes, selected, setSelected, onClose, finished }: { nodes: Tra
   );
 }
 
-export default function DevinAgentView({ msg, onApprove }: Props) {
+export default function DevinAgentView({ msg, onApprove, streaming }: Props) {
   const events = msg.autoEvents || [];
   const { phases, running } = useMemo(() => buildAgentPhases(events), [events]);
   const [open, setOpen] = useState(false);
@@ -202,7 +204,11 @@ export default function DevinAgentView({ msg, onApprove }: Props) {
 
   const allNodes = useMemo(() => phases.flatMap((p) => (p.trace as TraceNode[]).filter(isTool)), [phases]);
 
-  if (!events.length) return null;
+  if (!events.length) {
+    return streaming ? (
+      <div className="flex items-center gap-2.5 py-1 text-[15px] text-stone-500 dark:text-[#9aa0a6]"><Dots />Çalışıyor</div>
+    ) : null;
+  }
   const pending = msg.agentPending || [];
   const finished = !running;
   // En son masaüstü ekran görüntüsü (varsa) — çalışırken de canlı gibi görünsün

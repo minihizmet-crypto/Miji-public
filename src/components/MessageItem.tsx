@@ -543,7 +543,7 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         )}
 
         {/* Devin-stili Agent Paneli */}
-        {m.autoEvents && <DevinAgentView msg={m} onApprove={(ok) => onAgentApprove?.(m, ok)} />}
+        {m.autoEvents && <DevinAgentView msg={m} streaming={!!isStreaming} onApprove={(ok) => onAgentApprove?.(m, ok)} />}
 
         {/* Kullanılan Araçlar Kutusu */}
         {toolFiles.length > 0 && (
