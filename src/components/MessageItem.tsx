@@ -16,6 +16,7 @@ import DevinAgentView from "./DevinAgentView";
 import { HighlightText } from "@/components/ui/highlight-text";
 import { MarkdownRenderer, copyTextToClipboard } from "./MarkdownRenderer";
 import { FadeText } from "./FadeText";
+import { MusicCard } from "./MusicCard";
 import { stripInternalText } from "@/lib/cleanText";
 
 export type MessageItemProps = {
@@ -635,6 +636,8 @@ export function MessageItem({ message: m, isStreaming, onImageClick, onEditUserM
         {(m.presentationSlides || m.presentationPreviewUrl) && <PresentationPreview slides={m.presentationSlides} design={m.presentationConfig?.design || "Sade"} previewUrl={m.presentationPreviewUrl} downloadUrl={m.presentationDownloadUrl} />}
 
         {/* 🎨 Gemini Tarzı Görsel Üretim ve Yükleme Kartı */}
+        {m.music && <div className="mt-2"><MusicCard music={m.music} /></div>}
+
         {(m.imageGenStatus || m.imageGenUrl || imageUrl) && (
           <GeminiImageGeneratorCard
             prompt={m.imageGenPrompt || "Yapay Zeka Görseli"}

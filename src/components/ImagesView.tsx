@@ -139,7 +139,9 @@ export const ImagesView: React.FC<ImagesViewProps> = ({ sidebarOpen, onClose, on
       setError("");
       setPhase("generating");
       try {
-        const qs = new URLSearchParams({ prompt: clean, ratio: r.id, seed: String(seed) });
+        const { translateAndEnhanceImagePrompt } = await import("@/utils/imagePromptTranslator");
+        const enPrompt = await translateAndEnhanceImagePrompt(clean);
+        const qs = new URLSearchParams({ prompt: enPrompt, ratio: r.id, seed: String(seed) });
         const res = await fetch(`/api/image?${qs.toString()}`, { signal: ctrl.signal });
         const type = res.headers.get("content-type") || "";
         if (!res.ok || !type.startsWith("image/")) {

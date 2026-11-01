@@ -57,6 +57,8 @@ export type Msg = {
   imageGenStatus?: "generating" | "completed" | "failed";
   imageGenUrl?: string;
   imageGenError?: string;
+  /** Müzik üretimi (AceMusic) mesajı */
+  music?: { status: "generating" | "done" | "failed"; title?: string; style?: string; coverUrl?: string; audioKey?: string; error?: string };
   videoGenPrompt?: string;
   videoGenStatus?: "generating" | "completed" | "failed";
   videoGenUrl?: string;

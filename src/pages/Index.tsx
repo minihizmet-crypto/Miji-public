@@ -48,6 +48,22 @@ import { validateAndHealSite } from "../services/siteValidatorService";
 import { detectIntent } from "../services/intentRouter";
 import { agentFinalText, slimAgentEvents } from "../lib/agentEvents";
 import { AgentHistoryModal } from "../components/AgentHistoryModal";
+import { PlusSheet } from "../components/PlusSheet";
+import { MediaComposer, type MediaRequest } from "../components/MediaComposer";
+import { generateImage, buildMusicSpec, generateMusic, generateCover, saveAudio } from "../services/mediaGen";
+
+/** Geçmişe kaydederken mesajın ağır/geçici alanlarını ayıklar; üretilen müzik/görsel bilgisini korur. */
+function slimForHistory(m: Msg): Msg {
+  const base: any = { role: m.role, chat: m.chat, createdAt: m.createdAt };
+  if (m.autoEvents?.length) base.autoEvents = slimAgentEvents(m.autoEvents);
+  if (m.music) base.music = m.music.status === "generating" ? { status: "failed", error: "Üretim yarıda kaldı." } : m.music;
+  if (m.imageGenUrl || m.imageGenStatus) {
+    base.imageGenUrl = m.imageGenUrl;
+    base.imageGenPrompt = m.imageGenPrompt;
+    base.imageGenStatus = m.imageGenStatus === "generating" ? "failed" : m.imageGenStatus;
+  }
+  return base;
+}
 import { MessageList } from "../components/MessageList";
 import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
@@ -357,7 +373,67 @@ export default function Index() {
   const abortRef = useRef<AbortController | null>(null);
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentHistoryOpen, setAgentHistoryOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [mediaMode, setMediaMode] = useState<null | "image" | "music">(null);
   const stopAgent = () => abortRef.current?.abort();
+
+  /** Sohbeti (görsel/müzik dahil) geçmişe yazar. */
+  const saveConv = (msgs: Msg[], titleSeed: string) => {
+    try {
+      let sid = siteId;
+      if (!sid) { sid = safeUUID(); setSiteId(sid); }
+      const hKey = getUserStorageKey();
+      const hist: SiteRow[] = JSON.parse(localStorage.getItem(hKey) || "[]");
+      const prev = hist.find((p) => p.id === sid);
+      const title = prev?.prompt || (titleSeed.length > 40 ? titleSeed.slice(0, 40) + "..." : titleSeed) || "Yeni Sohbet";
+      const row: SiteRow = {
+        id: sid, prompt: title, code: prev?.code || "(Sohbet)", type: (prev?.type || "chat") as any, model,
+        created_at: prev?.created_at || new Date().toISOString(), updated_at: new Date().toISOString(),
+        published_url: prev?.published_url || null, screenshot_url: null,
+        projectName: prev?.projectName, title: prev?.title, messages: msgs.filter((m) => m.chat || m.autoEvents?.length || m.music || m.imageGenUrl).map(slimForHistory),
+      };
+      setHistoryList(persistSiteHistory(hKey, [row, ...hist.filter((p) => p.id !== sid)]));
+    } catch { /* kota */ }
+  };
+
+  /** "+" menüsünden gelen görüntü / müzik üretim isteği. */
+  const runMedia = async (req: MediaRequest) => {
+    setMediaMode(null);
+    if (busy) return;
+    const t0 = Date.now();
+    const aId = t0 + 1;
+    const userMsg: Msg = { role: "user", chat: req.kind === "image" ? `🖼 ${req.text}` : `🎵 ${req.text}`, createdAt: t0 };
+    const aMsg: Msg = req.kind === "image"
+      ? { role: "assistant", chat: "", createdAt: aId, imageGenPrompt: req.text, imageGenStatus: "generating" }
+      : { role: "assistant", chat: "", createdAt: aId, music: { status: "generating" } };
+    let cur: Msg[] = [...messages, userMsg, aMsg];
+    setMessages(cur);
+    setBusy(true);
+    const patch = (p: Partial<Msg>) => { cur = cur.map((x) => (x.createdAt === aId ? { ...x, ...p } : x)); setMessages(cur); };
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setAgentBusy(true);
+    try {
+      if (req.kind === "image") {
+        const r = await generateImage({ text: req.text, styleId: req.styleId, ratio: req.ratioId, signal: ac.signal });
+        patch({ imageGenStatus: "completed", imageGenUrl: r.dataUrl, imageGenPrompt: req.text, attachments: [{ kind: "image", name: "generated.jpg", data: r.dataUrl }] });
+      } else {
+        const spec = await buildMusicSpec(req.text, { vocal: req.vocal, genre: req.genre });
+        const [blob, cover] = await Promise.all([generateMusic(spec, req.length, ac.signal), generateCover(spec.title, spec.style, ac.signal)]);
+        const key = `music-${aId}`;
+        await saveAudio(key, blob);
+        patch({ chat: `“${spec.title}” hazır.${spec.instrumental ? " (Enstrümantal)" : ""}`, music: { status: "done", title: spec.title, style: spec.style, coverUrl: cover || undefined, audioKey: key } });
+      }
+    } catch (e: any) {
+      const msg = e?.name === "AbortError" || ac.signal.aborted ? "İptal edildi." : (e?.message || "Üretilemedi.");
+      if (req.kind === "image") patch({ imageGenStatus: "failed", imageGenError: msg, chat: `⚠️ ${msg}` });
+      else patch({ music: { status: "failed", error: msg } });
+    } finally {
+      saveConv(cur, req.text);
+      setBusy(false);
+      setAgentBusy(false);
+    }
+  };
   useEffect(() => { if (!busy) setAgentBusy(false); }, [busy]);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [tab, setTab] = useState("preview");
@@ -1491,9 +1567,7 @@ export default function Index() {
           const savedEvents = slimAgentEvents(lastSnap);
           const savedText = (agentText || "").trim() || agentFinalText(lastSnap) || ((meta as any).stopped ? "(Durduruldu)" : "(Ajan görevi yürüttü)");
           const slimMsgs: Msg[] = [
-            ...messages.filter((m) => m.chat || m.autoEvents?.length).map((m) => (m.autoEvents?.length
-              ? { role: m.role, chat: m.chat || "", createdAt: m.createdAt, autoEvents: slimAgentEvents(m.autoEvents) }
-              : { role: m.role, chat: m.chat, createdAt: m.createdAt })),
+            ...messages.filter((m) => m.chat || m.autoEvents?.length || m.music || m.imageGenUrl).map(slimForHistory),
             { role: "user", chat: currentPrompt, createdAt: Date.now() },
             // Yanıt olaylarda varsa balonda tekrar etme; yoksa düz metin olarak sakla
             { role: "assistant", chat: savedEvents.some((e: any) => e.type === "response") ? "" : savedText, createdAt: agentRunId, autoEvents: savedEvents },
@@ -2231,6 +2305,8 @@ export default function Index() {
 
   return (
     <div data-sidebar={sidebarOpen ? "open" : "closed"} className={`mini-shell relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
+      {plusOpen && <PlusSheet onClose={() => setPlusOpen(false)} onPhotos={() => imageInputRef.current?.click()} onCamera={() => cameraInputRef.current?.click()} onFiles={() => fileInputRef.current?.click()} onImage={() => setMediaMode("image")} onMusic={() => setMediaMode("music")} />}
+      {mediaMode && <MediaComposer mode={mediaMode} onClose={() => setMediaMode(null)} onSubmit={runMedia} />}
       {agentHistoryOpen && <AgentHistoryModal rows={historyList} onClose={() => setAgentHistoryOpen(false)} />}
       <DesktopSidebar
         open={sidebarOpen}
@@ -2543,7 +2619,7 @@ export default function Index() {
                 welcomeText={welcomeText}
                 welcomeDone={welcomeDone}
                 onNewPrompt={(v, options) => void sendRouted(v, options)}
-                onAttach={() => fileInputRef.current?.click()}
+                onAttach={() => setPlusOpen(true)}
                 attachments={pendingAttachments}
                 onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
                 chatEndRef={chatEndRef}
@@ -2595,7 +2671,7 @@ export default function Index() {
             onStop={stopAgent}
             variant="bottom"
             onSend={(value, options) => { if (!busy) void sendRouted(value, options); }}
-            onAttach={() => fileInputRef.current?.click()}
+            onAttach={() => setPlusOpen(true)}
             attachments={pendingAttachments}
             onRemoveAttachment={(index) => setPendingAttachments(prev => prev.filter((_, i) => i !== index))}
             onFileDrop={processFiles}

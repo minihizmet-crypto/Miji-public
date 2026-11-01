@@ -729,3 +729,4 @@ All colors MUST be HSL.
     border-right: 0 !important;
   }
 }
+@keyframes mini-grad { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
