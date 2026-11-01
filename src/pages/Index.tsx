@@ -2306,7 +2306,7 @@ export default function Index() {
   return (
     <div data-sidebar={sidebarOpen ? "open" : "closed"} className={`mini-shell relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
       {plusOpen && <PlusSheet onClose={() => setPlusOpen(false)} onPhotos={() => imageInputRef.current?.click()} onCamera={() => cameraInputRef.current?.click()} onFiles={() => fileInputRef.current?.click()} onImage={() => setMediaMode("image")} onMusic={() => setMediaMode("music")} />}
-      {mediaMode && <MediaComposer mode={mediaMode} onClose={() => setMediaMode(null)} onSubmit={runMedia} />}
+      {mediaMode && <MediaComposer mode={mediaMode} onClose={() => setMediaMode(null)} onSubmit={runMedia} onPlus={() => { setMediaMode(null); setPlusOpen(true); }} />}
       {agentHistoryOpen && <AgentHistoryModal rows={historyList} onClose={() => setAgentHistoryOpen(false)} />}
       <DesktopSidebar
         open={sidebarOpen}

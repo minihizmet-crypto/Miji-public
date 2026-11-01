@@ -1,7 +1,8 @@
 // Gemini tarzı tam ekran üretim ekranı: görüntü (stil galerisi + en-boy oranı) ve müzik (uzunluk / sözlü / tür).
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, ChevronDown, Clock, Image as ImageIcon, MessageSquarePlus, Mic, Music, Play, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Clock, Image as ImageIcon, MessageSquarePlus, Mic, Music, Play, Plus, X } from "lucide-react";
+import { Thumb } from "@/components/Thumb";
 import {
   IMAGE_RATIOS, IMAGE_STYLES, MUSIC_EXAMPLES, MUSIC_GENRES, MUSIC_LENGTHS, MUSIC_VOCALS,
   type MusicLength, type MusicVocal,
@@ -34,13 +35,13 @@ function OptionSheet({ title, options, value, onPick, onClose }: { title: string
 
 function Pill({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex h-12 items-center gap-2 rounded-full border border-stone-300 px-4 text-[16px] text-stone-800 dark:border-[#3a3b3e] dark:text-[#ececec]">
+    <button onClick={onClick} className="flex h-11 items-center gap-1.5 rounded-full border border-stone-300 px-3.5 text-[15px] text-stone-800 dark:border-[#3a3b3e] dark:text-[#ececec]">
       {icon}{label}<ChevronDown size={16} className="opacity-70" />
     </button>
   );
 }
 
-export function MediaComposer({ mode, onClose, onSubmit }: { mode: "image" | "music"; onClose: () => void; onSubmit: (r: MediaRequest) => void }) {
+export function MediaComposer({ mode, onClose, onSubmit, onPlus }: { mode: "image" | "music"; onClose: () => void; onSubmit: (r: MediaRequest) => void; onPlus?: () => void }) {
   const [text, setText] = useState("");
   const [styleId, setStyleId] = useState<string | null>(null);
   const [ratioId, setRatioId] = useState("1:1");
@@ -53,6 +54,16 @@ export function MediaComposer({ mode, onClose, onSubmit }: { mode: "image" | "mu
   const style = IMAGE_STYLES.find((s) => s.id === styleId);
   const canSend = text.trim().length > 0;
   const examples = useMemo(() => MUSIC_EXAMPLES.filter((e) => cat === "Tümü" || e.cat === cat), [cat]);
+
+  const listen = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+    const r = new SR();
+    r.lang = "tr-TR";
+    r.interimResults = false;
+    r.onresult = (e: any) => setText((t) => (t ? t + " " : "") + e.results[0][0].transcript);
+    try { r.start(); } catch { /* zaten dinliyor */ }
+  };
 
   const send = () => {
     if (!canSend) return;
@@ -79,23 +90,25 @@ export function MediaComposer({ mode, onClose, onSubmit }: { mode: "image" | "mu
           <div className="grid grid-cols-2 gap-3 pt-2">
             {IMAGE_STYLES.map((s) => (
               <button key={s.id} onClick={() => { setStyleId(s.id === styleId ? null : s.id); taRef.current?.focus(); }}
-                className={`relative h-[168px] overflow-hidden rounded-[28px] text-left ${styleId === s.id ? "ring-4 ring-blue-500" : ""}`}
+                className={`relative aspect-[4/3] overflow-hidden rounded-[30px] text-left ${styleId === s.id ? "ring-4 ring-blue-500" : ""}`}
                 style={{ background: `linear-gradient(155deg, ${s.from}, ${s.to})` }}>
-                <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-                <span className="absolute bottom-3.5 left-4 right-3 text-[19px] font-medium leading-tight text-white drop-shadow">{s.label}</span>
+                <Thumb id={`img-${s.id}`} prompt={s.prompt} className="absolute inset-0" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent" />
+                <span className="absolute bottom-3.5 left-4 right-3 text-[18px] font-medium leading-tight text-white drop-shadow">{s.label}</span>
               </button>
             ))}
           </div>
         ) : (
           <>
-            <div className="flex gap-2 overflow-x-auto pb-3 pt-1">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-3 pt-1">
               {(["Tümü", "Kutlama", "İçerik üreticiler"] as const).map((c) => (
-                <button key={c} onClick={() => setCat(c)} className={`h-12 shrink-0 rounded-full border px-5 text-[17px] ${cat === c ? "border-transparent bg-stone-200 dark:bg-[#2c2d30]" : "border-stone-300 dark:border-[#3a3b3e]"}`}>{c}</button>
+                <button key={c} onClick={() => setCat(c)} className={`h-11 shrink-0 rounded-full border px-4 text-[15px] ${cat === c ? "border-transparent bg-stone-200 dark:bg-[#2c2d30]" : "border-stone-300 dark:border-[#3a3b3e]"}`}>{c}</button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
               {examples.map((e) => (
-                <button key={e.id} onClick={() => { setText(e.prompt); taRef.current?.focus(); }} className="relative h-[168px] overflow-hidden rounded-[28px] text-left" style={{ background: `linear-gradient(155deg, ${e.from}, ${e.to})` }}>
+                <button key={e.id} onClick={() => { setText(e.prompt); taRef.current?.focus(); }} className="relative aspect-[4/3] overflow-hidden rounded-[30px] text-left" style={{ background: `linear-gradient(155deg, ${e.from}, ${e.to})` }}>
+                  <Thumb id={`mus-${e.id}`} prompt={e.thumb} className="absolute inset-0" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                   <span className="absolute bottom-3.5 left-4 right-14 text-[19px] font-medium leading-tight text-white">{e.title}</span>
                   <span className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/35 text-white"><Play size={20} fill="currentColor" /></span>
@@ -116,9 +129,10 @@ export function MediaComposer({ mode, onClose, onSubmit }: { mode: "image" | "mu
             placeholder={mode === "image" ? "Resminizi tanımlayın" : "Müziğinizi tanımlayın"}
             className="mt-3 w-full resize-none bg-transparent px-1 text-[19px] outline-none placeholder:text-stone-400" />
           <div className="mt-2 flex items-center justify-between">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full text-stone-400"><Mic size={22} /></span>
+            <button onClick={onPlus} className="flex h-12 w-12 items-center justify-center rounded-full text-stone-700 dark:text-[#ececec]" aria-label="Ekle"><Plus size={26} strokeWidth={1.6} /></button>
+            <div className="flex items-center gap-1"><button onClick={listen} aria-label="Sesle yaz" className="flex h-12 w-12 items-center justify-center rounded-full text-stone-700 dark:text-[#ececec]"><Mic size={22} /></button>
             <button onClick={send} disabled={!canSend} aria-label="Oluştur"
-              className={`flex h-14 w-14 items-center justify-center rounded-full ${canSend ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-200 text-stone-400 dark:bg-[#2c2d30]"}`}><ArrowUp size={24} /></button>
+              className={`flex h-14 w-14 items-center justify-center rounded-full ${canSend ? "bg-stone-900 text-white dark:bg-white dark:text-stone-900" : "bg-stone-200 text-stone-400 dark:bg-[#2c2d30]"}`}><ArrowUp size={24} /></button></div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {mode === "image" ? (

@@ -51,13 +51,13 @@ export const MUSIC_GENRES: string[] = [
   "Pop", "Hip hop ve rap", "Rock", "K-pop", "Latin", "Elektronik", "R&B", "Country", "Afrika ritimleri",
   "Reggae", "Caz ve blues", "Klasik", "Folk", "Lo-fi", "Akustik", "Sinematik", "Ambiyans",
 ];
-export const MUSIC_EXAMPLES: { id: string; cat: "Kutlama" | "İçerik üreticiler"; title: string; prompt: string; from: string; to: string }[] = [
-  { id: "marka", cat: "İçerik üreticiler", title: "Marka reklamı", prompt: "Yeni bir kahve markası için enerjik, akılda kalan 30 saniyelik reklam müziği", from: "#7a1fa2", to: "#1a0828" },
-  { id: "parti", cat: "Kutlama", title: "Parti daveti", prompt: "Cumartesi akşamı ev partisine davet eden neşeli dans şarkısı", from: "#0f6b4a", to: "#06231a" },
-  { id: "giris", cat: "İçerik üreticiler", title: "Giriş müziği", prompt: "YouTube videosu için kısa, havalı bir giriş jeneriği", from: "#1b7fb5", to: "#0a2a45" },
-  { id: "evcil", cat: "Kutlama", title: "Evcil hayvan şarkısı", prompt: "Kedimiz Pamuk için komik ve tatlı bir doğum günü şarkısı", from: "#b5651d", to: "#3a1e08" },
-  { id: "dogumgunu", cat: "Kutlama", title: "Doğum günü", prompt: "Annem için duygusal ama neşeli bir doğum günü şarkısı", from: "#d6477c", to: "#4a1228" },
-  { id: "podcast", cat: "İçerik üreticiler", title: "Podcast jeneriği", prompt: "Teknoloji podcastim için sakin, modern, sözsüz jenerik müziği", from: "#3b4a8c", to: "#12172e" },
-  { id: "oyun", cat: "İçerik üreticiler", title: "Oyun müziği", prompt: "8-bit macera oyunu için tempolu, retro bir ana tema", from: "#2f9e44", to: "#0c2a14" },
-  { id: "uyku", cat: "Kutlama", title: "Uyku lo-fi", prompt: "Yağmurlu bir gece için rahatlatıcı lo-fi", from: "#4b5d7a", to: "#141a26" },
+export const MUSIC_EXAMPLES: { id: string; cat: "Kutlama" | "İçerik üreticiler"; title: string; prompt: string; thumb: string; from: string; to: string }[] = [
+  { id: "marka", thumb: "vintage studio microphone on a purple velvet stage, green neon prism", cat: "İçerik üreticiler", title: "Marka reklamı", prompt: "Yeni bir kahve markası için enerjik, akılda kalan 30 saniyelik reklam müziği", from: "#7a1fa2", to: "#1a0828" },
+  { id: "parti", thumb: "elegant white party invitation card on a silver tray, deep green velvet curtain", cat: "Kutlama", title: "Parti daveti", prompt: "Cumartesi akşamı ev partisine davet eden neşeli dans şarkısı", from: "#0f6b4a", to: "#06231a" },
+  { id: "giris", thumb: "teal blue vinyl record close-up on a blue background", cat: "İçerik üreticiler", title: "Giriş müziği", prompt: "YouTube videosu için kısa, havalı bir giriş jeneriği", from: "#1b7fb5", to: "#0a2a45" },
+  { id: "evcil", thumb: "cute hamster wearing sunglasses and headphones DJing on a turntable, red party cup", cat: "Kutlama", title: "Evcil hayvan şarkısı", prompt: "Kedimiz Pamuk için komik ve tatlı bir doğum günü şarkısı", from: "#b5651d", to: "#3a1e08" },
+  { id: "dogumgunu", thumb: "pink birthday cake with candles, colorful confetti, warm light", cat: "Kutlama", title: "Doğum günü", prompt: "Annem için duygusal ama neşeli bir doğum günü şarkısı", from: "#d6477c", to: "#4a1228" },
+  { id: "podcast", thumb: "podcast microphone and headphones on a desk, soft blue light", cat: "İçerik üreticiler", title: "Podcast jeneriği", prompt: "Teknoloji podcastim için sakin, modern, sözsüz jenerik müziği", from: "#3b4a8c", to: "#12172e" },
+  { id: "oyun", thumb: "retro 8-bit pixel art game console, neon green glow", cat: "İçerik üreticiler", title: "Oyun müziği", prompt: "8-bit macera oyunu için tempolu, retro bir ana tema", from: "#2f9e44", to: "#0c2a14" },
+  { id: "uyku", thumb: "rainy window at night, cozy lamp and notebook, lo-fi mood", cat: "Kutlama", title: "Uyku lo-fi", prompt: "Yağmurlu bir gece için rahatlatıcı lo-fi", from: "#4b5d7a", to: "#141a26" },
 ];
