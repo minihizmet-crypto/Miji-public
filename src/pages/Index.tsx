@@ -1476,7 +1476,7 @@ export default function Index() {
             ? `✅ Hazır — ${meta.url}`
             : downloadUrl
               ? `✅ Hazır — ${downloadName || "düzenlenen.zip"}`
-              : "",
+              : (lastSnap.length ? "" : "⚠ Ajan yanıt vermedi. Tekrar dener misin?"),
         } : msg));
         setAgentAlts(null);
 
@@ -2067,6 +2067,7 @@ export default function Index() {
     } catch (e: any) {
       log("error", `❌ ${e.message}`);
       toast.error(e.message);
+      setMessages((m) => m.map((x) => (x.autoEvents && !x.autoEvents.length && !x.chat ? { ...x, chat: "⚠ " + (e?.message || "Bir hata oluştu") } : x)));
     } finally {
       setBusy(false);
     }
