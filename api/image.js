@@ -71,7 +71,11 @@ async function bytesFromRef(ref) {
   return { type, buf: Buffer.from(await r.arrayBuffer()) };
 }
 
+import musicHandler from "./_music.js";
+
 export default async function handler(req, res) {
+  // POST → müzik üretimi (Vercel Hobby 12 işlev sınırı için aynı dosyada)
+  if (req.method === "POST") return musicHandler(req, res);
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");

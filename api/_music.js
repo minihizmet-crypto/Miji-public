@@ -1,6 +1,6 @@
 // Mini AI — müzik üretimi (AceMusic / ACE-Step 1.5, OpenRouter uyumlu API).
 //
-//   POST /api/music  { style, lyrics, instrumental, duration, bpm, key, language }
+//   POST /api/image  { style, lyrics, instrumental, duration, bpm, key, language }
 //     → 200 application/x-ndjson   satırlar: {type:"status"} … {type:"done", audio:"data:audio/mpeg;base64,…", meta}
 //                                  hata: {type:"error", error}
 //
@@ -24,7 +24,7 @@ function allowed(ip) {
 const clean = (v, max) => String(v == null ? "" : v).slice(0, max);
 const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
 
-export default async function handler(req, res) {
+export default async function musicHandler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Yalnızca POST desteklenir." });

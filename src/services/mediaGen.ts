@@ -103,7 +103,7 @@ export async function buildMusicSpec(text: string, s: { vocal: MusicVocal; genre
 
 export async function generateMusic(spec: MusicSpec, length: MusicLength, signal?: AbortSignal): Promise<Blob> {
   const duration = MUSIC_LENGTHS.find((l) => l.id === length)?.seconds || 90;
-  const res = await fetch("/api/music", {
+  const res = await fetch("/api/image", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ style: spec.style, lyrics: spec.lyrics, instrumental: spec.instrumental, duration, bpm: spec.bpm, key: spec.key, language: spec.language }),
