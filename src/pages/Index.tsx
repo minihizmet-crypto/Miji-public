@@ -1113,7 +1113,8 @@ export default function Index() {
     let desktop = false;
     const v = value.trim();
     if (options?.mode === "auto" && !search && !v.startsWith("/")) {
-      const intent = await detectIntent(v);
+      const ctx = messages.slice(-4).map((m) => `${m.role === "user" ? "Kullanıcı" : "Asistan"}: ${String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 300)}`).filter((l) => l.length > 14).join("\n");
+      const intent = await detectIntent(v, ctx);
       think = intent.think;
       search = intent.search;
       agent = intent.agent;
