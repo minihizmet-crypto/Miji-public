@@ -47,6 +47,7 @@ import {
 import { validateAndHealSite } from "../services/siteValidatorService";
 import { detectIntent } from "../services/intentRouter";
 import { agentFinalText, slimAgentEvents } from "../lib/agentEvents";
+import { AgentHistoryModal } from "../components/AgentHistoryModal";
 import { MessageList } from "../components/MessageList";
 import { AIChatInput } from "../components/ui/mini-chat-input";
 import { ArrowDownIcon } from "@/components/ui/arrow-down-icon";
@@ -353,6 +354,11 @@ export default function Index() {
   const [kimiConfirmOpen, setKimiConfirmOpen] = useState(false);
   const [kimiPendingPrompt, setKimiPendingPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentHistoryOpen, setAgentHistoryOpen] = useState(false);
+  const stopAgent = () => abortRef.current?.abort();
+  useEffect(() => { if (!busy) setAgentBusy(false); }, [busy]);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [tab, setTab] = useState("preview");
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
@@ -794,48 +800,6 @@ export default function Index() {
       }
       return Math.abs(hash).toString(16);
     }
-  }
-
-  async function createApiKey() {
-    setApiKeyBusy(true);
-    try {
-      const key = makeApiKey(apiKeyMode);
-      const prefix = key.slice(0, 15);
-      const masked = `${prefix}••••••••${key.slice(-4)}`;
-      const defaultLabel = apiKeyMode === "chat" ? "Mini AI Sohbet (Chat) API" : "Mini AI Web Sitesi & Kod API";
-      const newRow: ApiKeyRow = {
-        id: safeUUID(),
-        label: apiKeyLabel.trim() || defaultLabel,
-        provider: apiKeyMode === "chat" ? "mini-chat" : "mini-site",
-        key_prefix: prefix,
-        masked_key: masked,
-        active: true,
-        created_at: new Date().toISOString(),
-      };
-
-      const localKeys: ApiKeyRow[] = JSON.parse(localStorage.getItem("mini_ai_local_api_keys") || "[]");
-      localStorage.setItem("mini_ai_local_api_keys", JSON.stringify([newRow, ...localKeys]));
-
-      if (user?.id) {
-        try {
-          await supabase.from("api_keys").insert({
-            user_id: user.id,
-            label: newRow.label,
-            provider: newRow.provider,
-            key_prefix: prefix,
-            key_hash: await sha256Hex(key),
-            masked_key: masked,
-          });
-        } catch {}
-      }
-
-      setGeneratedApiKey(key);
-      setApiKeyLabel("");
-      await loadApiKeys();
-      toast.success(`${apiKeyMode === "chat"? "Sohbet (Chat)": "Web Sitesi"} API anahtarı üretildi`);
-    } catch (e: any) {
-      toast.error(e.message || "API anahtarı üretilemedi");
-    } finally { setApiKeyBusy(false); }
   }
 
   async function toggleApiKey(id: string, active: boolean) {
@@ -1471,6 +1435,9 @@ export default function Index() {
         // Ajan metnini olaylardan topla (yanıt her koşulda görünsün)
         let agentText = "";
         let lastSnap: any[] = [];
+        const ac = new AbortController();
+        abortRef.current = ac;
+        setAgentBusy(true);
         const meta = await streamAgentSession(
           shouldUseFileEdit && uploadedFile
             ? { operation: "file-edit", fileName: uploadedFile.name, fileBase64, instruction: currentPrompt, sandboxId, images: imgs }
@@ -1493,8 +1460,10 @@ export default function Index() {
                 : msg));
             },
             onLog: (kind, text) => log(kind as any, text),
+            signal: ac.signal,
           }
         );
+        setAgentBusy(false);
         if (meta.fileBase64) { downloadUrl = `data:application/zip;base64,${meta.fileBase64}`; downloadName = meta.fileName; }
         setMessages(m => m.map(msg => (msg.createdAt === agentRunId) ? {
           ...msg,
@@ -1519,7 +1488,7 @@ export default function Index() {
           const prev = hist.find((p) => p.id === sid);
           const title = prev?.prompt || (currentPrompt.length > 40 ? currentPrompt.slice(0, 40) + "..." : currentPrompt) || "Yeni Sohbet";
           const savedEvents = slimAgentEvents(lastSnap);
-          const savedText = (agentText || "").trim() || agentFinalText(lastSnap) || "(Ajan görevi yürüttü)";
+          const savedText = (agentText || "").trim() || agentFinalText(lastSnap) || ((meta as any).stopped ? "(Durduruldu)" : "(Ajan görevi yürüttü)");
           const slimMsgs: Msg[] = [
             ...messages.filter((m) => m.chat || m.autoEvents?.length).map((m) => (m.autoEvents?.length
               ? { role: m.role, chat: m.chat || "", createdAt: m.createdAt, autoEvents: slimAgentEvents(m.autoEvents) }
@@ -2260,6 +2229,7 @@ export default function Index() {
 
   return (
     <div data-sidebar={sidebarOpen ? "open" : "closed"} className={`mini-shell relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
+      {agentHistoryOpen && <AgentHistoryModal rows={historyList} onClose={() => setAgentHistoryOpen(false)} />}
       <DesktopSidebar
         open={sidebarOpen}
         onToggle={toggleSidebar}
@@ -2271,6 +2241,7 @@ export default function Index() {
         onOpenImages={() => { setCodeOpen(false); setMinisOpen(false); setImagesOpen(true); }}
         imagesActive={imagesOpen}
         onOpenCode={() => { setImagesOpen(false); setMinisOpen(false); setCodeOpen(true); }}
+        onOpenAgentHistory={() => setAgentHistoryOpen(true)}
         codeActive={codeOpen}
         onOpenMemoryImport={() => setMemImportOpen(true)}
         onOpenMinis={() => { setImagesOpen(false); setCodeOpen(false); setMinisOpen(true); }}
@@ -2618,6 +2589,8 @@ export default function Index() {
 
           {messages.length > 0 && (
           <AIChatInput
+            isBusy={agentBusy}
+            onStop={stopAgent}
             variant="bottom"
             onSend={(value, options) => { if (!busy) void sendRouted(value, options); }}
             onAttach={() => fileInputRef.current?.click()}
@@ -2893,37 +2866,7 @@ export default function Index() {
                 </p>
               </div>
             )}
-            {/* API Key Türü Seçimi */}
-            <div className="flex rounded-xl bg-stone-200/80 p-1 gap-1 text-xs font-sans">
-              <button
-                type="button"
-                onClick={() => setApiKeyMode("site")}
-                className={`flex-1 py-1.5 rounded-lg font-bold flex items-center justify-center gap-1.5 transition ${apiKeyMode === "site" ? "bg-stone-900 text-white shadow-xs" : "text-stone-700 hover:text-stone-900"}`}
-              >
-                <Globe className="w-3.5 h-3.5 text-amber-400" />
-                <span>🌐 Web Sitesi / Kod API</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setApiKeyMode("chat")}
-                className={`flex-1 py-1.5 rounded-lg font-bold flex items-center justify-center gap-1.5 transition ${apiKeyMode === "chat" ? "bg-stone-900 text-white shadow-xs" : "text-stone-700 hover:text-stone-900"}`}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                <span>💬 Sohbet (Chat) & Dosya API</span>
-              </button>
-            </div>
-
-            <div className="flex gap-2">
-              <Input
-                value={apiKeyLabel}
-                onChange={e => setApiKeyLabel(e.target.value)}
-                placeholder={apiKeyMode === "chat" ? "Sohbet API etiketi (örn: Telegram Botu)" : "Web API etiketi (örn: Portfolyo Botu)"}
-                className="rounded-xl border-stone-200 flex-1 bg-white"
-              />
-              <Button className="rounded-xl bg-stone-900 text-white hover:bg-stone-800 shrink-0 font-bold" onClick={createApiKey} disabled={apiKeyBusy}>
-                {apiKeyBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Anahtar Üret"}
-              </Button>
-            </div>
+            <p className="text-[12px] text-stone-500 font-sans">Yeni API anahtarı oluşturma kaldırıldı. Mevcut anahtarlarını aşağıdan yönetebilirsin.</p>
 
             <ScrollArea className="max-h-40">
               <div className="space-y-2">

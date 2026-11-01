@@ -8,6 +8,7 @@ import {
   FileText,
   HelpCircle,
   Image as ImageIcon,
+  History as HistoryIcon,
   KeyRound,
   Link2,
   ListFilter,
@@ -51,6 +52,7 @@ interface DesktopSidebarProps {
   onOpenImages: () => void;
   imagesActive?: boolean;
   onOpenCode: () => void;
+  onOpenAgentHistory?: () => void;
   onOpenMinis: () => void;
   onOpenMemoryImport: () => void;
   minisActive?: boolean;
@@ -86,6 +88,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onOpenImages,
   imagesActive = false,
   onOpenCode,
+  onOpenAgentHistory,
   onOpenMinis,
   onOpenMemoryImport,
   minisActive = false,
@@ -266,6 +269,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <SideItem open={open} onClick={nav(onNewProject)} label="Yeni sohbet" active={!imagesActive && !codeActive && !minisActive} icon={<SquarePen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Kitaplık")} label="Kitaplık" dim icon={<BookOpen className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={nav(onOpenImages)} label="Resimler" active={imagesActive} icon={<ImageIcon className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenAgentHistory)} label="Ajan geçmişi" icon={<HistoryIcon className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={nav(onOpenCode)} label="Code" active={codeActive} icon={<Terminal className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={nav(onOpenMinis)} label="Mini'ler" active={minisActive} icon={<UserRound className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />

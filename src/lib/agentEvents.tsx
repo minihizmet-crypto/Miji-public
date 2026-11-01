@@ -381,6 +381,10 @@ export function slimAgentEvents(events: any[] = []): any[] {
     if (d) {
       for (const k of Object.keys(d)) {
         const v = d[k];
+        if (raw.type === "file_shared" && k === "b64") {
+          if (String(v).length > 200000) { delete d.b64; d.expired = true; }
+          continue;
+        }
         if (/image|screenshot|b64|base64/i.test(k) || (typeof v === "string" && v.startsWith("data:"))) delete d[k];
         else if (typeof v === "string" && v.length > 900) d[k] = v.slice(0, 900) + "…";
       }

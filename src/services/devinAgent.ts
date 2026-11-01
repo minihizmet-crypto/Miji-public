@@ -98,7 +98,13 @@ export async function streamAgentSession(
       netFails = 0;
     } catch (e: any) {
       // Kullanıcı durdurduysa dışarı fırlat; ağ kopması/uyku modu ise kaldığı yerden devam et.
-      if (opts.signal?.aborted || e?.name === "AbortError") throw e;
+      if (opts.signal?.aborted || e?.name === "AbortError") {
+        push({ type: "step", data: { title: "Durduruldu" } });
+        push({ type: "done", stopped: true });
+        meta.done = true;
+        (meta as any).stopped = true;
+        return meta;
+      }
       if (++netFails > 6) throw e;
       push({ type: "step", data: { title: `Bağlantı koptu, devam ediliyor (${netFails}/6)…` } });
       opts.onLog?.("info", "\u21bb Bağlantı koptu — kaldığı yerden devam ediliyor…");

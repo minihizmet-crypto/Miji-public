@@ -82,6 +82,7 @@ var TOOLS = [
   { type: "function", function: { name: "desktop_type", description: "Odaktaki alana yaz\u0131 yazar. Form i\xE7in: t\u0131kla, sonra yaz.", parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } } },
   { type: "function", function: { name: "desktop_key", description: "Klavye tu\u015Fu/kombinasyonu basar ('Return','Tab','ctrl+l','ctrl+t','Escape','Down').", parameters: { type: "object", properties: { keys: { type: "string" } }, required: ["keys"] } } },
   { type: "function", function: { name: "desktop_scroll", description: "Sayfay\u0131 yukar\u0131/a\u015Fa\u011F\u0131 kayd\u0131r\u0131r.", parameters: { type: "object", properties: { direction: { type: "string", enum: ["up", "down"] }, amount: { type: "number" } }, required: ["direction"] } } },
+  { type: "function", function: { name: "share_file", description: "Sandbox'taki bir dosyayı kullanıcıya indirilebilir dosya/yapıt olarak paylaşır (zip, rapor, resim, html, kod). Yolu ver; en fazla ~4 MB.", parameters: { type: "object", properties: { path: { type: "string", description: "Paylaşılacak dosyanın yolu" }, description: { type: "string", description: "Kısa açıklama" } }, required: ["path"] } } },
   { type: "function", function: { name: "desktop_open", description: "Bir URL'yi Chrome'da veya bir dosyay\u0131 varsay\u0131lan uygulamada a\xE7ar.", parameters: { type: "object", properties: { target: { type: "string" } }, required: ["target"] } } },
   { type: "function", function: { name: "desktop_launch", description: "Masa\xFCst\xFC uygulamas\u0131 ba\u015Flat\u0131r ('firefox-esr','xfce4-terminal','thunar').", parameters: { type: "object", properties: { app: { type: "string" }, uri: { type: "string" } }, required: ["app"] } } },
   { type: "function", function: { name: "desktop_windows", description: "A\xE7\u0131k pencerelerin ba\u015Fl\u0131klar\u0131n\u0131 listeler.", parameters: { type: "object", properties: {} } } }
@@ -299,6 +300,14 @@ async function bootDesktop(s) {
     await sleep(500);
   }
 }
+var guiReady = false;
+async function ensureGui() {
+  if (guiReady) return;
+  const s = await getDesktop(desiredId);
+  const ok = await s.commands.run("pgrep -x xfce4-session >/dev/null 2>&1 && DISPLAY=:0 xdpyinfo >/dev/null 2>&1 && echo ok", { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").includes("ok")).catch(() => false);
+  if (!ok) await bootDesktop(s);
+  guiReady = true;
+}
 async function getDesktop(sandboxId) {
   const want = sandboxId || desiredId || activeId;
   if (activeSbx && activeId === want) {
@@ -310,8 +319,7 @@ async function getDesktop(sandboxId) {
       const s2 = await import_e2b.Sandbox.connect(want, { apiKey: e2bKey() });
       await s2.setTimeout(SBX_TTL_MS).catch(() => {
       });
-      const alive = !wantsDesktop || await s2.commands.run("pgrep -x xfce4-session >/dev/null 2>&1 && DISPLAY=:0 xdpyinfo >/dev/null 2>&1 && echo ok", { timeoutMs: 8e3 }).then((r) => String(r.stdout || "").includes("ok")).catch(() => false);
-      if (wantsDesktop && !alive) await bootDesktop(s2);
+      const alive = true; // GUI tembel açılır: ensureGui()
       activeSbx = s2;
       activeId = want;
       announceSandbox();
@@ -330,7 +338,6 @@ async function getDesktop(sandboxId) {
     await sleep(2e3);
     s = await import_e2b.Sandbox.create("desktop", { apiKey: e2bKey(), timeoutMs: SBX_TTL_MS, envs: { DISPLAY: ":0" }, metadata: SBX_META });
   }
-  if (wantsDesktop) await bootDesktop(s);
   activeSbx = s;
   activeId = s.sandboxId;
   announceSandbox();
@@ -444,6 +451,7 @@ function serialDesktopCalls(calls) {
   return desktop ? [desktop] : calls;
 }
 async function runDesktop(name, args, res) {
+  await ensureGui();
   const s = await getDesktop(desiredId);
   const t0 = Date.now();
   let out = "";
@@ -593,6 +601,17 @@ async function runTool(name, args, res) {
       out = `${name === "write_file" ? "yazıldı" : "düzenlendi"}: ${path} (+${d.added} -${d.removed})`;
       if (!existed) send(res, { type: "file_created", data: { path, content: after.slice(0, 2e4), lines: after.split("\n").length } });
       else send(res, { type: "file_edited", data: { path, diffRows: d.rows, added: d.added, removed: d.removed } });
+    } else if (name === "share_file") {
+      const bytes = await s.files.read(String(args.path), { format: "bytes" });
+      if (bytes.length > 4e6) {
+        out = "HATA: dosya 4 MB'tan büyük, paylaşılamaz (zip'leyip küçült).";
+      } else {
+        const fname = String(args.path).split("/").pop() || "dosya";
+        const ext = (fname.split(".").pop() || "").toLowerCase();
+        const mime = { html: "text/html", htm: "text/html", css: "text/css", js: "text/javascript", json: "application/json", md: "text/markdown", txt: "text/plain", csv: "text/csv", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml", pdf: "application/pdf", zip: "application/zip" }[ext] || "application/octet-stream";
+        send(res, { type: "file_shared", data: { name: fname, path: String(args.path), size: bytes.length, mime, b64: Buffer.from(bytes).toString("base64"), description: String(args.description || "").slice(0, 200) } });
+        out = "Dosya kullanıcıya paylaşıldı: " + fname + " (" + bytes.length + " bayt)";
+      }
     } else if (name === "read_file") {
       out = String(await s.files.read(String(args.path)));
       send(res, { type: "tool_result", data: { name, output: out.slice(0, 3e3) } });
@@ -771,7 +790,7 @@ function agentClientIp(req) {
 async function classifyIntent(task) {
   const sys = 'Sen bir niyet sınıflandırıcısısın. YALNIZCA şu JSON\'u döndür: {"tools": boolean, "desktop": boolean}\n' +
     '- tools: kullanıcı senden bir bilgisayarda İŞ yapmanı istiyorsa true (dosya/proje/site/uygulama oluşturma veya düzenleme, kod yazıp çalıştırma, komut, paket kurma, derleme, araştırma, indirme, ekranda/tarayıcıda işlem). Sohbet, selamlama, soru-cevap, açıklama, çeviri, öneri, yazı yazma, basit hesap için false.\n' +
-    '- desktop: yalnızca GRAFİK ARAYÜZ gerektiren iş için true (masaüstünde uygulama/tarayıcı açma, tıklama, form doldurma, ekran görüntüsü alma, ekrana bakma). Terminal/dosya/kod işleri için false. "masaüstü" kelimesinin yalnızca geçmesi (klasör yolu, tarif, kavram, konu) desktop=true yapmaz.\n' +
+    '- desktop: yalnızca GRAFİK ARAYÜZ gerektiren iş için true (masaüstünde uygulama/tarayıcı açma, tıklama, form doldurma, ekran görüntüsü alma, ekrana bakma). Web sitesi/uygulama/oyun/arayüz YAPMA işlerinde de true (sonuç tarayıcıda açılıp gözle doğrulanır). Saf terminal/dosya/kod işleri için false. "masaüstü" kelimesinin yalnızca geçmesi (klasör yolu, tarif, kavram, konu) desktop=true yapmaz.\n' +
     'Başka hiçbir şey yazma.';
   try {
     const r = await llm([{ role: "system", content: sys }, { role: "user", content: String(task).slice(0, 800) }], { max_tokens: 40, timeoutMs: 4500 });
@@ -870,7 +889,7 @@ async function handler(req, res) {
   const profileSummary = typeof b.profile === "string" ? b.profile.slice(0, 500) : "";
   try {
     const isChat = !toolModeNow;
-    const SYS = "Sen Mini adlı otonom bir ajansın. Elinde TEK ve KALICI bir Ubuntu masaüstü (XFCE) vardır; aynı sohbette hep aynı masaüstünü kullanırsın.\nÇALIŞMA DİZİNİ: /home/user (HOME). Dosyaları buraya yaz, örn. /home/user/rapor.txt. run_command varsayılan dizini de /home/user'dır.\nVERİMLİLİK: Aynı komutu/işlemi TEKRARLAMA. Bir kez dene, sonucu gör; hata yoksa ilerle. Gereksiz keşif yapma.\nHIZ: Süre sınırlı (60 sn). Dosyaları TEK yanıtta BİRDEN FAZLA write_file çağrısı olarak üret (hepsini aynı anda gönder), böylece hızlı biter.\nARAÇLAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masaüstü).\nMASAÜSTÜ KURALLARI:\n- desktop_screenshot EKRANI alır; görüntü kullanıcıya gösterilir ve tespit edilen nesneler (Roboflow) koordinatlarıyla SANA METİN olarak verilir. Tıklama koordinatını bu tespit listesinden/pencere bilgisinden seç; tahmin etme.\n- Masaüstü çözünürlüğü 1024x768'dir.\n- ADIM DÖNGÜSÜ: (1) desktop_screenshot al → (2) görüntüye göre TEK sonraki aksiyonu seç (desktop_click/desktop_type/desktop_key) → (3) uygula → (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu gözle.\n- DÜŞÜNME MODU: Her adımdan ÖNCE, araç çağırmadan önce, KISA bir Türkçe düşünce yaz (ne yaptığını/neden/planını 1-2 cümle). Bu düşünce kullanıcıya 'Düşünüyor…' olarak gösterilir. Sonra aracı çağır.\n- Gerçek tarayıcı işlemi için: desktop_open ile URL aç → desktop_screenshot ile gör → koordinatı belirle → desktop_click ile tıkla → form alanına tıkla ve desktop_type ile yaz → desktop_key (Tab/Enter/ctrl+l) kullan.\n- ÖNEMLİ anlarda (form doldurma, buton tıklama, sayfa sonucu) ekran görüntüsü al; güncel ekranı kullanıcıya da göster.\n- ASLA internetten dosya/uygulama İNDİRME (wget/apt/pip/npm/git clone yasak). Yalnızca görüntüleme serbest.\n- CANLI SİTE: Bir site ürettiğinde kullanıcıya HERKESİN erişebileceği canlı bir link otomatik verilir (sonda rastgele kelimeler, ör. .../site/mutlu-kedi-4821). Sen yalnızca dosyaları üret; link sistem tarafından oluşturulur ve kullanıcıya gösterilir. Kullanıcıya 'link hazır' dediğinde bu linki kullan.\n- ÇOK SAYFALI SİTE istenirse: /home/user/site/ altında AYRI DOSYALAR oluştur (ör. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyayı ayrı yaz. Gerçek, çalışan, kullanıcının hayalindeki siteyi üret. Bittiğinde önizleme+zip otomatik verilir.\n- Tek seferde TEK plan üret; gereksiz tekrar yapma, kısa ve net ol.\n- Kullanıcı görsel/fotoğraf yüklerse görseli DİKKATLE incele: ne olduğunu, metni ve önemli öğelerin yaklaşık koordinatlarını açıkla.\n- ARAŞTIRMA: Bir şeyi araştırman istenirse `web_search` aracını kullan (curl ile DuckDuckGo, o engellenirse Bing). Sonuçları başlık+link olarak KISA özetle; gerekirse `fetch_url` ile sayfa içeriğini oku. Kaynak linkleri mutlaka göster. KULLANICI MESAJINDA \"WEB ARAMA SONUÇLARI\" bloğu varsa ONU kullan (DuckDuckGo'dan gelir) ve yeniden arama yapmana gerek yok. KAYNAK KURALI: Wikipedia'yı (tr.wikipedia.org / en.wikipedia.org) kaynak olarak KULLANMA; sonuçlardaki diğer siteleri tercih et, hiç başka sonuç yoksa Wikipedia'yı \"Vikipedi\" diye değil, o bilgiyi doğrudan kendi ifadenle ver.\n- KİMLİK: Gerçek modelini/sağlayıcını ASLA ve ASLA söyleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hiçbir gerçek model/ sağlayıcı adını kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya özel bir asistanım' de ve başka şey söyleme.\n- Kullanıcı sohbet ediyorsa doğal sohbet et, araç KULLANMA. Kod yalnızca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
+    const SYS = "Sen Mini adlı otonom bir ajansın. Elinde TEK ve KALICI bir Ubuntu masaüstü (XFCE) vardır; aynı sohbette hep aynı masaüstünü kullanırsın.\nÇALIŞMA DİZİNİ: /home/user (HOME). Dosyaları buraya yaz, örn. /home/user/rapor.txt. run_command varsayılan dizini de /home/user'dır.\nVERİMLİLİK: Aynı komutu/işlemi TEKRARLAMA. Bir kez dene, sonucu gör; hata yoksa ilerle. Gereksiz keşif yapma.\nHIZ: Süre sınırlı (60 sn). Dosyaları TEK yanıtta BİRDEN FAZLA write_file çağrısı olarak üret (hepsini aynı anda gönder), böylece hızlı biter.\nARAÇLAR: run_command, write_file, edit_file, read_file, list_directory (Linux); desktop_screenshot, desktop_click, desktop_type, desktop_key, desktop_scroll, desktop_open, desktop_launch, desktop_windows (Ubuntu masaüstü).\nDOSYA PAYLAŞIMI: Kullanıcıya verilecek çıktıları (zip, rapor, resim, html, kod) share_file ile paylaş; sadece konsola yazdırıp bırakma.\nSİTE/UYGULAMA DOĞRULAMA: Bir web sitesi, uygulama veya oyun yaptığında bitirmeden önce desktop_open ile aç, desktop_screenshot ile gör, hata varsa düzelt; sonra index.html gibi ana dosyayı share_file ile paylaş.\nMASAÜSTÜ KURALLARI:\n- desktop_screenshot EKRANI alır; görüntü kullanıcıya gösterilir ve tespit edilen nesneler (Roboflow) koordinatlarıyla SANA METİN olarak verilir. Tıklama koordinatını bu tespit listesinden/pencere bilgisinden seç; tahmin etme.\n- Masaüstü çözünürlüğü 1024x768'dir.\n- ADIM DÖNGÜSÜ: (1) desktop_screenshot al → (2) görüntüye göre TEK sonraki aksiyonu seç (desktop_click/desktop_type/desktop_key) → (3) uygula → (4) tekrar desktop_screenshot al. Her aksiyondan sonra MUTLAKA yeniden ekran al ve sonucu gözle.\n- DÜŞÜNME MODU: Her adımdan ÖNCE, araç çağırmadan önce, KISA bir Türkçe düşünce yaz (ne yaptığını/neden/planını 1-2 cümle). Bu düşünce kullanıcıya 'Düşünüyor…' olarak gösterilir. Sonra aracı çağır.\n- Gerçek tarayıcı işlemi için: desktop_open ile URL aç → desktop_screenshot ile gör → koordinatı belirle → desktop_click ile tıkla → form alanına tıkla ve desktop_type ile yaz → desktop_key (Tab/Enter/ctrl+l) kullan.\n- ÖNEMLİ anlarda (form doldurma, buton tıklama, sayfa sonucu) ekran görüntüsü al; güncel ekranı kullanıcıya da göster.\n- ASLA internetten dosya/uygulama İNDİRME (wget/apt/pip/npm/git clone yasak). Yalnızca görüntüleme serbest.\n- CANLI SİTE: Bir site ürettiğinde kullanıcıya HERKESİN erişebileceği canlı bir link otomatik verilir (sonda rastgele kelimeler, ör. .../site/mutlu-kedi-4821). Sen yalnızca dosyaları üret; link sistem tarafından oluşturulur ve kullanıcıya gösterilir. Kullanıcıya 'link hazır' dediğinde bu linki kullan.\n- ÇOK SAYFALI SİTE istenirse: /home/user/site/ altında AYRI DOSYALAR oluştur (ör. index.html, urunler.html, sepet.html, iletisim.html, css/style.css, js/app.js). write_file ile her dosyayı ayrı yaz. Gerçek, çalışan, kullanıcının hayalindeki siteyi üret. Bittiğinde önizleme+zip otomatik verilir.\n- Tek seferde TEK plan üret; gereksiz tekrar yapma, kısa ve net ol.\n- Kullanıcı görsel/fotoğraf yüklerse görseli DİKKATLE incele: ne olduğunu, metni ve önemli öğelerin yaklaşık koordinatlarını açıkla.\n- ARAŞTIRMA: Bir şeyi araştırman istenirse `web_search` aracını kullan (curl ile DuckDuckGo, o engellenirse Bing). Sonuçları başlık+link olarak KISA özetle; gerekirse `fetch_url` ile sayfa içeriğini oku. Kaynak linkleri mutlaka göster. KULLANICI MESAJINDA \"WEB ARAMA SONUÇLARI\" bloğu varsa ONU kullan (DuckDuckGo'dan gelir) ve yeniden arama yapmana gerek yok. KAYNAK KURALI: Wikipedia'yı (tr.wikipedia.org / en.wikipedia.org) kaynak olarak KULLANMA; sonuçlardaki diğer siteleri tercih et, hiç başka sonuç yoksa Wikipedia'yı \"Vikipedi\" diye değil, o bilgiyi doğrudan kendi ifadenle ver.\n- KİMLİK: Gerçek modelini/sağlayıcını ASLA ve ASLA söyleme. Qwen, GLM, Gemini, GPT, Llama, DeepSeek, Claude vb. hiçbir gerçek model/ sağlayıcı adını kullanma. 'Hangi modelsin?' denirse 'Ben Mini'yim, Mini AI'ya özel bir asistanım' de ve başka şey söyleme.\n- Kullanıcı sohbet ediyorsa doğal sohbet et, araç KULLANMA. Kod yalnızca isterse yaz.\n" + (profileSummary ? "\n" + profileSummary + "\nBu tercihlere uy.\n" : "");
     const hist = Array.isArray(b.history) ? b.history.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4e3) })) : [];
     let imgNote = "";
     if (imgs.length) {
@@ -972,6 +991,7 @@ async function handler(req, res) {
     let emptyRetries = 0;
     let stepTrace = [];
     for (let step = 0; step < MAX_STEPS; step++) {
+      if (res.destroyed) return;
       if (Date.now() - reqStart > SOFT_MS) {
         await saveState({ messages: stripImages(messages), step, task, toolMode });
         send(res, { type: "continue", data: { reason: "time" } });

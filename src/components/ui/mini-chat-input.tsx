@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, X, ChevronDown, Check, Sparkles, Zap, Brain } from 'lucide-react'
+import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, Square, X, ChevronDown, Check, Sparkles, Zap, Brain } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
@@ -22,8 +22,12 @@ const AIChatInput = ({
   variant = 'center',
   attachments = [],
   onRemoveAttachment,
-  onFileDrop
+  onFileDrop,
+  isBusy = false,
+  onStop
 }: {
+  isBusy?: boolean
+  onStop?: () => void
   onSend?: (value: string, options: { think: boolean; deepSearch: boolean; mode: 'auto' | 'fast' | 'think' }) => void
   onAttach?: () => void
   onVoice?: () => void
@@ -271,7 +275,18 @@ const AIChatInput = ({
     </button>
   )
 
-  const sendBtn = (
+  const sendBtn = isBusy && onStop ? (
+    <button
+      onClick={onStop}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-900 text-white transition hover:opacity-90 dark:bg-white dark:text-stone-900"
+      title="Durdur"
+      aria-label="Durdur"
+      type="button"
+      tabIndex={-1}
+    >
+      <Square size={15} fill="currentColor" />
+    </button>
+  ) : (
     <button
       onClick={submit}
       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f7cff] to-[#7a5cf5] text-white transition hover:opacity-90"

@@ -12,6 +12,7 @@ import { BashTool } from "@/components/ui/bash-tool";
 import { buildAgentPhases } from "@/lib/agentEvents";
 import { FileDiff, type TraceNode } from "@/components/ui/ai-agent-response";
 import { FadeText } from "@/components/FadeText";
+import { AgentArtifacts } from "@/components/AgentArtifacts";
 import { stripInternalText } from "@/lib/cleanText";
 import type { Msg } from "../types";
 
@@ -254,6 +255,8 @@ export default function DevinAgentView({ msg, onApprove }: Props) {
           {allNodes[shotIdx].renderContent?.()}
         </button>
       )}
+
+      <AgentArtifacts events={events} url={msg.autoUrl} />
 
       {open && <Sheet nodes={allNodes} selected={selected} setSelected={setSelected} onClose={() => setOpen(false)} finished={finished} />}
     </div>
