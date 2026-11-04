@@ -9,6 +9,7 @@ import {
   HelpCircle,
   Image as ImageIcon,
   History as HistoryIcon,
+  Plug as PlugIcon,
   KeyRound,
   Link2,
   ListFilter,
@@ -53,6 +54,7 @@ interface DesktopSidebarProps {
   imagesActive?: boolean;
   onOpenCode: () => void;
   onOpenAgentHistory?: () => void;
+  onOpenConnectors?: () => void;
   onOpenMinis: () => void;
   onOpenMemoryImport: () => void;
   minisActive?: boolean;
@@ -89,6 +91,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   imagesActive = false,
   onOpenCode,
   onOpenAgentHistory,
+  onOpenConnectors,
   onOpenMinis,
   onOpenMemoryImport,
   minisActive = false,
@@ -274,6 +277,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <SideItem open={open} onClick={nav(onOpenMinis)} label="Mini'ler" active={minisActive} icon={<UserRound className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={() => soon("Planlandı")} label="Planlandı" dim icon={<CalendarClock className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={nav(onOpenWorkspaceSettings)} label="Özelleştir" icon={<Wand2 className="h-[18px] w-[18px]" />} />
+        <SideItem open={open} onClick={nav(onOpenConnectors)} label="Bağlayıcılar" icon={<PlugIcon className="h-[18px] w-[18px]" />} />
         <SideItem open={open} onClick={nav(onOpenDownloads)} label="Mini'yi indir" icon={<Download className="h-[18px] w-[18px]" />} />
       </nav>
 

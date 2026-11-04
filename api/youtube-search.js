@@ -1,3 +1,5 @@
+import { googleRoute } from "./_google.js";
+
 const YOUTUBE_API = "https://www.googleapis.com/youtube/v3/search";
 
 export default async function handler(req, res) {
@@ -5,6 +7,9 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Only POST requests are supported." });
   }
+
+  // Gmail/Drive bağlayıcısı aynı işlev üzerinden (Hobby plan işlev sınırı)
+  if (typeof req.body?.route === "string" && req.body.route.startsWith("google-")) return googleRoute(req, res);
 
   const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
   if (!query) return res.status(400).json({ error: "A search query is required." });

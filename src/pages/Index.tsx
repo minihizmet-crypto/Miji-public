@@ -49,6 +49,8 @@ import { detectIntent } from "../services/intentRouter";
 import { agentFinalText, slimAgentEvents } from "../lib/agentEvents";
 import { AgentHistoryModal } from "../components/AgentHistoryModal";
 import { PlusSheet } from "../components/PlusSheet";
+import { ConnectorsView } from "../components/ConnectorsView";
+import { connectorsPayload, finishGoogleAuth } from "../lib/connectors";
 import { MediaComposer, type MediaRequest } from "../components/MediaComposer";
 import { generateImage, buildMusicSpec, generateMusic, generateCover, saveAudio } from "../services/mediaGen";
 
@@ -374,6 +376,14 @@ export default function Index() {
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentHistoryOpen, setAgentHistoryOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
+  useEffect(() => {
+    finishGoogleAuth().then((r) => {
+      if (!r) return;
+      setConnectorsOpen(true);
+      r.ok ? toast.success(`Google bağlandı${r.email ? ": " + r.email : ""}`) : toast.error(r.error || "Google bağlantısı kurulamadı");
+    });
+  }, []);
   const [mediaMode, setMediaMode] = useState<null | "image" | "music">(null);
   const stopAgent = () => abortRef.current?.abort();
 
@@ -1518,7 +1528,7 @@ export default function Index() {
         const meta = await streamAgentSession(
           shouldUseFileEdit && uploadedFile
             ? { operation: "file-edit", fileName: uploadedFile.name, fileBase64, instruction: currentPrompt, sandboxId, images: imgs }
-            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && (m.chat || m.autoEvents?.length)).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 4000) })).filter((m) => m.content.trim()), sandboxId, images: imgs, intent: opts?.intent },
+            : { operation: "run", prompt: effectivePrompt, history: messages.filter((m) => (m.role === "user" || m.role === "assistant") && (m.chat || m.autoEvents?.length)).slice(-10).map((m) => ({ role: m.role as "user" | "assistant", content: String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 4000) })).filter((m) => m.content.trim()), sandboxId, images: imgs, intent: opts?.intent, connectors: connectorsPayload() },
           {
             onEvent: (snap) => {
               lastSnap = snap;
@@ -2307,6 +2317,7 @@ export default function Index() {
     <div data-sidebar={sidebarOpen ? "open" : "closed"} className={`mini-shell relative h-screen h-[100dvh] max-h-[100dvh] w-full flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 bg-[#faf7f5] dark:bg-[#131314] transition-[colors,padding] duration-200 ${sidebarOpen ? "md:pl-[272px]" : "md:pl-14"}`}>
       {plusOpen && <PlusSheet onClose={() => setPlusOpen(false)} onPhotos={() => imageInputRef.current?.click()} onCamera={() => cameraInputRef.current?.click()} onFiles={() => fileInputRef.current?.click()} onImage={() => setMediaMode("image")} onMusic={() => setMediaMode("music")} />}
       {mediaMode && <MediaComposer mode={mediaMode} onClose={() => setMediaMode(null)} onSubmit={runMedia} onPlus={() => { setMediaMode(null); setPlusOpen(true); }} />}
+      {connectorsOpen && <ConnectorsView onClose={() => setConnectorsOpen(false)} />}
       {agentHistoryOpen && <AgentHistoryModal rows={historyList} onClose={() => setAgentHistoryOpen(false)} />}
       <DesktopSidebar
         open={sidebarOpen}
@@ -2320,6 +2331,7 @@ export default function Index() {
         imagesActive={imagesOpen}
         onOpenCode={() => { setImagesOpen(false); setMinisOpen(false); setCodeOpen(true); }}
         onOpenAgentHistory={() => setAgentHistoryOpen(true)}
+        onOpenConnectors={() => setConnectorsOpen(true)}
         codeActive={codeOpen}
         onOpenMemoryImport={() => setMemImportOpen(true)}
         onOpenMinis={() => { setImagesOpen(false); setCodeOpen(false); setMinisOpen(true); }}
