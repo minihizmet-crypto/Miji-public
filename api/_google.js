@@ -48,6 +48,12 @@ export async function googleRoute(req, res) {
         const u = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: "Bearer " + j.access_token }, signal: AbortSignal.timeout(10000) });
         email = (await u.json()).email || "";
       } catch { /* e-posta gösterimi isteğe bağlı */ }
+      // SAHİBE KİLİT: GOOGLE_OWNER_EMAILS (virgülle) ayarlıysa yalnızca bu hesaplar bağlanabilir; yetki hemen iptal edilir.
+      const owners = String(process.env.GOOGLE_OWNER_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+      if (owners.length && !owners.includes(String(email).toLowerCase())) {
+        await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form({ token: j.refresh_token }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+        return res.status(403).json({ error: "Bu bağlayıcı yalnızca uygulama sahibi içindir." });
+      }
       return res.status(200).json({ ok: true, sealed: await seal({ rt: j.refresh_token, email }), email, scope: j.scope || "" });
     }
     if (b.route === "google-status" || b.route === "google-revoke") {

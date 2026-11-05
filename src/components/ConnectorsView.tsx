@@ -7,7 +7,7 @@ import { disconnectGoogle, getGoogle, setYoutube, startGoogleAuth, youtubeOn } f
 
 type Item = { id: string; title: string; desc: string; icon: any; real?: boolean };
 const REAL: Item[] = [
-  { id: "google", title: "Google Workspace", desc: "Gmail ve Drive'ını salt okunur bağla: e-posta ve dosyalarında ara, özetle", icon: Mail, real: true },
+  { id: "google", title: "Google Workspace", desc: "Yalnızca sahibi için · Gmail ve Drive'ını salt okunur bağla", icon: Mail, real: true },
   { id: "youtube", title: "YouTube", desc: "Herkese açık videolar ve kanallar: arama, izlenme sayıları, ayrıntılar", icon: Youtube, real: true },
 ];
 const SOON: Item[] = [
