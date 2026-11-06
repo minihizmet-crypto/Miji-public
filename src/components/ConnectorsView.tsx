@@ -1,13 +1,14 @@
 // "Özelleştir" ekranı: Keşfet / Bağlayıcılar / Beceriler (Gemini'deki bağlayıcılar ekranı gibi).
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, HardDrive, House, Image as ImageIcon, Mail, Music, Play, Plus, Search, ShieldCheck, Smartphone, Store, Users, X, Youtube } from "lucide-react";
+import { ArrowLeft, Check, HardDrive, House, Image as ImageIcon, Mail, MapPin, Music, Play, Plus, Search, ShieldCheck, Smartphone, Store, Users, X, Youtube } from "lucide-react";
 import { toast } from "sonner";
-import { disconnectGoogle, getGoogle, setYoutube, startGoogleAuth, youtubeOn } from "@/lib/connectors";
+import { askLocation, disconnectGoogle, getGoogle, getMaps, setMaps, setYoutube, startGoogleAuth, youtubeOn } from "@/lib/connectors";
 
 type Item = { id: string; title: string; desc: string; icon: any; real?: boolean };
 const REAL: Item[] = [
   { id: "google", title: "Google Workspace", desc: "Yalnızca sahibi için · Gmail ve Drive'ını salt okunur bağla", icon: Mail, real: true },
+  { id: "maps", title: "Haritalar", desc: "OpenStreetMap: yer arama, yakındaki yerler, yol tarifi, harita kartı", icon: MapPin, real: true },
   { id: "youtube", title: "YouTube", desc: "Herkese açık videolar ve kanallar: arama, izlenme sayıları, ayrıntılar", icon: Youtube, real: true },
 ];
 const SOON: Item[] = [
@@ -25,16 +26,25 @@ export function ConnectorsView({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<"discover" | "connectors" | "skills">("discover");
   const [g, setG] = useState(getGoogle());
   const [yt, setYt] = useState(youtubeOn());
+  const [mp, setMp] = useState(!!getMaps());
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
-  const on = (id: string) => (id === "google" ? !!g : id === "youtube" ? yt : false);
+  const on = (id: string) => (id === "google" ? !!g : id === "youtube" ? yt : id === "maps" ? mp : false);
   const match = (i: Item) => !q.trim() || (i.title + " " + i.desc).toLowerCase().includes(q.trim().toLowerCase());
 
   const toggleYt = () => { const n = !yt; setYoutube(n); setYt(n); toast.success(n ? "YouTube bağlayıcısı açıldı" : "YouTube bağlayıcısı kapatıldı"); };
+  const toggleMaps = async () => {
+    if (mp) { setMaps(null); setMp(false); return toast.success("Haritalar kapatıldı"); }
+    const pos = await askLocation();
+    setMaps(pos || {});
+    setMp(true);
+    toast.success(pos ? "Haritalar açıldı (konumun ~1 km hassasiyetle kullanılır)" : "Haritalar açıldı (konum izni yok; yer adıyla arayabilirsin)");
+  };
   const press = (i: Item) => {
     if (!i.real) return toast("Yakında");
     if (i.id === "youtube") return toggleYt();
+    if (i.id === "maps") return toggleMaps();
     setSheet(true);
   };
 

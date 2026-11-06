@@ -8,6 +8,7 @@ export type GoogleConn = { sealed: string; email?: string };
 const K_G = "mini_conn_google";
 const K_Y = "mini_conn_youtube";
 const K_S = "mini_gc_state";
+const K_M = "mini_conn_maps";
 
 export const getGoogle = (): GoogleConn | null => { try { return JSON.parse(localStorage.getItem(K_G) || "null"); } catch { return null; } };
 export const youtubeOn = (): boolean => { try { return localStorage.getItem(K_Y) === "1"; } catch { return false; } };
@@ -17,8 +18,22 @@ export const setYoutube = (on: boolean) => { try { on ? localStorage.setItem(K_Y
 export function connectorsPayload() {
   const g = getGoogle();
   const y = youtubeOn();
-  if (!g && !y) return undefined;
-  return { ...(g ? { google: { sealed: g.sealed } } : {}), ...(y ? { youtube: true } : {}) };
+  const m = getMaps();
+  if (!g && !y && !m) return undefined;
+  return { ...(g ? { google: { sealed: g.sealed } } : {}), ...(y ? { youtube: true } : {}), ...(m ? { maps: m } : {}) };
+}
+
+/** Haritalar (OpenStreetMap): isteğe bağlı yaklaşık konum (~1 km hassasiyet) — "yakınımdaki…" için. */
+export type MapsConn = { lat?: number; lon?: number };
+export const getMaps = (): MapsConn | null => { try { return JSON.parse(localStorage.getItem(K_M) || "null"); } catch { return null; } };
+export const setMaps = (v: MapsConn | null) => { try { v ? localStorage.setItem(K_M, JSON.stringify(v)) : localStorage.removeItem(K_M); } catch { /* kota */ } };
+export function askLocation(): Promise<{ lat: number; lon: number } | null> {
+  return new Promise((res) => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => res({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }),
+      () => res(null), { timeout: 8000, maximumAge: 600000 });
+  });
 }
 
 export function startGoogleAuth() {
