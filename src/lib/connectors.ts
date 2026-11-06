@@ -19,12 +19,12 @@ export function connectorsPayload() {
   const g = getGoogle();
   const y = youtubeOn();
   const m = getMaps();
-  if (!g && !y && !m) return undefined;
-  return { ...(g ? { google: { sealed: g.sealed } } : {}), ...(y ? { youtube: true } : {}), ...(m ? { maps: m } : {}) };
+  // Haritalar varsayılan AÇIK (yer adıyla arama kişisel veri istemez); konum yalnızca paylaşıldıysa gider.
+  return { ...(g ? { google: { sealed: g.sealed } } : {}), ...(y ? { youtube: true } : {}), ...(m && m.off ? { mapsOff: true } : { maps: m && typeof m.lat === "number" ? { lat: m.lat, lon: m.lon } : {} }) };
 }
 
 /** Haritalar (OpenStreetMap): isteğe bağlı yaklaşık konum (~1 km hassasiyet) — "yakınımdaki…" için. */
-export type MapsConn = { lat?: number; lon?: number };
+export type MapsConn = { lat?: number; lon?: number; off?: boolean };
 export const getMaps = (): MapsConn | null => { try { return JSON.parse(localStorage.getItem(K_M) || "null"); } catch { return null; } };
 export const setMaps = (v: MapsConn | null) => { try { v ? localStorage.setItem(K_M, JSON.stringify(v)) : localStorage.removeItem(K_M); } catch { /* kota */ } };
 export function askLocation(): Promise<{ lat: number; lon: number } | null> {

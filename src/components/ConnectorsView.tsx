@@ -8,7 +8,7 @@ import { askLocation, disconnectGoogle, getGoogle, getMaps, setMaps, setYoutube,
 type Item = { id: string; title: string; desc: string; icon: any; real?: boolean };
 const REAL: Item[] = [
   { id: "google", title: "Google Workspace", desc: "Yalnızca sahibi için · Gmail ve Drive'ını salt okunur bağla", icon: Mail, real: true },
-  { id: "maps", title: "Haritalar", desc: "OpenStreetMap: yer arama, yakındaki yerler, yol tarifi, harita kartı", icon: MapPin, real: true },
+  { id: "maps", title: "Haritalar", desc: "OpenStreetMap: yer arama, yol tarifi, harita kartı · konum paylaşımı isteğe bağlı", icon: MapPin, real: true },
   { id: "youtube", title: "YouTube", desc: "Herkese açık videolar ve kanallar: arama, izlenme sayıları, ayrıntılar", icon: Youtube, real: true },
 ];
 const SOON: Item[] = [
@@ -26,7 +26,7 @@ export function ConnectorsView({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<"discover" | "connectors" | "skills">("discover");
   const [g, setG] = useState(getGoogle());
   const [yt, setYt] = useState(youtubeOn());
-  const [mp, setMp] = useState(!!getMaps());
+  const [mp, setMp] = useState(!getMaps()?.off);
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
@@ -35,11 +35,11 @@ export function ConnectorsView({ onClose }: { onClose: () => void }) {
 
   const toggleYt = () => { const n = !yt; setYoutube(n); setYt(n); toast.success(n ? "YouTube bağlayıcısı açıldı" : "YouTube bağlayıcısı kapatıldı"); };
   const toggleMaps = async () => {
-    if (mp) { setMaps(null); setMp(false); return toast.success("Haritalar kapatıldı"); }
+    if (mp) { setMaps({ off: true }); setMp(false); return toast.success("Haritalar kapatıldı"); }
     const pos = await askLocation();
     setMaps(pos || {});
     setMp(true);
-    toast.success(pos ? "Haritalar açıldı (konumun ~1 km hassasiyetle kullanılır)" : "Haritalar açıldı (konum izni yok; yer adıyla arayabilirsin)");
+    toast.success(pos ? "Haritalar açık (konumun ~1 km hassasiyetle kullanılır)" : "Haritalar açık (konum izni yok; yer adıyla arayabilirsin)");
   };
   const press = (i: Item) => {
     if (!i.real) return toast("Yakında");
