@@ -16,7 +16,7 @@
     "deploy:surge": "yarn build && surge dist miniaii.surge.sh",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run && node --test lib/agent-intent.test.mjs",
+    "test": "vitest run && node --test lib/agent-intent.test.mjs lib/osm-places.test.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

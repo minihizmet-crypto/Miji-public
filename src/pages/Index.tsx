@@ -82,7 +82,7 @@ import { DatabaseSchemaViewer } from "../components/DatabaseSchemaViewer";
 import { MultiFileSandboxPreview } from "../components/MultiFileSandboxPreview";
 import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse, setActivePersona } from "../services/aiProviderService";
 import { runRoboflowInference, analyzeUploadedImage } from "../services/roboflowVisionService";
-import { performYouTubeSearch, formatSearchResultsForAI, shouldAutoYouTubeSearch } from "../services/webSearchService";
+import { performYouTubeSearch, formatSearchResultsForAI, shouldAutoYouTubeSearch, isExplicitYouTubeSearch, extractYouTubeSearchQuery } from "../services/webSearchService";
 import { parseAIToolCalls, ParsedQuestionItem } from "../utils/aiToolParser";
 import { InteractiveQuestionsWidget } from "../components/InteractiveQuestionsWidget";
 import { SiteEngineSelectionModal, SiteEngineType } from "../components/SiteEngineSelectionModal";
@@ -1198,6 +1198,10 @@ export default function Index() {
     let agent = false;
     let desktop = false;
     const v = value.trim();
+    if (isExplicitYouTubeSearch(v)) {
+      send({ customPrompt: v, youtubeSearch: true, chatOnly: true, effort: think ? "Max Effort" : "Low" });
+      return;
+    }
     if (options?.mode === "auto" && !search && !v.startsWith("/")) {
       const ctx = messages.slice(-4).map((m) => `${m.role === "user" ? "Kullanıcı" : "Asistan"}: ${String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 300)}`).filter((l) => l.length > 14).join("\n");
       const intent = await detectIntent(v, ctx);
@@ -1211,7 +1215,7 @@ export default function Index() {
     send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent, ...(agent ? { intent: { tools: true, desktop } } : {}) });
   }
 
-  async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig; chatOnly?: boolean; intent?: { tools: boolean; desktop: boolean } }) {
+  async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig; chatOnly?: boolean; youtubeSearch?: boolean; intent?: { tools: boolean; desktop: boolean } }) {
     const activeModel = opts?.model || model;
     const rawPrompt = (opts?.customPrompt !== undefined ? opts.customPrompt : input).trim();
     if (!rawPrompt && pendingAttachments.length === 0) return;
@@ -1730,26 +1734,37 @@ export default function Index() {
 
       let capturedWebQuery: string | undefined = undefined;
       let capturedWebSources: any[] | undefined = undefined;
+      let youtubeSearchFailure: string | undefined;
 
       // YouTube Data API v3: mevcut sohbet içinde, video/tanıtım/öğretici içerik gerektiğinde otomatik araştır.
       // Manuel derin arama anahtarı da aynı akışı kullanır; ayrı arama sayfası/butonu eklenmez.
-      const needsYouTubeSearch = (isWebSearchMode || isWebSearch || shouldAutoYouTubeSearch(currentPrompt)) && !isFix && !isImageOnly && !isVideoOnly;
+      const needsYouTubeSearch = (opts?.youtubeSearch || isWebSearchMode || isWebSearch || shouldAutoYouTubeSearch(currentPrompt)) && !isFix && !isImageOnly && !isVideoOnly;
       if (needsYouTubeSearch) {
         setIsWebSearchMode(false);
-        capturedWebQuery = currentPrompt;
-        log("ai", `▶ YouTube: "${currentPrompt}" için videolar aranıyor...`);
+        const youtubeQuery = opts?.youtubeSearch ? extractYouTubeSearchQuery(currentPrompt) : currentPrompt;
+        capturedWebQuery = youtubeQuery;
+        log("ai", `▶ YouTube: "${youtubeQuery}" için videolar aranıyor...`);
         try {
-          const searchResults = await performYouTubeSearch(currentPrompt);
+          const searchResults = await performYouTubeSearch(youtubeQuery);
           if (searchResults.length) {
             capturedWebSources = searchResults;
             log("success", `▶ YouTube Data API v3: ${searchResults.length} video bulundu.`);
-            const formattedResults = formatSearchResultsForAI(currentPrompt, searchResults);
+            const formattedResults = formatSearchResultsForAI(youtubeQuery, searchResults);
             promptToSend = `${formattedResults}\n\n[KULLANICI SORUSU: ${promptToSend}]`;
           } else {
+            if (opts?.youtubeSearch) youtubeSearchFailure = "Bu sorguyla eşleşen YouTube videosu bulunamadı.";
             log("ai", "YouTube bu sorgu için video sonucu döndürmedi; normal sohbet devam ediyor.");
           }
         } catch (searchErr) {
           console.warn("YouTube Data API v3 lookup error:", searchErr);
+          if (opts?.youtubeSearch) {
+            const reason = searchErr instanceof Error ? searchErr.message : "";
+            youtubeSearchFailure = /quota/i.test(reason)
+              ? "YouTube arama kotası şu anda dolu. Daha sonra tekrar deneyebilirsin."
+              : /not configured|YOUTUBE_API_KEY/i.test(reason)
+                ? "YouTube araması şu anda yapılandırılmamış. Lütfen daha sonra tekrar dene."
+                : "YouTube aramasına şu anda ulaşılamıyor. Daha sonra tekrar dene.";
+          }
           // Araştırma başarısız olursa asıl sohbeti engelleme.
           log("ai", "YouTube videolarına şu anda ulaşılamadı; normal sohbet devam ediyor.");
         }
@@ -1978,6 +1993,7 @@ export default function Index() {
         appendUserMemory(user, newMemory);
         log("ai", `🧠 Kalıcı Hafıza güncellendi: ${newMemory}`);
       }
+      if (opts?.youtubeSearch && youtubeSearchFailure) finalChat = `⚠️ ${youtubeSearchFailure}`;
 
       let hasGeneratedCode = !!(parsed.code || (processedFiles && processedFiles.length > 0));
       // Güvenli ağ: niyet kaçırılsa bile AI komple bir HTML sayfası döndürdüyse onu site çıktısı say.

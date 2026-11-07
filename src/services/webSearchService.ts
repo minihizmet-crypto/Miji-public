@@ -291,11 +291,33 @@ ${items}
 }
 
 
+/** An explicit YouTube search request is consent for a one-time public video search. */
+export function isExplicitYouTubeSearch(text: string): boolean {
+  const q = String(text || "").toLocaleLowerCase("tr");
+  const mentionsYouTube = /(?:youtube|you\s*tube)/i.test(q);
+  const asksForSearch = /\b(?:ara|arama|aramayı|araştır|bul|göster|goster|listele|öner|oner|search|find)\b/i.test(q);
+  return mentionsYouTube && asksForSearch;
+}
+
+/** Remove command framing from a direct YouTube search to preserve the user's actual topic. */
+export function extractYouTubeSearchQuery(text: string): string {
+  const original = String(text || "").trim();
+  const query = original
+    .replace(/^\s*\/?(?:youtube|you\s*tube)(?:['’]?(?:da|de|ta|te))?\s*/iu, "")
+    .replace(/^\s*(?:video(?:su|ları|lari|lar)?\s*)?(?:arama|ara|araştır|bul|göster|goster|listele|search|find)\s*[:：–—-]?\s*/iu, "")
+    .replace(/\s*(?:youtube|you\s*tube)(?:['’]?(?:da|de|ta|te))?\s*(?:video(?:su|ları|lari|lar)?\s*)?(?:arama|ara|araştır|bul|göster|goster|listele|search|find)\s*$/iu, "")
+    .replace(/\s*(?:video(?:su|ları|lari|lar)?\s*)?(?:arama|ara|araştır|bul|göster|goster|listele|search|find)\s*$/iu, "")
+    .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "")
+    .trim();
+  return query || original;
+}
+
 /** Detect when inline YouTube videos add value to the current chat answer. */
 export function shouldAutoYouTubeSearch(text: string): boolean {
-  const q = text.toLocaleLowerCase("tr");
+  if (isExplicitYouTubeSearch(text)) return true;
+  const q = String(text || "").toLocaleLowerCase("tr");
   const patterns = [
-    /youtube/, /video(?:su|ları|lari|lar|larım|ları)?/, /izle(?:mek|me|yeyim|yelim)?/,
+    /video(?:su|ları|lari|lar|larım|ları)?/, /izle(?:mek|me|yeyim|yelim)?/,
     /nasıl yapılır/, /nasıl yapabilirim/, /adım adım/, /öğretici/, /tutorial/,
     /ders anlatımı/, /konu anlatımı/, /şarkı/, /müzik/, /klip/, /gameplay/,
     /oynanış/, /inceleme videosu/, /ürün inceleme/, /karşılaştırma videosu/,

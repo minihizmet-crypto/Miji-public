@@ -1,5 +1,6 @@
 // api/agent-source.js
 import { inferContextualToolIntent } from "../lib/agent-intent.mjs";
+import { inferOSMFilters, searchOSMPOIs } from "../lib/osm-places.mjs";
 var import_e2b = __toESM(require_dist2(), 1);
 var import_jszip = __toESM(require_lib3(), 1);
 var config = { maxDuration: 300 };
@@ -947,17 +948,42 @@ async function mapPoint(t) {
 const _hav = (a, b) => { const R = 6371e3, t = (x) => x * Math.PI / 180, dl = t(b.lat - a.lat), dn = t(b.lon - a.lon); const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 async function mapTool(name, args, res) {
   if (name === "map_search") {
-    const params = { q: String(args.query || "").slice(0, 200), format: "jsonv2", limit: String(Math.min(Number(args.max) || 6, 10)) };
+    const query = String(args.query || "").trim().slice(0, 200);
+    const limit = Math.min(Number(args.max) || 6, 10);
+    const filters = inferOSMFilters(query);
+    const near = args.near ? String(args.near) : filters.length ? "me" : "";
     let center = null;
-    if (args.near) {
-      center = await mapPoint(args.near);
+    if (near) {
+      center = await mapPoint(near);
       if (!center) return "HATA: 'near' konumu bulunamadı (konum paylaşılmamış olabilir; yer adı ver).";
+    }
+    let overpassFailed = false;
+    if (center && filters.length) {
+      try {
+        const places = await searchOSMPOIs(query, center, limit);
+        if (places && places.length) {
+          const markers = [{ lat: center.lat, lon: center.lon, label: center.label }, ...places.map((place) => ({ lat: place.lat, lon: place.lon, label: place.name.slice(0, 40) }))];
+          send(res, { type: "map", data: { markers } });
+          return places.map((place) => "- " + place.name + (place.address ? " — " + place.address : "") + " (~" + place.distanceMeters + " m)").join("\n");
+        }
+      } catch (error) {
+        overpassFailed = true;
+        console.warn("OpenStreetMap Overpass search failed:", error && error.message ? error.message : error);
+      }
+    }
+    const params = { q: query, format: "jsonv2", limit: String(limit) };
+    if (center) {
       const d = 0.06;
       params.viewbox = [center.lon - d, center.lat + d, center.lon + d, center.lat - d].join(",");
       params.bounded = "1";
     }
     const r = await nominatim("search?" + new URLSearchParams(params));
-    if (!r.length) return "Sonuç yok.";
+    if (!r.length) {
+      if (center && filters.length) return overpassFailed
+        ? "Yakındaki işletme arama hizmeti şu anda yanıt vermiyor. Bu, çevrende işletme olmadığı anlamına gelmez; biraz sonra tekrar deneyebilirsin."
+        : "OpenStreetMap'te 10 km çevresinde bu kategoride kayıt görünmüyor. Harita verileri eksik olabilir; bu, gerçek dünyada işletme olmadığı anlamına gelmez.";
+      return "OpenStreetMap'te bu aramayla eşleşen bir yer kaydı bulunamadı. Daha belirgin bir yer adı veya kategori deneyebilirsin.";
+    }
     const markers = r.map((x) => ({ lat: +x.lat, lon: +x.lon, label: String(x.name || x.display_name).split(",")[0].slice(0, 40) }));
     if (center) markers.unshift({ lat: center.lat, lon: center.lon, label: center.label });
     send(res, { type: "map", data: { markers } });
