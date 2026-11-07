@@ -13,6 +13,7 @@ import { buildAgentPhases } from "@/lib/agentEvents";
 import { FileDiff, type TraceNode } from "@/components/ui/ai-agent-response";
 import { FadeText } from "@/components/FadeText";
 import { AgentArtifacts } from "@/components/AgentArtifacts";
+import AgentTransparency from "@/components/AgentTransparency";
 import { AgentMap } from "@/components/AgentMap";
 import { stripInternalText } from "@/lib/cleanText";
 import type { Msg } from "../types";
@@ -263,6 +264,7 @@ export default function DevinAgentView({ msg, onApprove, streaming }: Props) {
         </button>
       )}
 
+      <AgentTransparency events={events} />
       <AgentArtifacts events={events} url={msg.autoUrl} />
       {events.filter((e: any) => e?.type === "map" && e.data).map((e: any, i: number) => <AgentMap key={i} data={e.data} />)}
 

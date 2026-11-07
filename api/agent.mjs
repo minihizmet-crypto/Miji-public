@@ -37678,7 +37678,8 @@ function maskDeep(v, key) {
 }
 var send = (res, obj) => {
   try {
-    res.write(`data: ${JSON.stringify(maskDeep(obj))}
+    const visible = obj?.type === "agent_prompt" || obj?.type === "agent_diagnostic" ? obj : maskDeep(obj);
+    res.write(`data: ${JSON.stringify(visible)}
 
 `);
   } catch (_) {
@@ -37799,16 +37800,19 @@ function providersBySpeed(list) {
 // EN HIZLI KAZANIR: sağlayıcılar sırayla değil, gecikmesi en düşük olanlar ÖNCE ve PARALEL denenir.
 // İlk geçerli yanıt kullanılır, diğerleri iptal edilir. Böylece cevap süresi en yavaş sağlayıcıya
 // takılmaz (eskiden 150 sn'ye kadar bekliyordu).
-async function llm(messages, { tools, toolChoice = "auto", max_tokens = 2048, timeoutMs = 2e4, providers = PROVIDERS } = {}) {
+async function llm(messages, { tools, toolChoice = "auto", max_tokens = 2048, timeoutMs = 2e4, providers = PROVIDERS, onDiagnostic, maxProviders } = {}) {
   const list = providers.filter((p) => p.key());
   if (!list.length) return { text: "", toolCalls: null, __err: "saglayici yok" };
   const errs = [];
-  const ordered = providersBySpeed(list);
+  const allOrdered = providersBySpeed(list);
+  const ordered = Number.isFinite(maxProviders) ? allOrdered.slice(0, Math.max(1, Math.min(allOrdered.length, Math.floor(maxProviders)))) : allOrdered;
+  const report = (data) => { try { onDiagnostic?.({ type: "agent_diagnostic", data }); } catch (_) {} };
 
   const attempt = async (p, withTools, choice) => {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), timeoutMs);
     const t0 = Date.now();
+    report({ kind: "provider_attempt", provider: p.name, status: "started", toolMode: withTools, toolChoice: choice });
     try {
       const r = await fetch(p.url, {
         method: "POST",
@@ -37821,17 +37825,23 @@ async function llm(messages, { tools, toolChoice = "auto", max_tokens = 2048, ti
       const text = m ? String(m.content || m.reasoning_content || "") : "";
       const toolCalls = m && Array.isArray(m.tool_calls) ? m.tool_calls : null;
       if (withTools && choice === "required" && !(toolCalls && toolCalls.length)) {
+        report({ kind: "provider_attempt", provider: p.name, status: "no_tool_call", durationMs: Date.now() - t0 });
         errs.push(`${p.name} aracli yanit verdi ama arac cagirmadi`);
         return null;
       }
       if (m && (text.trim() || (toolCalls && toolCalls.length))) {
         LLM_LAT[p.name] = Math.round((Date.now() - t0) * 0.5 + (LLM_LAT[p.name] || Date.now() - t0) * 0.5);
+        report({ kind: "provider_attempt", provider: p.name, status: "completed", durationMs: Date.now() - t0, toolCalls: toolCalls?.length || 0 });
         return { text, toolCalls, provider: p.name, __ac: ac };
       }
+      report({ kind: "provider_attempt", provider: p.name, status: "failed", durationMs: Date.now() - t0, httpStatus: r.status });
       errs.push(`${p.name} HTTP ${r.status}${withTools ? " aracli" : ""}${m ? " bos" : ""}`);
       return null;
     } catch (e) {
-      errs.push(`${p.name}: ${String(e?.message || e).slice(0, 60)}`);
+      const timedOut = ac.signal.aborted;
+      const errorText = timedOut ? `Süre sınırı ${timeoutMs} ms` : String(e?.message || e).slice(0, 100);
+      report({ kind: "provider_attempt", provider: p.name, status: timedOut ? "timeout" : "failed", durationMs: Date.now() - t0, error: errorText });
+      errs.push(timedOut ? `${p.name}: zaman aşımı (${timeoutMs} ms)` : `${p.name}: ${String(e?.message || e).slice(0, 60)}`);
       return null;
     } finally {
       clearTimeout(t);
@@ -37953,7 +37963,7 @@ async function getDesktop(sandboxId) {
     } catch (_) {
     }
   }
-  await reapOld().catch(() => {
+  void reapOld().catch(() => {
   });
   let s;
   try {
@@ -38623,7 +38633,7 @@ function dropReasoning(t) {
   return String(t || "").split(/\n{2,}/).filter((p) => !(_COT.test(p) && en(p))).join("\n\n").trim();
 }
 // NİYET: kelime listesi yok — yapay zekâ, mesajın araç/masaüstü gerektirip gerektirmediğine karar verir.
-async function classifyIntent(task, history = []) {
+async function classifyIntent(task, history = [], onDiagnostic) {
   const contextual = inferContextualToolIntent(task, history);
   if (contextual) return contextual;
   const sys = 'Sen bir niyet sınıflandırıcısısın. YALNIZCA şu JSON\'u döndür: {"tools": boolean, "desktop": boolean}\n' +
@@ -38633,7 +38643,9 @@ async function classifyIntent(task, history = []) {
     'Başka hiçbir şey yazma.';
   try {
     const ctx = (Array.isArray(history) ? history.slice(-8) : []).map((m) => `${m.role}: ${String(m.content || "").slice(0, 500)}`).join("\n");
-    const r = await llm([{ role: "system", content: sys }, { role: "user", content: `${ctx ? `[Önceki konuşma]\n${ctx}\n\n` : ""}[Yeni mesaj]\n${String(task).slice(0, 800)}` }], { max_tokens: 40, timeoutMs: 4500 });
+    const classificationMessages = [{ role: "system", content: sys }, { role: "user", content: `${ctx ? `[Önceki konuşma]\n${ctx}\n\n` : ""}[Yeni mesaj]\n${String(task).slice(0, 800)}` }];
+    onDiagnostic?.({ type: "agent_prompt", data: { stage: "Görev yönlendirme", messages: classificationMessages, tools: [], toolChoice: "none" } });
+    const r = await llm(classificationMessages, { max_tokens: 40, timeoutMs: 3500, maxProviders: 2, onDiagnostic });
     const m = String((r && r.text) || "").match(/\{[^{}]*\}/);
     if (m) {
       const j = JSON.parse(m[0]);
@@ -38674,37 +38686,32 @@ async function handler(req, res) {
   const imgs = Array.isArray(b.images) ? b.images.filter((x) => typeof x === "string" && x.startsWith("data:image")).slice(0, 3) : [];
   const upFiles = Array.isArray(b.files) ? b.files.filter((f) => f && typeof f.name === "string" && typeof f.base64 === "string" && f.base64).slice(0, 5) : [];
   const hist = Array.isArray(b.history) ? b.history.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4e3) })) : [];
-  let intent = b.intent && typeof b.intent === "object" ? { tools: b.intent.tools !== false, desktop: b.intent.desktop === true } : null;
-  const contextualIntent = inferContextualToolIntent(task, hist);
-  if (contextualIntent && !imgs.length && !upFiles.length) intent = contextualIntent;
-  else if (!intent && task && !imgs.length && !upFiles.length) intent = await classifyIntent(task, hist);
-  wantsDesktop = !!(intent && intent.tools);
-  connectorsCtx = { maps: (b.connectors && b.connectors.mapsOff) ? null : { lat: (b.connectors && b.connectors.maps && typeof b.connectors.maps.lat === "number") ? b.connectors.maps.lat : null, lon: (b.connectors && b.connectors.maps && typeof b.connectors.maps.lon === "number") ? b.connectors.maps.lon : null }, google: (b.connectors && b.connectors.google && typeof b.connectors.google.sealed === "string") ? b.connectors.google.sealed : null, youtube: !!(b.connectors && b.connectors.youtube) };
-  const toolModeNow = (!!task && !!intent && intent.tools && imgs.length === 0) || upFiles.length > 0;
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
-  currentRes = null;
-  announced = false;
-  // DONMA KORUMASI: sandbox acilisi / uzun arac calistirma sirasinda sunucu sessiz kalinca
-  // istemci baglantiyi "takildi" sanip kesiyordu ("yine donuyor"). 10 sn'de bir SSE yorumu yolla.
-  const hb = setInterval(() => {
-    try {
-      res.write(": ping\n\n");
-    } catch (_) {
-    }
-  }, 1e4);
-  try {
-    if (res.on) res.on("close", () => clearInterval(hb));
-  } catch (_) {
-  }
+  const cookieIdForResponse = desiredId || activeId;
+  if (cookieIdForResponse) res.setHeader("Set-Cookie", `mini_sbx=${cookieIdForResponse}; Path=/; Max-Age=1800; SameSite=Lax`);
+  currentRes = res;
+  announced = !!activeId;
+  const hb = setInterval(() => { try { res.write(": ping\n\n"); } catch (_) {} }, 1e4);
+  try { if (res.on) res.on("close", () => clearInterval(hb)); } catch (_) {}
+  send(res, { type: "task_start", data: { task } });
+  send(res, { type: "step", data: { title: "İstek alındı; görev yönü belirleniyor" } });
+  let intent = b.intent && typeof b.intent === "object" ? { tools: b.intent.tools !== false, desktop: b.intent.desktop === true } : null;
+  const contextualIntent = inferContextualToolIntent(task, hist);
+  if (contextualIntent && !imgs.length && !upFiles.length) intent = contextualIntent;
+  else if (!intent && task && !imgs.length && !upFiles.length) intent = await classifyIntent(task, hist, (event) => send(res, event));
+  wantsDesktop = !!(intent && intent.tools);
+  connectorsCtx = { maps: (b.connectors && b.connectors.mapsOff) ? null : { lat: (b.connectors && b.connectors.maps && typeof b.connectors.maps.lat === "number") ? b.connectors.maps.lat : null, lon: (b.connectors && b.connectors.maps && typeof b.connectors.maps.lon === "number") ? b.connectors.maps.lon : null }, google: (b.connectors && b.connectors.google && typeof b.connectors.google.sealed === "string") ? b.connectors.google.sealed : null, youtube: !!(b.connectors && b.connectors.youtube) };
+  const toolModeNow = (!!task && !!intent && intent.tools && imgs.length === 0) || upFiles.length > 0;
   // KULLANICI DOSYASI: istemcinin gonderdigi dosyalari ajan ortamina (sandbox /home/user) yaz.
   const uploadedPaths = [];
   if (toolModeNow) {
+    send(res, { type: "agent_diagnostic", data: { kind: "stage", stage: "sandbox", status: "starting", text: "Çalışma alanı hazırlanıyor" } });
     try {
       const sbx0 = await getDesktop(desiredId);
-      res.setHeader("Set-Cookie", `mini_sbx=${activeId}; Path=/; Max-Age=1800; SameSite=Lax`);
+      if (!res.headersSent) res.setHeader("Set-Cookie", `mini_sbx=${activeId}; Path=/; Max-Age=1800; SameSite=Lax`);
       for (const f of upFiles) {
         try {
           const safeName = String(f.name).replace(/[^\w.\-]+/g, "_").slice(0, 80) || "dosya";
@@ -38718,9 +38725,6 @@ async function handler(req, res) {
     } catch (_) {
     }
   }
-  currentRes = res;
-  announced = !!activeId;
-  send(res, { type: "task_start", data: { task } });
   if (toolModeNow && activeId) send(res, { type: "sandbox", data: { id: activeId } });
   if (uploadedPaths.length) send(res, { type: "step", data: { title: `${uploadedPaths.length} dosya ajan ortamina yuklendi` } });
   if (!task) {
@@ -38746,10 +38750,11 @@ async function handler(req, res) {
     const fileNote = uploadedPaths.length ? "\n\n[KULLANICI DOSYA YUKLEDI - ajan ortaminda HAZIR]\n" + uploadedPaths.map((u) => `- ${u.name} -> ${u.path} (${u.size} bayt)`).join("\n") + "\nBu dosyalari oku/duzenle/calistir; is bitince sonucu kullaniciya geri ver." : "";
     const userContent = (imgs.length ? task + imgNote : task) + fileNote;
     const artifactTask = !!inferContextualToolIntent(task, hist);
-    const messages = [
-      { role: "system", content: SYS },
-      ...(artifactTask ? [{ role: "system", content: "KULLANICI DOSYA İSTİYOR: Bu görev sohbet içinde ‘başlıyorum’ demekle tamamlanmaz. Önce istenen içeriği gerçek bir dosyaya yaz (write_file), dosyayı geri okuyarak doğrula (read_file), sonra kullanıcıya indirilebilir şekilde paylaş (share_file). Yeni bir dosya adı seç; mevcut dosyayı açık istek olmadan ezme. İçerik ve dosya paylaşımı gerçekten başarılı olmadan hazır/tamamlandı deme. PDF istenip dönüştürücü yoksa PDF'e çevrilebilir Markdown/TXT üret ve bunu açıkça belirt; PDF üretilmiş gibi davranma." }] : []),
-      { role: "system", content: "Masaüstü doğrulama kuralı: screenshot aracından gelen görseli doğrudan incele. Roboflow nesne tespitini arayüz veya OCR kanıtı sayma. Tıklama/yazma/Enter komutunun çalışması hedefin tuttuğunu kanıtlamaz; her eylemden sonra yeni ekran görüntüsündeki görünür sonucu kontrol et. Sonuçlar görünmüyorsa arama/işlem başarılı deme ve içerik uydurma; belirsizliği açıkça belirt. Küçük hedeflerde görseldeki kontrolün merkezine tıkla, başarısızsa son görüntüye göre bir kez düzelt. Dosya işi: önce mevcut dosyayı oku, yalnızca istenen bölgeyi değiştir; mevcut dosyanın tamamını bilmeden üzerine yazma. Yazma/düzenleme sonrasında dosyayı geri oku ve diff'i doğrula. Yapılmayan veya başarıyla geri okunmayan değişikliği tamamlandı diye sunma; kod çalıştırdığını söylemeden önce gerçekten çalıştır." },
+      const messages = [
+        { role: "system", content: SYS },
+        { role: "system", content: "NETLEŞTİRME SORUSU SORMA: İsteği makul ve güvenli varsayımlarla tamamla. Eksik isteğe bağlı ayrıntılarda en uygun varsayılanı seç ve sonucu verirken varsayımlarını kısaca belirt. Yalnızca mevcut güvenlik/onay kuralları gerektiriyorsa işlemi durdurup onay bekle." },
+        ...(artifactTask ? [{ role: "system", content: "KULLANICI DOSYA İSTİYOR: Bu görev sohbet içinde ‘başlıyorum’ demekle tamamlanmaz. Önce istenen içeriği gerçek bir dosyaya yaz (write_file), dosyayı geri okuyarak doğrula (read_file), sonra kullanıcıya indirilebilir şekilde paylaş (share_file). Yeni bir dosya adı seç; mevcut dosyayı açık istek olmadan ezme. İçerik ve dosya paylaşımı gerçekten başarılı olmadan hazır/tamamlandı deme. PDF istenip dönüştürücü yoksa PDF'e çevrilebilir Markdown/TXT üret ve bunu açıkça belirt; PDF üretilmiş gibi davranma." }] : []),
+        { role: "system", content: "Masaüstü doğrulama kuralı: screenshot aracından gelen görseli doğrudan incele. Roboflow nesne tespitini arayüz veya OCR kanıtı sayma. Tıklama/yazma/Enter komutunun çalışması hedefin tuttuğunu kanıtlamaz; her eylemden sonra yeni ekran görüntüsündeki görünür sonucu kontrol et. Sonuçlar görünmüyorsa arama/işlem başarılı deme ve içerik uydurma; belirsizliği açıkça belirt. Küçük hedeflerde görseldeki kontrolün merkezine tıkla, başarısızsa son görüntüye göre bir kez düzelt. Dosya işi: önce mevcut dosyayı oku, yalnızca istenen bölgeyi değiştir; mevcut dosyanın tamamını bilmeden üzerine yazma. Yazma/düzenleme sonrasında dosyayı geri oku ve diff'i doğrula. Yapılmayan veya başarıyla geri okunmayan değişikliği tamamlandı diye sunma; kod çalıştırdığını söylemeden önce gerçekten çalıştır." },
       ...(wantsDesktop ? [] : [{ role: "system", content: "Bu görevde masaüstü (GUI) araçları KAPALI: ekran görüntüsü alma, tıklama, tarayıcı/uygulama açma yapma. Kullanıcı mesajında \"masaüstü\" kelimesi geçse bile yalnızca komut ve dosya araçlarıyla çalış." }]),
       ...hist,
       { role: "user", content: userContent }
@@ -38766,20 +38771,24 @@ async function handler(req, res) {
         messages.push(...st.messages);
       }
     }
+    send(res, { type: "agent_prompt", data: { stage: "Ajanın başlangıç talimatları ve görev bağlamı", messages: messages.map((m) => ({ role: m.role, content: m.content })), tools: activeTools(), toolChoice: toolMode ? "auto" : "none" } });
     // HIZ: planlama yalnızca yüksek çabada yapılır (varsayılan "medium"da 2 LLM turu atlanır).
     const shouldPlan = toolMode && !isResume && ["high", "xhigh", "max"].includes(b.effort) && b.think !== false;
     if (shouldPlan) {
       // Düşünme ve plan bağımsızdır: PARALEL üretilir (sırayla beklemek yerine).
       const [think, plan] = await Promise.all([
-        llm([{ role: "system", content: "Bir mühendis gibi KISACA düşün: bu görevi en verimli nasıl yaparım? 2-3 kısa cümle, Türkçe, sadece düşünce (plan/numara yok)." }, { role: "user", content: task }], { max_tokens: 300, timeoutMs: 2e4 }),
-        llm([{ role: "system", content: "Görevi gerekirse 1-4 mantıksal adıma böl (basit işlerde 1-2 adım). SADECE numaralı adımları yaz. Türkçe." }, { role: "user", content: task }], { max_tokens: 500, timeoutMs: 2e4 })
+        llm([{ role: "system", content: "Bir mühendis gibi KISACA düşün: bu görevi en verimli nasıl yaparım? 2-3 kısa cümle, Türkçe, sadece düşünce (plan/numara yok)." }, { role: "user", content: task }], { max_tokens: 300, timeoutMs: 12e3, maxProviders: 2, onDiagnostic: (event) => send(res, event) }),
+        llm([{ role: "system", content: "Görevi gerekirse 1-4 mantıksal adıma böl (basit işlerde 1-2 adım). SADECE numaralı adımları yaz. Türkçe." }, { role: "user", content: task }], { max_tokens: 500, timeoutMs: 12e3, maxProviders: 2, onDiagnostic: (event) => send(res, event) })
       ]);
       { const tt = dropReasoning(stripCode(think.text || "")); if (tt) send(res, { type: "thinking", data: { text: tt } }); }
       if (plan.text) send(res, { type: "plan", data: { text: plan.text } });
     }
     send(res, { type: "step", data: { title: toolMode ? "Görev yürütülüyor" : "Yanıtlıyor" } });
     if (toolMode && !approved && !autoApprove && !isResume) {
-      const prop = await llm([{ role: "system", content: "Görevi tamamlamak için gereken TÜM araç çağrılarını üret. Araç gerektiren görevi yalnızca anlatma veya ‘başlıyorum’ deme. Dosya çıktısı istenmişse write_file ile oluştur, read_file ile doğrula, share_file ile kullanıcıya ilet. Araç çağrıları dışında açıklama yazma." }, ...messages], { tools: activeTools(), toolChoice: "required", max_tokens: 2500 });
+      const toolPlanMessages = [{ role: "system", content: "Görevi tamamlamak için gereken TÜM araç çağrılarını üret. Araç gerektiren görevi yalnızca anlatma veya ‘başlıyorum’ deme. Dosya çıktısı istenmişse write_file ile oluştur, read_file ile doğrula, share_file ile kullanıcıya ilet. Netleştirme sorusu sorma; makul varsayımla ilerle. Araç çağrıları dışında açıklama yazma." }, ...messages];
+      const planTools = activeTools();
+      send(res, { type: "agent_prompt", data: { stage: "İlk araç planı isteği", messages: toolPlanMessages.map((m) => ({ role: m.role, content: m.content })), tools: planTools, toolChoice: "required" } });
+      const prop = await llm(toolPlanMessages, { tools: planTools, toolChoice: "required", max_tokens: 2500, timeoutMs: 9e3, maxProviders: 3, onDiagnostic: (event) => send(res, event) });
       if ((!prop.toolCalls || !prop.toolCalls.length) && prop.text) {
         const ex = extractInlineToolCalls(prop.text);
         if (ex.calls.length) {
@@ -38858,7 +38867,7 @@ async function handler(req, res) {
         return res.end();
       }
       rounds = step + 1;
-      const r = await llm(messages, { tools: toolMode ? activeTools() : void 0, max_tokens: 4096, timeoutMs: LLM_TURN_MS });
+      const r = await llm(messages, { tools: toolMode ? activeTools() : void 0, max_tokens: 4096, timeoutMs: toolMode ? 12e3 : LLM_TURN_MS, maxProviders: toolMode ? 3 : void 0, onDiagnostic: (event) => send(res, event) });
       if (r.__err) lastProviderErr = r.__err;
       if (!String(r.text || "").trim() && !(r.toolCalls && r.toolCalls.length) && emptyRetries < 3) {
         emptyRetries++;
@@ -38903,7 +38912,7 @@ async function handler(req, res) {
         continue;
       }
       if (toolMode && finalText && !verified && stepTrace.length > 0 && step < MAX_STEPS - 1) {
-        const v = await llm([...messages, { role: "assistant", content: finalText }, { role: "system", content: "Yukar\u0131daki g\xF6rev TAM olarak tamamland\u0131 m\u0131? Yan\u0131t SADECE 'TAMAM' ya da 'EKSIK: <k\u0131sa a\xE7\u0131klama>' olsun. Eksikse gereken ara\xE7 \xE7a\u011Fr\u0131lar\u0131n\u0131 da \xFCret." }], { tools: TOOLS, max_tokens: 800 });
+        const v = await llm([...messages, { role: "assistant", content: finalText }, { role: "system", content: "Yukar\u0131daki g\xF6rev TAM olarak tamamland\u0131 m\u0131? Yan\u0131t SADECE 'TAMAM' ya da 'EKSIK: <k\u0131sa a\xE7\u0131klama>' olsun. Eksikse gereken ara\xE7 \xE7a\u011Fr\u0131lar\u0131n\u0131 da \xFCret." }], { tools: TOOLS, max_tokens: 800, timeoutMs: 12e3, maxProviders: 3, onDiagnostic: (event) => send(res, event) });
         if (v.toolCalls && v.toolCalls.length) {
           v.toolCalls = serialDesktopCalls(v.toolCalls);
           messages.push({ role: "assistant", content: v.text || "", tool_calls: v.toolCalls });
@@ -38948,7 +38957,7 @@ async function handler(req, res) {
     // GERÇEK YAZI GARANTİSİ: döngü boş/yarım bittiyse (adım sınırı, sağlayıcı hatası) modelden son özeti al.
     if (toolMode && !String(finalText || "").trim()) {
       try {
-        const fs2 = await llm([...messages, { role: "system", content: "Görevi şimdi bitir: ne yaptığını ve sonucu kullanıcıya Türkçe, kısa ve net özetle. Araç çağırma." }], { max_tokens: 900, timeoutMs: 25e3 });
+        const fs2 = await llm([...messages, { role: "system", content: "Görevi şimdi bitir: ne yaptığını ve sonucu kullanıcıya Türkçe, kısa ve net özetle. Araç çağırma." }], { max_tokens: 900, timeoutMs: 12e3, maxProviders: 2, onDiagnostic: (event) => send(res, event) });
         finalText = stripCode(String(fs2.text || "").trim());
       } catch (_) {
       }

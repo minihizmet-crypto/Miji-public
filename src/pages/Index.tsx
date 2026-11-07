@@ -1198,21 +1198,34 @@ export default function Index() {
     let agent = false;
     let desktop = false;
     const v = value.trim();
+    if (!v) return;
     if (isExplicitYouTubeSearch(v)) {
-      send({ customPrompt: v, youtubeSearch: true, chatOnly: true, effort: think ? "Max Effort" : "Low" });
+      await send({ customPrompt: v, youtubeSearch: true, chatOnly: true, effort: think ? "Max Effort" : "Low" });
       return;
     }
-    if (options?.mode === "auto" && !search && !v.startsWith("/")) {
-      const ctx = messages.slice(-4).map((m) => `${m.role === "user" ? "Kullanıcı" : "Asistan"}: ${String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 300)}`).filter((l) => l.length > 14).join("\n");
-      const intent = await detectIntent(v, ctx);
-      think = intent.think;
-      search = intent.search;
-      agent = intent.agent;
-      desktop = intent.desktop;
+    const classifyAutomatically = options?.mode === "auto" && !search && !v.startsWith("/");
+    if (classifyAutomatically) {
+      setBusy(true);
+      try {
+        const ctx = messages.slice(-4).map((m) => `${m.role === "user" ? "Kullanıcı" : "Asistan"}: ${String(m.chat || agentFinalText(m.autoEvents || [])).slice(0, 300)}`).filter((l) => l.length > 14).join("\n");
+        try {
+          const intent = await detectIntent(v, ctx);
+          think = intent.think;
+          search = intent.search;
+          agent = intent.agent;
+          desktop = intent.desktop;
+        } catch {
+          // Sınıflandırma servisi yanıt vermezse kullanıcıyı bekletme; sohbet olarak devam et.
+        }
+        await send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent, ...(agent ? { intent: { tools: true, desktop } } : {}) });
+      } finally {
+        setBusy(false);
+      }
+      return;
     } else if (v.startsWith("/")) {
       agent = true;
     }
-    send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent, ...(agent ? { intent: { tools: true, desktop } } : {}) });
+    await send({ customPrompt: search ? `/webarama ${value}` : value, effort: think ? "Max Effort" : "Low", chatOnly: !agent, ...(agent ? { intent: { tools: true, desktop } } : {}) });
   }
 
   async function send(opts?: { fix?: boolean; forceImage?: boolean; effort?: string; customPrompt?: string; model?: string; agentMode?: boolean; presentation?: PresentationConfig; chatOnly?: boolean; youtubeSearch?: boolean; intent?: { tools: boolean; desktop: boolean } }) {
