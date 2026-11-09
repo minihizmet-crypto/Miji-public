@@ -17,10 +17,10 @@ function assert(name, cond, extra = "") {
   else { fail++; console.log(`  ❌ ${name} ${extra}`); }
 }
 
-function mkReq(ip, { method = "POST", headers = {}, body = {}, rawBody = "" } = {}) {
+function mkReq(ip, { method = "POST", url = "/chatrequest", headers = {}, body = {}, rawBody = "" } = {}) {
   const h = { ...headers, "x-forwarded-for": ip };
   if (rawBody && body.anything === undefined) body = { __raw: true };
-  return { method, url: "/chatrequest", headers: h, body, rawBody };
+  return { method, url, headers: h, body, rawBody };
 }
 const OWNER = "192.0.2.10"; // RFC 5737 TEST-NET-1
 const GUEST = "198.51.100.20"; // RFC 5737 TEST-NET-2
@@ -59,9 +59,9 @@ assert("oversized body → 413", g6.allow === false && g6.code === 413);
 
 console.log("5) Attack pattern → 403, repeated → ban");
 const ATT = "foo'); DROP TABLE sites; --";
-const a1 = await sec.gate(mkReq(ATTACKER, { headers: { "x-admin": PW }, body: { model: "fast", prompt: ATT } }));
+const a1 = await sec.gate(mkReq(ATTACKER, { url: "/api/execute", headers: { "x-admin": PW }, body: { model: "fast", prompt: ATT } }));
 assert("SQLi → 403", !a1.allow && a1.code === 403);
-for (let i = 0; i < 6; i++) await sec.gate(mkReq(ATTACKER, { headers: { "x-admin": PW }, body: { prompt: ATT } }));
+for (let i = 0; i < 6; i++) await sec.gate(mkReq(ATTACKER, { url: "/api/execute", headers: { "x-admin": PW }, body: { prompt: ATT } }));
 const banned = await store.isBanned(ATTACKER);
 assert("repeated attacks → auto-banned", !!banned);
 const a2 = await sec.gate(mkReq(ATTACKER, { headers: { "x-admin": PW }, body: { model: "fast" } }));
