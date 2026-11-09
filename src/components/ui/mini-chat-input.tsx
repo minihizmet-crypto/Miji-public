@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, Square, X, ChevronDown, Check, Sparkles, Zap, Brain } from 'lucide-react'
+import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, Square, X, ChevronDown, Check, Sparkles, Zap, Brain, Github, ExternalLink } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
@@ -414,6 +414,17 @@ const AIChatInput = ({
           <div className="mt-3 text-[11px] font-medium text-[#d6d6dc] sm:text-[12px]">
             Bu bir veda değil, yeni bir başlangıç. <span className="text-[#8f9099]">— Ahmet Avcı</span>
           </div>
+          <a
+            href="https://github.com/minihizmet-crypto/Miji/tree/ui/gemini-dark-20261015"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Mini AI GitHub kaynak kodunu aç"
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#17181d] px-3.5 py-2 text-[12px] font-medium text-[#e2e2e8] transition hover:bg-[#2b2c33] hover:text-white"
+          >
+            <Github size={15} strokeWidth={1.9} />
+            GitHub'da projeyi incele
+            <ExternalLink size={13} strokeWidth={1.9} />
+          </a>
           <button
             type="button"
             aria-label="Duyuruyu kapat"
