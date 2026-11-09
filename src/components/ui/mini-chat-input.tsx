@@ -41,13 +41,6 @@ const AIChatInput = ({
   const [deepSearchActive, setDeepSearchActive] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [isDragging, setIsDragging] = useState(false)
-  const [announcementVisible, setAnnouncementVisible] = useState(() => {
-    try {
-      return localStorage.getItem('mini_musician_announcement_v3_dismissed') !== '1'
-    } catch {
-      return true
-    }
-  })
   const wrapperRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -140,46 +133,7 @@ const AIChatInput = ({
   }
 
   return (
-    <div className="w-full flex flex-col items-center gap-3 text-foreground">
-      {announcementVisible && (
-        <motion.aside
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          className={`relative w-full ${variant === "bottom" ? "max-w-[calc(100%-1rem)] sm:max-w-3xl" : "max-w-3xl"} overflow-hidden rounded-[28px] bg-[#202127] px-[22px] pb-[19px] pt-[21px] text-left text-white shadow-[0_8px_28px_rgba(0,0,0,0.24)] sm:px-7 sm:pb-6 sm:pt-6`}
-          aria-label="Kurucudan önemli duyuru"
-        >
-          <div className="flex items-start justify-between gap-4 pr-9">
-            <div className="min-w-0">
-              <h3 className="text-[16px] font-semibold leading-[1.3] tracking-[-0.02em] text-[#f1f1f3] sm:text-[17px]">
-                Yeni bir yolculuk: Müziğe odaklanıyorum
-              </h3>
-              <p className="mt-[9px] max-w-[620px] text-[13px] font-normal leading-[1.42] tracking-[-0.01em] text-[#b5b5bd] sm:text-[14px]">
-                Üretmeyi ve projelerimi bırakmıyorum; ancak bundan sonraki ana hedefim müzisyenlik. Yazılımda yapay zekâlarla fikirlerimi hayata geçiriyorum. Asıl eserimi müzikte ortaya koymak istiyorum.
-              </p>
-              <p className="mt-[9px] max-w-[620px] text-[13px] leading-[1.42] text-[#b5b5bd] sm:text-[14px]">
-                <span className="font-semibold text-[#ededf0]">Mini devam ediyor.</span> Kaynak kodlarını gizli bilgilerden arındırıp açık kaynak olarak paylaşacağım.
-              </p>
-              <div className="mt-[13px] inline-flex items-center gap-2 text-[12px] font-medium text-[#e0e0e5]">
-                <span>Bu bir veda değil, yeni bir başlangıç.</span>
-                <span className="text-[#898993]">— Ahmet Avcı</span>
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Duyuruyu kapat"
-            title="Kapat"
-            onClick={() => {
-              setAnnouncementVisible(false)
-              try { localStorage.setItem("mini_musician_announcement_v3_dismissed", "1") } catch {}
-            }}
-            className="absolute right-[15px] top-[15px] z-10 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#17181d] text-[#b9bac2] transition-colors hover:bg-[#2b2c33] hover:text-white"
-          >
-            <X size={21} strokeWidth={1.8} />
-          </button>
-        </motion.aside>
-      )}
+    <div className="w-full flex justify-center text-foreground">
       <motion.div
         ref={wrapperRef}
         className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border ${
