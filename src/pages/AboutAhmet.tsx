@@ -119,6 +119,16 @@ export default function AboutAhmet() {
                   <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#a45b43]">{project.tag}</p>
                   <h3 className="mt-1 text-[22px] tracking-tight" style={serif}>{project.title}</h3>
                   <p className="mt-3 text-[13px] leading-6 text-[#6b6a64]">{project.text}</p>
+                  {project.title === "Mini AI" && (
+                    <a
+                      href="https://github.com/minihizmet-crypto/Miji/tree/ui/gemini-dark-20261015"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#dedbd1] bg-[#f7f5ef] px-3.5 py-2 text-[12px] font-medium text-[#34332f] transition hover:border-[#c9a99b] hover:bg-[#f1e9e2]"
+                    >
+                      GitHub'da projeyi incele <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                 </article>
               );
             })}
