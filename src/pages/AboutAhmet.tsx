@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Code2, Cpu, Github, Layers3, Music2, Quote, Sparkles, Terminal, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Code2, Cpu, Layers3, Music2, Quote, Sparkles, Terminal, Trophy } from "lucide-react";
 
 const serif = { fontFamily: "'Noto Serif', Georgia, serif" } as const;
 
@@ -119,16 +119,6 @@ export default function AboutAhmet() {
                   <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#a45b43]">{project.tag}</p>
                   <h3 className="mt-1 text-[22px] tracking-tight" style={serif}>{project.title}</h3>
                   <p className="mt-3 text-[13px] leading-6 text-[#6b6a64]">{project.text}</p>
-                  {project.title === "Mini AI" && (
-                    <a
-                      href="https://github.com/minihizmet-crypto/Miji/tree/ui/gemini-dark-20261015"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-4 inline-flex items-center gap-2 text-[12px] font-medium text-[#a95035] transition hover:text-[#7f3926]"
-                    >
-                      <Github className="h-4 w-4" /> GitHub'da projeyi incele <ArrowUpRight className="h-3.5 w-3.5" />
-                    </a>
-                  )}
                 </article>
               );
             })}
