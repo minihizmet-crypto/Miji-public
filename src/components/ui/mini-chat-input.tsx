@@ -48,6 +48,13 @@ const AIChatInput = ({
   const [deepSearchActive, setDeepSearchActive] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [isDragging, setIsDragging] = useState(false)
+  const [announcementVisible, setAnnouncementVisible] = useState(() => {
+    try {
+      return localStorage.getItem('mini_gemini_dark_founder_notice_dismissed') !== '1'
+    } catch {
+      return true
+    }
+  })
   const wrapperRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -386,7 +393,41 @@ const AIChatInput = ({
     ) : null
 
   return (
-    <div className="flex w-full justify-center text-foreground">
+    <div className="flex w-full flex-col items-center justify-center gap-3 text-foreground">
+      {announcementVisible && (
+        <motion.aside
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          className={`relative w-full ${isBottom ? 'max-w-[calc(100%-1rem)] sm:max-w-[760px]' : 'max-w-3xl'} rounded-[25px] bg-[#202127] px-5 py-[18px] pr-[66px] text-left text-white shadow-[0_8px_28px_rgba(0,0,0,0.24)] sm:px-6 sm:py-5 sm:pr-[76px]`}
+          aria-label="Kurucudan önemli duyuru"
+        >
+          <h3 className="text-[15px] font-semibold leading-[1.35] tracking-[-0.015em] text-[#f1f1f3] sm:text-[16px]">
+            Önemli bir duyuru: Yeni yolum, yeni odağım
+          </h3>
+          <p className="mt-2 text-[13px] leading-[1.48] text-[#b7b7c0] sm:text-[14px]">
+            Bugün bir karar verdim: Üretmeyi ve projelerimi bırakmıyorum; ancak artık ana hedefim müzisyenlik. Yazılım projelerinde yapay zekâlarla çalışıp fikirlerimi hayata geçiriyorum. Asıl eserimi müzikte ortaya koymak istiyorum.
+          </p>
+          <p className="mt-2 text-[13px] leading-[1.48] text-[#b7b7c0] sm:text-[14px]">
+            <span className="font-semibold text-[#ededf0]">Mini açık kaynak olacak.</span> Kodlarını gizli anahtarlar ve özel bilgilerden arındırdıktan sonra herkesle paylaşacağım.
+          </p>
+          <div className="mt-3 text-[11px] font-medium text-[#d6d6dc] sm:text-[12px]">
+            Bu bir veda değil, yeni bir başlangıç. <span className="text-[#8f9099]">— Ahmet Avcı</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Duyuruyu kapat"
+            title="Kapat"
+            onClick={() => {
+              setAnnouncementVisible(false)
+              try { localStorage.setItem('mini_gemini_dark_founder_notice_dismissed', '1') } catch {}
+            }}
+            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#17181d] text-[#bfc0c8] transition-colors hover:bg-[#2b2c33] hover:text-white sm:right-4 sm:top-4 sm:h-11 sm:w-11"
+          >
+            <X size={21} strokeWidth={1.8} />
+          </button>
+        </motion.aside>
+      )}
       <motion.div
         ref={wrapperRef}
         className={`mini-composer w-full ${isBottom ? 'max-w-[calc(100%-1rem)] sm:max-w-[760px]' : 'max-w-3xl'} border bg-white dark:bg-[#1e1f20] focus-within:border-stone-300 dark:focus-within:border-[#5f6368] focus-within:shadow-[0_4px_24px_rgba(0,0,0,0.10)] dark:focus-within:shadow-[0_4px_28px_rgba(0,0,0,0.35)] ${
