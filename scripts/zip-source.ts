@@ -190,6 +190,7 @@ async function addDir(zip: JSZip, absDir: string, relDir: string) {
   try { entries = await fs.readdir(absDir); } catch { return; }
   for (const name of entries) {
     if (EXCLUDE.has(name)) continue;
+    if (isSensitiveFileName(name)) continue;
     if (OUTPUT_ZIPS.has(name)) continue;
     const abs = path.join(absDir, name);
     const rel = path.posix.join(relDir, name);
