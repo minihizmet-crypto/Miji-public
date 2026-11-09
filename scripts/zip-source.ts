@@ -15,10 +15,10 @@ const EXCLUDE = new Set(["node_modules", "dist", ".git", ".lovable", ".cache", "
 
 // Never place credentials, local environment files, or private key material in downloadable source archives.
 function isSensitiveFileName(name: string): boolean {
-  return /^\\.env(?:\\.|$)/i.test(name)
-    || /^(?:credentials|service-account)(?:\\.[^.]+)*\\.json$/i.test(name)
-    || /\\.(?:pem|key|p12|pfx|jks|keystore|sqlite|db)$/i.test(name)
-    || /^(?:id_rsa|id_ed25519)(?:\\..*)?$/i.test(name);
+  return /^\.env(?:\.|$)/i.test(name)
+    || /^(?:credentials|service-account)(?:\.[^.]+)*\.json$/i.test(name)
+    || /\.(?:pem|key|p12|pfx|jks|keystore|sqlite|db)$/i.test(name)
+    || /^(?:id_rsa|id_ed25519)(?:\..*)?$/i.test(name);
 }
 const OUTPUT_ZIPS = new Set(["mini-source.zip", "mini-web-apk.zip", "mini-native-apk.zip"]);
 
