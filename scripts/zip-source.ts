@@ -9,9 +9,17 @@ const INCLUDE_FILES = [
   "tailwind.config.ts", "postcss.config.js", "tsconfig.json",
   "tsconfig.app.json", "tsconfig.node.json", "components.json",
   "eslint.config.js", "README.md", "vitest.config.ts",
-  ".env", ".env.local", ".env.example", ".gitignore",
+  ".env.example", ".gitignore",
 ];
-const EXCLUDE = new Set(["node_modules", "dist", ".git", ".lovable", ".cache"]);
+const EXCLUDE = new Set(["node_modules", "dist", ".git", ".lovable", ".cache", ".vercel"]);
+
+// Never place credentials, local environment files, or private key material in downloadable source archives.
+function isSensitiveFileName(name: string): boolean {
+  return /^\\.env(?:\\.|$)/i.test(name)
+    || /^(?:credentials|service-account)(?:\\.[^.]+)*\\.json$/i.test(name)
+    || /\\.(?:pem|key|p12|pfx|jks|keystore|sqlite|db)$/i.test(name)
+    || /^(?:id_rsa|id_ed25519)(?:\\..*)?$/i.test(name);
+}
 const OUTPUT_ZIPS = new Set(["mini-source.zip", "mini-web-apk.zip", "mini-native-apk.zip"]);
 
 const APP_ID = "app.lovable.f43b86e5ccf34666bec224f17bb41697";
