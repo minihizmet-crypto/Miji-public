@@ -43,7 +43,7 @@ const AIChatInput = ({
   const [isDragging, setIsDragging] = useState(false)
   const [announcementVisible, setAnnouncementVisible] = useState(() => {
     try {
-      return localStorage.getItem('mini_musician_announcement_v2_dismissed') !== '1'
+      return localStorage.getItem('mini_musician_announcement_v3_dismissed') !== '1'
     } catch {
       return true
     }
@@ -146,24 +146,23 @@ const AIChatInput = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
-          className={`relative w-full ${variant === "bottom" ? "max-w-[calc(100%-1rem)] sm:max-w-3xl" : "max-w-3xl"} overflow-hidden rounded-[25px] border border-white/[0.09] bg-[#191a20] px-4 py-4 text-white shadow-[0_12px_36px_rgba(0,0,0,0.28)] sm:px-5 sm:py-[18px]`}
+          className={`relative w-full ${variant === "bottom" ? "max-w-[calc(100%-1rem)] sm:max-w-3xl" : "max-w-3xl"} overflow-hidden rounded-[28px] bg-[#202127] px-[22px] pb-[19px] pt-[21px] text-left text-white shadow-[0_8px_28px_rgba(0,0,0,0.24)] sm:px-7 sm:pb-6 sm:pt-6`}
           aria-label="Kurucudan önemli duyuru"
         >
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.055] via-transparent to-indigo-500/[0.09]" />
-          <div className="relative flex items-start gap-3 pr-7">
-            <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-semibold tracking-[-0.01em] text-[#f4f4f5] sm:text-[15px]">
-                Kurucudan önemli bir açıklama
-              </div>
-              <p className="mt-1.5 max-w-[620px] text-[12px] leading-[1.55] text-[#a7a7b0] sm:text-[13px]">
-                Yeni dönemde ana odağım müzik ve müzisyenlik. Üretmeye ve projelerime devam edeceğim; ancak bundan sonra önceliğim kendi müziğimi üretmek olacak. Yazılım tarafında yapay zekâlarla çalışarak fikirlerimi hayata geçiriyorum; asıl eserimi ise müzikte görüyorum.
+          <div className="flex items-start justify-between gap-4 pr-9">
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-semibold leading-[1.3] tracking-[-0.02em] text-[#f1f1f3] sm:text-[17px]">
+                Yeni bir yolculuk: Müziğe odaklanıyorum
+              </h3>
+              <p className="mt-[9px] max-w-[620px] text-[13px] font-normal leading-[1.42] tracking-[-0.01em] text-[#b5b5bd] sm:text-[14px]">
+                Üretmeyi ve projelerimi bırakmıyorum; ancak bundan sonraki ana hedefim müzisyenlik. Yazılımda yapay zekâlarla fikirlerimi hayata geçiriyorum. Asıl eserimi müzikte ortaya koymak istiyorum.
               </p>
-              <p className="mt-2 max-w-[620px] text-[12px] leading-[1.55] text-[#a7a7b0] sm:text-[13px]">
-                <span className="font-semibold text-[#ededf0]">Mini yoluna devam ediyor.</span> Kaynak kodlarını gizli anahtar ve özel bilgilerden arındırıp herkesin inceleyebileceği ve geliştirebileceği şekilde açık kaynak olarak paylaşacağım.
+              <p className="mt-[9px] max-w-[620px] text-[13px] leading-[1.42] text-[#b5b5bd] sm:text-[14px]">
+                <span className="font-semibold text-[#ededf0]">Mini devam ediyor.</span> Kaynak kodlarını gizli bilgilerden arındırıp açık kaynak olarak paylaşacağım.
               </p>
-              <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-[#d6d6dc] sm:text-xs">
-                <span>Bu bir son değil, yeni bir başlangıç.</span>
-                <span className="text-[#777985]">— Ahmet Avcı</span>
+              <div className="mt-[13px] inline-flex items-center gap-2 text-[12px] font-medium text-[#e0e0e5]">
+                <span>Bu bir veda değil, yeni bir başlangıç.</span>
+                <span className="text-[#898993]">— Ahmet Avcı</span>
               </div>
             </div>
           </div>
@@ -173,11 +172,11 @@ const AIChatInput = ({
             title="Kapat"
             onClick={() => {
               setAnnouncementVisible(false)
-              try { localStorage.setItem("mini_musician_announcement_v2_dismissed", "1") } catch {}
+              try { localStorage.setItem("mini_musician_announcement_v3_dismissed", "1") } catch {}
             }}
-            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#85858f] transition-colors hover:bg-white/[0.08] hover:text-white sm:right-3.5 sm:top-3.5"
+            className="absolute right-[15px] top-[15px] z-10 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#17181d] text-[#b9bac2] transition-colors hover:bg-[#2b2c33] hover:text-white"
           >
-            <X size={19} strokeWidth={1.8} />
+            <X size={21} strokeWidth={1.8} />
           </button>
         </motion.aside>
       )}
