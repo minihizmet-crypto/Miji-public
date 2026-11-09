@@ -43,7 +43,7 @@ const AIChatInput = ({
   const [isDragging, setIsDragging] = useState(false)
   const [announcementVisible, setAnnouncementVisible] = useState(() => {
     try {
-      return localStorage.getItem('mini_musician_announcement_dismissed') !== '1'
+      return localStorage.getItem('mini_musician_announcement_v2_dismissed') !== '1'
     } catch {
       return true
     }
@@ -140,7 +140,47 @@ const AIChatInput = ({
   }
 
   return (
-    <div className="w-full flex justify-center text-foreground">
+    <div className="w-full flex flex-col items-center gap-3 text-foreground">
+      {announcementVisible && (
+        <motion.aside
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          className={`relative w-full ${variant === "bottom" ? "max-w-[calc(100%-1rem)] sm:max-w-3xl" : "max-w-3xl"} overflow-hidden rounded-[25px] border border-white/[0.09] bg-[#191a20] px-4 py-4 text-white shadow-[0_12px_36px_rgba(0,0,0,0.28)] sm:px-5 sm:py-[18px]`}
+          aria-label="Kurucudan önemli duyuru"
+        >
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.055] via-transparent to-indigo-500/[0.09]" />
+          <div className="relative flex items-start gap-3 pr-7">
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-semibold tracking-[-0.01em] text-[#f4f4f5] sm:text-[15px]">
+                Kurucudan önemli bir açıklama
+              </div>
+              <p className="mt-1.5 max-w-[620px] text-[12px] leading-[1.55] text-[#a7a7b0] sm:text-[13px]">
+                Yeni dönemde ana odağım müzik ve müzisyenlik. Üretmeye ve projelerime devam edeceğim; ancak bundan sonra önceliğim kendi müziğimi üretmek olacak. Yazılım tarafında yapay zekâlarla çalışarak fikirlerimi hayata geçiriyorum; asıl eserimi ise müzikte görüyorum.
+              </p>
+              <p className="mt-2 max-w-[620px] text-[12px] leading-[1.55] text-[#a7a7b0] sm:text-[13px]">
+                <span className="font-semibold text-[#ededf0]">Mini yoluna devam ediyor.</span> Kaynak kodlarını gizli anahtar ve özel bilgilerden arındırıp herkesin inceleyebileceği ve geliştirebileceği şekilde açık kaynak olarak paylaşacağım.
+              </p>
+              <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-[#d6d6dc] sm:text-xs">
+                <span>Bu bir son değil, yeni bir başlangıç.</span>
+                <span className="text-[#777985]">— Ahmet Avcı</span>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Duyuruyu kapat"
+            title="Kapat"
+            onClick={() => {
+              setAnnouncementVisible(false)
+              try { localStorage.setItem("mini_musician_announcement_v2_dismissed", "1") } catch {}
+            }}
+            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-[#85858f] transition-colors hover:bg-white/[0.08] hover:text-white sm:right-3.5 sm:top-3.5"
+          >
+            <X size={19} strokeWidth={1.8} />
+          </button>
+        </motion.aside>
+      )}
       <motion.div
         ref={wrapperRef}
         className={`w-full ${variant === 'bottom' ? 'max-w-[calc(100%-1rem)] sm:max-w-3xl' : 'max-w-3xl'} bg-white dark:bg-stone-900 border ${
@@ -191,55 +231,6 @@ const AIChatInput = ({
                 </div>
               ))}
             </div>
-          )}
-          {announcementVisible && (
-            <motion.aside
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="mx-3 mt-3 mb-1 rounded-[24px] border border-white/10 bg-gradient-to-br from-[#24232d] via-[#1b1a23] to-[#111116] px-4 py-3.5 text-white shadow-lg"
-              aria-label="Kurucu duyurusu"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-sky-300/20 bg-sky-400/10 px-2.5 py-1 text-[9px] font-bold tracking-[0.16em] text-sky-200">
-                      ÖNEMLİ DUYURU
-                    </span>
-                    <span className="text-[10px] font-medium text-stone-500">MİNİ AI · KURUCU AÇIKLAMASI</span>
-                  </div>
-                  <h3 className="text-[15px] font-semibold tracking-tight text-white">
-                    Bir kararımı sizinle paylaşmak istiyorum.
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Duyuruyu kapat"
-                  title="Kapat"
-                  onClick={() => {
-                    setAnnouncementVisible(false)
-                    try {
-                      localStorage.setItem('mini_musician_announcement_dismissed', '1')
-                    } catch {}
-                  }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/5 text-stone-400 transition hover:bg-white/10 hover:text-white"
-                >
-                  <X size={17} />
-                </button>
-              </div>
-              <div className="mt-2.5 space-y-2 text-[12px] leading-[1.65] text-stone-300">
-                <p>
-                  Üretmeyi ve projelerimi geliştirmeyi bırakmıyorum; ancak bundan sonraki ana hedefim müzik ve müzisyenlik olacak. Zamanla asıl ifade alanımın müzik olduğunu anladım. Yazılım projelerinde yapay zekâlarla çalışıyor, fikirleri yönlendirip hayata geçiriyorum. Kendimi profesyonel bir yazılımcı olarak tanımlamak yerine, en güçlü eserlerimi müzikte ortaya koyduğumu kabul ediyorum.
-                </p>
-                <p>
-                  <strong className="font-semibold text-white">Mini kapanmıyor.</strong> Kaynak kodlarını, gizli anahtarlar ve özel bilgiler güvenli biçimde ayıklandıktan sonra herkesin inceleyip geliştirebilmesi için açık kaynak olarak paylaşacağım.
-                </p>
-              </div>
-              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5">
-                <span className="text-[10px] font-medium text-stone-500">Bu bir veda değil, yeni bir başlangıç.</span>
-                <span className="text-[10px] font-semibold text-stone-300">Ahmet Avcı</span>
-              </div>
-            </motion.aside>
           )}
           {/* Input Row */}
           <div className="flex items-center gap-2 p-3 rounded-full bg-transparent w-full">
