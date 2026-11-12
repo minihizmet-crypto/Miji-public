@@ -21,7 +21,7 @@ export default function Landing() {
           </div>
         </header>
 
-        <section className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-5 pb-3 text-center sm:px-8">
+        <section className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overflow-x-hidden px-5 pb-3 text-center sm:px-8">
           <div className="w-full max-w-2xl">
             <p className="text-sm text-muted-foreground sm:text-base">
               Yapay zekamız gelişmeye devam ediyor.
@@ -32,8 +32,8 @@ export default function Landing() {
             </h1>
 
             <p className="mx-auto mt-3 max-w-lg text-xs leading-5 text-muted-foreground sm:text-sm">
-              Daha sade, daha güçlü ve Mini'nin yeni deneyimine uygun bir arayüz
-              üzerinde çalışıyoruz. Mobil ve masaüstü uygulamalarımız da geliyor.
+              Daha sade ve güçlü yeni Mini arayüzü üzerinde çalışıyoruz. Mini PC ile
+              E2B bulut masaüstünüzü şimdi başlatıp kontrol edebilirsiniz.
             </p>
 <div className="mx-auto mt-5 w-full max-w-[260px] sm:max-w-[285px]">
               <div className="mb-2 text-xs text-muted-foreground">
@@ -65,9 +65,16 @@ export default function Landing() {
               </span>
             </div>
 
-            <p className="mt-3 text-[10px] text-muted-foreground/70">
-              Yeni Mini deneyimi üzerinde çalışmaya devam ediyoruz.
-            </p>
+            <a
+              href="https://mini-pc-control.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-[10px] font-medium text-foreground transition hover:border-primary/40 hover:bg-primary/5 sm:text-xs"
+            >
+              <Monitor className="h-3.5 w-3.5 text-primary" />
+              <span className="text-primary">Mini PC yayında</span>
+              <span className="text-muted-foreground">· Bulut masaüstünü aç ↗</span>
+            </a>
           </div>
         </section>
 
