@@ -343,7 +343,7 @@ export default function Index() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [credits, setCredits] = useState(getCredits());
   const [muted, setMuted] = useState(() => localStorage.getItem("mini_ai_muted") === "1");
-  const [theme, setTheme] = useState<"light" | "dark">(() => (localStorage.getItem("mini_theme") as any) || "light");
+  const [theme, setTheme] = useState<"light" | "dark">(() => (localStorage.getItem("mini_theme") as any) || "dark");
   const [editing, setEditing] = useState(false);
   const [editedCode, setEditedCode] = useState("");
   const [promoOpen, setPromoOpen] = useState(false);

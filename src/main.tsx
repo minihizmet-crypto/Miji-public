@@ -5,6 +5,7 @@ import { initializeSecurityGuard } from "./lib/securityGuard";
 import { initNotifications } from "./lib/Notifications";
 
 initializeSecurityGuard();
+document.body.classList.add("dark");
 
 // Uygulama açılışında bildirim sistemini başlat (izin ister + deneme bildirimi gönderir)
 if (typeof window !== "undefined" && "Notification" in window) {
