@@ -20,3 +20,5 @@ if ("serviceWorker" in navigator) {
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// Build trigger - 1795007103
