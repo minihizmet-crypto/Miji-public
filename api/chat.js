@@ -220,6 +220,7 @@ function removeUnsolicitedIdentity(text) {
 }
 
 function normalizeModelIdentity(text, requestedModel) {
+  if (!text || !text.trim()) return text;
   const cleaned = removeUnsolicitedIdentity(text);
   return requestedModel === "joy"
     ? cleaned.replace(/(?:ben\s+)?joy\s*5\s*değilim/gi, "Ben Joy 5'im")
