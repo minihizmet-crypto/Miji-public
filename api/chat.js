@@ -214,13 +214,11 @@ function removeUnsolicitedIdentity(text) {
     .replace(/\s*Ahmet Avcı tarafından (?:geliştirildim|yapıldım)\.?\s*/gi, " ")
     .replace(/\s*Ahmet Avcı yaptı beni\.?\s*/gi, " ")
     .replace(/\s*Ahmet Avcı tarafından geliştirilen (?:MİNİ|Mini AI|Mini)(?: olarak)?\s*/gi, " ")
-    .replace(/\s*Ahmet Avcı tarafından geliştirilen\s*/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\s*Ahmet Avcı tarafından geliştirilen\s*/gi, " ");
 }
 
 function normalizeModelIdentity(text, requestedModel) {
-  if (!text || !text.trim()) return text;
+  if (!text) return text;
   const cleaned = removeUnsolicitedIdentity(text);
   return requestedModel === "joy"
     ? cleaned.replace(/(?:ben\s+)?joy\s*5\s*değilim/gi, "Ben Joy 5'im")
