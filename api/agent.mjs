@@ -38590,11 +38590,21 @@ async function mapTool(name, args, res) {
       params.viewbox = [center.lon - d, center.lat + d, center.lon + d, center.lat - d].join(",");
       params.bounded = "1";
     }
-    const r = await nominatim("search?" + new URLSearchParams(params));
+    let r = await nominatim("search?" + new URLSearchParams(params));
+    if (!r.length && center) {
+      const wider = { q: query, format: "jsonv2", limit: String(limit) };
+      const dw = 0.15;
+      wider.viewbox = [center.lon - dw, center.lat + dw, center.lon + dw, center.lat - dw].join(",");
+      wider.bounded = "1";
+      r = await nominatim("search?" + new URLSearchParams(wider));
+    }
+    if (!r.length && center) {
+      r = await nominatim("search?" + new URLSearchParams({ q: query + " " + (center.label || ""), format: "jsonv2", limit: String(limit) }));
+    }
     if (!r.length) {
       if (center && filters.length) return overpassFailed
         ? "Yakındaki işletme arama hizmeti şu anda yanıt vermiyor. Bu, çevrende işletme olmadığı anlamına gelmez; biraz sonra tekrar deneyebilirsin."
-        : "OpenStreetMap'te 10 km çevresinde bu kategoride kayıt görünmüyor. Harita verileri eksik olabilir; bu, gerçek dünyada işletme olmadığı anlamına gelmez.";
+        : "OpenStreetMap'te çevresinde bu kategoride kayıt görünmüyor. Harita verileri eksik olabilir; bu, gerçek dünyada işletme olmadığı anlamına gelmez.";
       return "OpenStreetMap'te bu aramayla eşleşen bir yer kaydı bulunamadı. Daha belirgin bir yer adı veya kategori deneyebilirsin.";
     }
     const markers = r.map((x) => ({ lat: +x.lat, lon: +x.lon, label: String(x.name || x.display_name).split(",")[0].slice(0, 40) }));
