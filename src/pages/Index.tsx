@@ -1818,7 +1818,7 @@ export default function Index() {
       // yedekleri sayesinde stream desteklemeyen sağlayıcıda yanıt boş kalmaz.
       const useStream = true;
       try {
-        const sysContent = isCoreMiniModel ? `${systemPrompt}\n\n${effortDirective}${buildMemoryPrompt(user)}`.trim() : "";
+        const sysContent = (isCoreMiniModel && !bedrockModel) ? `${systemPrompt}\n\n${effortDirective}${buildMemoryPrompt(user)}`.trim() : "";
         const chatMsgs: AIMessage[] = [
           ...(sysContent ? [{ role: "system" as const, content: sysContent }] : []),
           ...aiHistory.map((h: any) => ({ role: h.role as "user" | "assistant", content: typeof h.content === "string" ? h.content : JSON.stringify(h.content) })),
@@ -1847,7 +1847,7 @@ export default function Index() {
                   }, 22);
                 }
               };
-            const bedrockThinking = bedrockModel && selectedEffort === "Max Effort" ? "medium" : undefined;
+            const bedrockThinking = bedrockModel && selectedEffort === "Max Effort" ? "high" : bedrockModel && selectedEffort === "Medium" ? "medium" : undefined;
             const streamed = bedrockModel
               ? await executeBedrockChatStream(chatMsgs, bedrockModel, streamDelta, bedrockThinking)
               : await executeMultiProviderChatStream(chatMsgs, activeModel, streamDelta, selectedEffort, getMemoryForPrompt(user));

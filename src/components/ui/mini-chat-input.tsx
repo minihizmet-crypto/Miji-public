@@ -14,7 +14,7 @@ const PLACEHOLDERS = [
 ]
 
 const BEDROCK_MODELS: { key: string; name: string; provider: string; badge?: string; thinking?: boolean }[] = [
-  { key: '', name: 'Mini (Varsayılan)', provider: 'Mini', badge: 'Hızlı' },
+  { key: '', name: 'Mini', provider: 'Mini', badge: 'Hızlı' },
   { key: 'claude-sonnet-4.6', name: 'Claude Sonnet 4.6', provider: 'Anthropic', badge: 'Popüler', thinking: true },
   { key: 'claude-opus-4.6', name: 'Claude Opus 4.6', provider: 'Anthropic', badge: 'Güçlü', thinking: true },
   { key: 'deepseek-v3.2', name: 'DeepSeek V3.2', provider: 'DeepSeek', thinking: true },
@@ -142,7 +142,7 @@ const AIChatInput = ({
     setModeMenuOpen(false)
   }
 
-  const modeLabel = mode === 'think' ? 'Mini Düşünen' : mode === 'fast' ? 'Mini Hızlı' : 'Mini Otomatik'
+  const modeLabel = mode === 'think' ? 'Düşünen' : mode === 'fast' ? 'Hızlı' : 'Otomatik'
 
   const handleActivate = () => setIsActive(true)
 
@@ -210,7 +210,7 @@ const AIChatInput = ({
   const hasText = inputValue.trim().length > 0
 
   const modePill = (
-    <div className="relative max-sm:mr-auto" ref={modeRef}>
+    <div className="relative shrink-0" ref={modeRef}>
       <button
         type="button"
         onClick={e => {
@@ -343,7 +343,7 @@ const AIChatInput = ({
   }, {})
 
   const modelPill = (
-    <div className="relative" ref={modelRef}>
+    <div className="relative shrink-0" ref={modelRef}>
       <button
         type="button"
         onClick={e => {
