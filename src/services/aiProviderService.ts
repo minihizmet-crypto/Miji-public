@@ -140,6 +140,77 @@ export async function executeMultiProviderChatStream(
   }
 }
 
+export async function executeBedrockChatStream(
+  messages: AIMessage[],
+  modelKey: string,
+  onDelta: (delta: string) => void,
+  thinking?: string,
+  onReasoning?: (text: string) => void
+): Promise<AIResponseResult & { reasoning?: string }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 120000);
+  try {
+    const response = await fetch("/api/bedrock-chat", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        ...(localStorage.getItem("mini_ai_uid") ? { "x-user-id": localStorage.getItem("mini_ai_uid")! } : {}),
+        ...securityHeaders(),
+      },
+      body: JSON.stringify({ model: modelKey, messages, max_tokens: 8192, ...(thinking ? { thinking } : {}) }),
+      signal: controller.signal,
+    });
+    if (!response.ok || !response.body) {
+      const raw = await response.text().catch(() => "");
+      throw new Error(raw || `Bedrock HTTP ${response.status}`);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let reasoning = "";
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, nl).trim();
+        buffer = buffer.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload) continue;
+        try {
+          const json = JSON.parse(payload);
+          if (typeof json.reasoning === "string" && json.reasoning) {
+            reasoning += json.reasoning;
+            onReasoning?.(json.reasoning);
+          }
+          if (typeof json.text === "string" && json.text) {
+            text += json.text;
+            onDelta(json.text);
+          }
+          if (json.done) {
+            return { text, reasoning: reasoning || undefined, provider: json.provider || "bedrock" as any, model: json.model || modelKey, keyIndex: 1, usage: json.usage };
+          }
+        } catch (_) {}
+      }
+    }
+    try {
+      buffer += decoder.decode();
+      const tail = buffer.trim();
+      if (tail.startsWith("data:")) {
+        const json = JSON.parse(tail.slice(5).trim());
+        if (typeof json.text === "string" && json.text) { text += json.text; onDelta(json.text); }
+      }
+    } catch (_) {}
+    return { text, reasoning: reasoning || undefined, provider: "bedrock" as any, model: modelKey, keyIndex: 1, usage: { total: Math.ceil(text.length / 4) } };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export async function executeMultiProviderChat(messages: AIMessage[], chosenModel?: string | { preferredProvider?: string; timeoutMs?: number; effort?: string; memory?: string; plain?: boolean }): Promise<AIResponseResult> {
   const model = typeof chosenModel === "string" && chosenModel ? chosenModel : typeof chosenModel === "object" && chosenModel?.preferredProvider ? chosenModel.preferredProvider : "nv:nvidia/nemotron-3-nano-30b-a3b";
   const effort = typeof chosenModel === "object" ? chosenModel?.effort || "" : "";

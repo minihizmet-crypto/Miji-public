@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
-import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, Square, X, ChevronDown, Check, Sparkles, Zap, Brain, Github, ExternalLink } from 'lucide-react'
+import { Lock, Mic, Globe, Paperclip, Plus, ArrowUp, Square, X, ChevronDown, Check, Sparkles, Zap, Brain, Github, ExternalLink, Cpu } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
 const PLACEHOLDERS = [
@@ -11,6 +11,23 @@ const PLACEHOLDERS = [
   'Bir hikaye yaz',
   'Kodumu düzelt',
   'Bu konuyu araştır'
+]
+
+const BEDROCK_MODELS: { key: string; name: string; provider: string; badge?: string; thinking?: boolean }[] = [
+  { key: '', name: 'Mini (Varsayılan)', provider: 'Mini', badge: 'Hızlı' },
+  { key: 'claude-sonnet-4.6', name: 'Claude Sonnet 4.6', provider: 'Anthropic', badge: 'Popüler', thinking: true },
+  { key: 'claude-opus-4.6', name: 'Claude Opus 4.6', provider: 'Anthropic', badge: 'Güçlü', thinking: true },
+  { key: 'deepseek-v3.2', name: 'DeepSeek V3.2', provider: 'DeepSeek', thinking: true },
+  { key: 'qwen3-235b', name: 'Qwen3 235B', provider: 'Qwen', badge: 'Dev' },
+  { key: 'qwen3-32b', name: 'Qwen3 32B', provider: 'Qwen', thinking: true },
+  { key: 'qwen3-coder-480b', name: 'Qwen3 Coder 480B', provider: 'Qwen', badge: 'Kod' },
+  { key: 'qwen3-coder-30b', name: 'Qwen3 Coder 30B', provider: 'Qwen', badge: 'Kod' },
+  { key: 'glm-5', name: 'GLM 5', provider: 'Z.AI', thinking: true },
+  { key: 'glm-4.7', name: 'GLM 4.7', provider: 'Z.AI', thinking: true },
+  { key: 'kimi-k2.5', name: 'Kimi K2.5', provider: 'Moonshot', thinking: true },
+  { key: 'nova-pro', name: 'Nova Pro', provider: 'Amazon' },
+  { key: 'nova-2-lite', name: 'Nova 2 Lite', provider: 'Amazon', thinking: true },
+  { key: 'devstral-2', name: 'Devstral 2 123B', provider: 'Mistral', badge: 'Kod' },
 ]
 
 const AIChatInput = ({
@@ -24,7 +41,9 @@ const AIChatInput = ({
   onRemoveAttachment,
   onFileDrop,
   isBusy = false,
-  onStop
+  onStop,
+  selectedModel = '',
+  onModelChange
 }: {
   isBusy?: boolean
   onStop?: () => void
@@ -37,6 +56,8 @@ const AIChatInput = ({
   variant?: 'center' | 'bottom'
   attachments?: { kind: 'image' | 'file'; name: string; data: string }[]
   onFileDrop?: (files: File[]) => void
+  selectedModel?: string
+  onModelChange?: (model: string) => void
 }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [showPlaceholder, setShowPlaceholder] = useState(true)
@@ -45,6 +66,8 @@ const AIChatInput = ({
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
   const [mode, setMode] = useState<'auto' | 'fast' | 'think'>('auto')
   const modeRef = useRef<HTMLDivElement>(null)
+  const [modelMenuOpen, setModelMenuOpen] = useState(false)
+  const modelRef = useRef<HTMLDivElement>(null)
   const [deepSearchActive, setDeepSearchActive] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [isDragging, setIsDragging] = useState(false)
@@ -92,6 +115,15 @@ const AIChatInput = ({
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [modeMenuOpen])
+
+  useEffect(() => {
+    if (!modelMenuOpen) return
+    const close = (e: MouseEvent) => {
+      if (modelRef.current && !modelRef.current.contains(e.target as Node)) setModelMenuOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [modelMenuOpen])
 
   const chooseMode = (m: 'auto' | 'fast' | 'think') => {
     setMode(m)
@@ -305,6 +337,65 @@ const AIChatInput = ({
     </button>
   )
 
+  const currentModelName = BEDROCK_MODELS.find(m => m.key === selectedModel)?.name || 'Mini'
+  const grouped = BEDROCK_MODELS.reduce<Record<string, typeof BEDROCK_MODELS>>((acc, m) => {
+    const g = m.provider; (acc[g] ??= []).push(m); return acc
+  }, {})
+
+  const modelPill = (
+    <div className="relative" ref={modelRef}>
+      <button
+        type="button"
+        onClick={e => {
+          e.stopPropagation()
+          setModelMenuOpen(o => !o)
+          setModeMenuOpen(false)
+        }}
+        className="flex h-9 items-center gap-1 rounded-full bg-stone-100 px-3 text-[13px] font-medium text-stone-700 transition hover:bg-stone-200 dark:bg-[#2b2c2f] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+        title="Model seç"
+        aria-haspopup="menu"
+        aria-expanded={modelMenuOpen}
+      >
+        <Cpu size={14} className="opacity-60" />
+        <span className="max-w-[100px] truncate whitespace-nowrap">{currentModelName}</span>
+        <ChevronDown size={14} className={`transition ${modelMenuOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {modelMenuOpen && (
+        <div
+          role="menu"
+          className="absolute bottom-full left-0 z-50 mb-2 max-h-[55vh] w-72 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-1.5 text-stone-800 shadow-xl dark:border-[#3a3b3f] dark:bg-[#2b2c2f] dark:text-[#e8eaed]"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-[#9aa0a6]">Model Seç</div>
+          {Object.entries(grouped).map(([provider, models]) => (
+            <div key={provider}>
+              <div className="mt-1 px-3 py-1 text-[11px] font-medium text-stone-400 dark:text-[#80868b]">{provider}</div>
+              {models.map(m => (
+                <button
+                  key={m.key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selectedModel === m.key}
+                  onClick={() => { onModelChange?.(m.key); setModelMenuOpen(false) }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-stone-100 dark:hover:bg-[#35363a]"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 text-[13px] font-medium">
+                      {m.name}
+                      {m.badge && <span className="rounded-md bg-blue-600/10 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">{m.badge}</span>}
+                      {m.thinking && <span className="rounded-md bg-purple-600/10 px-1.5 py-0.5 text-[10px] font-semibold text-purple-600 dark:bg-purple-500/15 dark:text-purple-300" title="Düşünme modu destekler">🧠</span>}
+                    </span>
+                  </span>
+                  {selectedModel === m.key && <Check size={16} className="shrink-0 text-blue-500" />}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+
   const deepChip = deepSearchActive ? (
     <button
       type="button"
@@ -460,6 +551,7 @@ const AIChatInput = ({
             <div className="flex items-center gap-1.5 px-3 pb-3">
               {plusBtn}
               {modePill}
+              {modelPill}
               {deepChip}
               <div className="flex-1" />
               {hasText ? sendBtn : micBtn}
@@ -472,6 +564,7 @@ const AIChatInput = ({
               {plusBtn}
               {textInput}
               {deepChip}
+              {modelPill}
               {modePill}
               {hasText ? sendBtn : micBtn}
             </div>

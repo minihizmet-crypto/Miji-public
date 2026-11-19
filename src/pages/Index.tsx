@@ -80,7 +80,7 @@ import UserProfilePopover from "../components/UserProfilePopover";
 import { ProjectFileTree } from "../components/ProjectFileTree";
 import { DatabaseSchemaViewer } from "../components/DatabaseSchemaViewer";
 import { MultiFileSandboxPreview } from "../components/MultiFileSandboxPreview";
-import { executeMultiProviderChat, executeMultiProviderChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse, setActivePersona } from "../services/aiProviderService";
+import { executeMultiProviderChat, executeMultiProviderChatStream, executeBedrockChatStream, generateNvidiaVideo, AIMessage, isOutdatedResponse, setActivePersona } from "../services/aiProviderService";
 import { runRoboflowInference, analyzeUploadedImage } from "../services/roboflowVisionService";
 import { performYouTubeSearch, formatSearchResultsForAI, shouldAutoYouTubeSearch, isExplicitYouTubeSearch, extractYouTubeSearchQuery } from "../services/webSearchService";
 import { parseAIToolCalls, ParsedQuestionItem } from "../utils/aiToolParser";
@@ -369,6 +369,9 @@ export default function Index() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [model, setModel] = useState("fast");
+  const [bedrockModel, setBedrockModel] = useState<string>(() => {
+    try { return localStorage.getItem("mini_bedrock_model") || ""; } catch { return ""; }
+  });
   const [kimiConfirmOpen, setKimiConfirmOpen] = useState(false);
   const [kimiPendingPrompt, setKimiPendingPrompt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1831,12 +1834,8 @@ export default function Index() {
           let typeQueue = "";
           let typeTimer: number | undefined;
           try {
-            const streamed = await executeMultiProviderChatStream(
-              chatMsgs,
-              activeModel,
-              (delta) => {
-                if (wantsSite) return; // sitenin ham kodunu akışta sohbete ekleme
-                // Harf harf (daktilo) akış: gelen parçalar kuyruğa girer, hızlıca yazılır.
+            const streamDelta = (delta: string) => {
+                if (wantsSite) return;
                 typeQueue += delta;
                 if (!typeTimer) {
                   typeTimer = window.setInterval(() => {
@@ -1847,10 +1846,11 @@ export default function Index() {
                     setMessages((items) => items.map((msg) => msg.createdAt === streamPlaceholderId ? { ...msg, chat: (msg.chat || "") + piece } : msg));
                   }, 22);
                 }
-              },
-              selectedEffort,
-              getMemoryForPrompt(user)
-            );
+              };
+            const bedrockThinking = bedrockModel && selectedEffort === "Max Effort" ? "medium" : undefined;
+            const streamed = bedrockModel
+              ? await executeBedrockChatStream(chatMsgs, bedrockModel, streamDelta, bedrockThinking)
+              : await executeMultiProviderChatStream(chatMsgs, activeModel, streamDelta, selectedEffort, getMemoryForPrompt(user));
             for (let w = 0; typeQueue && w < 150; w++) await new Promise((r) => setTimeout(r, 30));
             aiTextResponse = streamed.text || "";
             if (streamed.usage?.total) lastUsageTotal = streamed.usage.total;
@@ -2710,6 +2710,8 @@ export default function Index() {
               setIsWebSearchMode(active);
               if (active) setIsImageMode(false);
             }}
+            selectedModel={bedrockModel}
+            onModelChange={(m) => { setBedrockModel(m); try { localStorage.setItem("mini_bedrock_model", m); } catch {} }}
           />
           )}
           {messages.length > 0 && (
