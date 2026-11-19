@@ -36,6 +36,19 @@ export function askLocation(): Promise<{ lat: number; lon: number } | null> {
   });
 }
 
+const LOCATION_KEYWORDS = /yakın|nerede|çevre|civardaki|civar|etraf|harita|yol tarifi|uzaklık|mesafe|rota|navigasyon|en yakın|buraya|buradaki|bura|semt|mahalle|semtim|çevrem|etrafım/i;
+export function needsLocation(text: string): boolean {
+  return LOCATION_KEYWORDS.test(text);
+}
+
+export async function ensureLocation(): Promise<{ lat: number; lon: number } | null> {
+  const m = getMaps();
+  if (m && typeof m.lat === "number" && typeof m.lon === "number") return { lat: m.lat, lon: m.lon };
+  const loc = await askLocation();
+  if (loc) setMaps({ lat: loc.lat, lon: loc.lon });
+  return loc;
+}
+
 export function startGoogleAuth() {
   const state = "mini-gc." + crypto.randomUUID();
   sessionStorage.setItem(K_S, state);

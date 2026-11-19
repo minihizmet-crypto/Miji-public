@@ -50,7 +50,7 @@ import { agentFinalText, slimAgentEvents } from "../lib/agentEvents";
 import { AgentHistoryModal } from "../components/AgentHistoryModal";
 import { PlusSheet } from "../components/PlusSheet";
 import { ConnectorsView } from "../components/ConnectorsView";
-import { connectorsPayload, finishGoogleAuth } from "../lib/connectors";
+import { connectorsPayload, finishGoogleAuth, needsLocation, ensureLocation } from "../lib/connectors";
 import { MediaComposer, type MediaRequest } from "../components/MediaComposer";
 import { generateImage, buildMusicSpec, generateMusic, generateCover, saveAudio } from "../services/mediaGen";
 
@@ -1529,6 +1529,8 @@ export default function Index() {
         const ac = new AbortController();
         abortRef.current = ac;
         setAgentBusy(true);
+        // Konum gerektiren mesajlarda tarayıcıdan otomatik konum al
+        if (needsLocation(currentPrompt)) await ensureLocation();
         const meta = await streamAgentSession(
           shouldUseFileEdit && uploadedFile
             ? { operation: "file-edit", fileName: uploadedFile.name, fileBase64, instruction: currentPrompt, sandboxId, images: imgs }
