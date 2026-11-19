@@ -775,6 +775,8 @@ async function handleBedrockChat(req, res, messages, modelKey) {
   }
 }
 
+export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
+
 // ── Güvenli sarmalayıcı: beklenmeyen hatalarda bile 5xx DÖNMEZ ──────────────
 export default async function handler(req, res) {
   try {

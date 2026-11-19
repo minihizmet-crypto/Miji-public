@@ -181,6 +181,7 @@ const AIChatInput = ({
     onSend?.(inputValue.trim(), { think: thinkActive, deepSearch: deepSearchActive, mode })
     setInputValue('')
     setIsActive(false)
+    setModelMenuOpen(false)
   }
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -357,7 +358,7 @@ const AIChatInput = ({
         aria-expanded={modelMenuOpen}
       >
         <Cpu size={14} className="opacity-60" />
-        <span className="max-w-[80px] truncate whitespace-nowrap sm:max-w-[100px]">{currentModelName}</span>
+        <span className="max-w-[120px] truncate whitespace-nowrap sm:max-w-[160px]">{currentModelName}</span>
         <ChevronDown size={14} className={`transition ${modelMenuOpen ? 'rotate-180' : ''}`} />
       </button>
       {modelMenuOpen && (
@@ -548,11 +549,9 @@ const AIChatInput = ({
           <div className="flex w-full flex-col">
             {attachmentStrip}
             <div className="px-5 pb-1 pt-3.5">{textInput}</div>
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 pb-3">
+            <div className="flex items-center gap-1.5 px-3 pb-3">
               {plusBtn}
-              {modePill}
               {modelPill}
-              {deepChip}
               <div className="flex-1" />
               {hasText ? sendBtn : micBtn}
             </div>
@@ -563,9 +562,7 @@ const AIChatInput = ({
             <div className="flex w-full items-center gap-1.5 p-3 max-sm:px-2">
               {plusBtn}
               {textInput}
-              {deepChip}
               {modelPill}
-              {modePill}
               {hasText ? sendBtn : micBtn}
             </div>
           </div>
