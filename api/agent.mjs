@@ -38779,12 +38779,18 @@ async function handler(req, res) {
     }
     send(res, { type: "step", data: { title: toolMode ? "Görev yürütülüyor" : "Yanıtlıyor" } });
     if (toolMode && !approved && !autoApprove && !isResume) {
-      const prop = await llm([{ role: "system", content: "Görevi tamamlamak için gereken TÜM araç çağrılarını üret. Araç gerektiren görevi yalnızca anlatma veya ‘başlıyorum’ deme. Dosya çıktısı istenmişse write_file ile oluştur, read_file ile doğrula, share_file ile kullanıcıya ilet. Araç çağrıları dışında açıklama yazma." }, ...messages], { tools: activeTools(), toolChoice: "required", max_tokens: 2500 });
+      const toolSysMsg = { role: "system", content: "Görevi tamamlamak için gereken TÜM araç çağrılarını üret. Araç gerektiren görevi yalnızca anlatma veya ‘başlıyorum’ deme. Dosya çıktısı istenmişse write_file ile oluştur, read_file ile doğrula, share_file ile kullanıcıya ilet. Araç çağrıları dışında açıklama yazma." };
+      let prop = await llm([toolSysMsg, ...messages], { tools: activeTools(), toolChoice: "required", max_tokens: 2500, timeoutMs: 25e3 });
       if ((!prop.toolCalls || !prop.toolCalls.length) && prop.text) {
         const ex = extractInlineToolCalls(prop.text);
-        if (ex.calls.length) {
-          prop.toolCalls = ex.calls;
-          prop.text = ex.cleaned;
+        if (ex.calls.length) { prop.toolCalls = ex.calls; prop.text = ex.cleaned; }
+      }
+      if (!prop.toolCalls || !prop.toolCalls.length) {
+        send(res, { type: "thinking", data: { text: "Araç hazırlanıyor, tekrar deneniyor…" } });
+        prop = await llm([toolSysMsg, ...messages], { tools: activeTools(), toolChoice: "auto", max_tokens: 2500, timeoutMs: 25e3 });
+        if ((!prop.toolCalls || !prop.toolCalls.length) && prop.text) {
+          const ex = extractInlineToolCalls(prop.text);
+          if (ex.calls.length) { prop.toolCalls = ex.calls; prop.text = ex.cleaned; }
         }
       }
       if (prop.toolCalls && prop.toolCalls.length) {
@@ -38803,7 +38809,6 @@ async function handler(req, res) {
           send(res, { type: "done", ok: true, awaiting: true });
           return res.end();
         }
-        // Güvenli ilk planı yalnızca göstermek yetmez: modelin önerdiği işlemleri şimdi çalıştır.
         messages.push({ role: "assistant", content: prop.text || "", tool_calls: prop.toolCalls });
         for (const tc of prop.toolCalls) {
           let args = {};
@@ -38816,11 +38821,24 @@ async function handler(req, res) {
           messages.push({ role: "tool", tool_call_id: tc.id || String(Math.random()), content: out });
         }
         feedShot(messages);
+      } else if (prop.text && prop.text.trim()) {
+        const cleanedText = stripCode(prop.text);
+        send(res, { type: "response", data: { text: cleanedText } });
+        send(res, { type: "task_complete", data: { response: cleanedText } });
+        send(res, { type: "done", ok: true });
+        return res.end();
       } else {
         const detail = prop.__err ? ` (${String(prop.__err).slice(0, 180)})` : "";
+        const fb = await textFallback(messages);
+        if (fb.text) {
+          send(res, { type: "response", data: { text: fb.text } });
+          send(res, { type: "task_complete", data: { response: fb.text } });
+          send(res, { type: "done", ok: true });
+          return res.end();
+        }
         const message = artifactTask
-          ? `İstenen dosya oluşturulmadı. Araç çağrısı başlatılamadığı için hiçbir dosya hazırlanmadı${detail}. Tekrar dene; başlamış gibi göstermeyeceğim.`
-          : `İşlem başlatılamadı: gerekli araç çağrısı üretilemedi${detail}.`;
+          ? `İstenen dosya oluşturulmadı. Lütfen tekrar deneyin${detail}.`
+          : `Yapay zekâ şu anda meşgul. Lütfen birkaç saniye sonra tekrar deneyin${detail}.`;
         send(res, { type: "error", message });
         send(res, { type: "response", data: { text: message } });
         send(res, { type: "task_complete", data: { response: message } });
