@@ -451,6 +451,12 @@ async function handlerImpl(req, res) {
   if (!requestedModel || messages.length === 0) return res.status(400).json({ error: "Model and messages are required." });
   if (requestedModel === "pro") return res.status(400).json({ error: "Pro modu bu sürümde bulunmuyor. fast veya joy kullan." });
 
+  // ── AWS BEDROCK: bedrockModel parametresi varsa Bedrock'a yönlendir ──
+  const bedrockModelKey = typeof req.body?.bedrockModel === "string" ? req.body.bedrockModel.trim() : "";
+  if (bedrockModelKey) {
+    return handleBedrockChat(req, res, messages, bedrockModelKey);
+  }
+
   // ── prexzyapis (keyless): metin-chat modelleri özel akış — OpenAI formatı değil. ──
   if (PREXZY[requestedModel]) {
     if (req.body?.stream === true) return streamPrexzy(req, res, messages, requestedModel);
@@ -594,6 +600,180 @@ async function handlerImpl(req, res) {
     upstreamError: lastError,
     usage: { total: 0 },
   });
+}
+
+// ── AWS BEDROCK CHAT HANDLER ──────────────────────────────────────────────
+const BEDROCK_KEY = process.env.BEDROCK_API_KEY || "";
+const BEDROCK_REGION = process.env.BEDROCK_REGION || "eu-north-1";
+const BEDROCK_RUNTIME = `https://bedrock-runtime.${BEDROCK_REGION}.amazonaws.com`;
+const BEDROCK_MODELS = {
+  "claude-sonnet-4.6":   { id: "eu.anthropic.claude-sonnet-4-6",          name: "Claude Sonnet 4.6", provider: "Anthropic" },
+  "claude-opus-4.6":     { id: "eu.anthropic.claude-opus-4-6-v1",         name: "Claude Opus 4.6",   provider: "Anthropic" },
+  "deepseek-v3.2":       { id: "deepseek.v3.2",                           name: "DeepSeek V3.2",     provider: "DeepSeek" },
+  "qwen3-235b":          { id: "qwen.qwen3-235b-a22b-2507-v1:0",         name: "Qwen3 235B",        provider: "Qwen" },
+  "qwen3-32b":           { id: "qwen.qwen3-32b-v1:0",                    name: "Qwen3 32B",         provider: "Qwen" },
+  "glm-5":               { id: "zai.glm-5",                               name: "GLM 5",             provider: "Z.AI" },
+  "glm-4.7":             { id: "zai.glm-4.7",                             name: "GLM 4.7",           provider: "Z.AI" },
+  "kimi-k2.5":           { id: "moonshotai.kimi-k2.5",                    name: "Kimi K2.5",         provider: "Moonshot" },
+  "nova-pro":            { id: "eu.amazon.nova-pro-v1:0",                 name: "Nova Pro",          provider: "Amazon" },
+  "nova-2-lite":         { id: "eu.amazon.nova-2-lite-v1:0",              name: "Nova 2 Lite",       provider: "Amazon" },
+  "devstral-2":          { id: "mistral.devstral-2-123b",                 name: "Devstral 2 123B",   provider: "Mistral" },
+  "qwen3-coder-480b":    { id: "qwen.qwen3-coder-480b-a35b-v1:0",        name: "Qwen3 Coder 480B",  provider: "Qwen" },
+  "qwen3-coder-30b":     { id: "qwen.qwen3-coder-30b-a3b-v1:0",          name: "Qwen3 Coder 30B",   provider: "Qwen" },
+};
+
+async function handleBedrockChat(req, res, messages, modelKey) {
+  if (!BEDROCK_KEY) {
+    safeWrite(res, `data: ${JSON.stringify({ text: "Bedrock API yapılandırılmamış." })}\n\n`);
+    safeWrite(res, `data: ${JSON.stringify({ done: true, provider: "bedrock", model: modelKey, usage: { total: 0 } })}\n\n`);
+    return res.end();
+  }
+  const entry = BEDROCK_MODELS[modelKey];
+  if (!entry) {
+    safeWrite(res, `data: ${JSON.stringify({ text: "Geçersiz model: " + modelKey })}\n\n`);
+    safeWrite(res, `data: ${JSON.stringify({ done: true, provider: "bedrock", model: modelKey, usage: { total: 0 } })}\n\n`);
+    return res.end();
+  }
+
+  // Mesajları Bedrock Converse formatına dönüştür
+  let systemPrompt = "";
+  const bedrockMsgs = [];
+  for (const m of messages) {
+    if (m.role === "system") { systemPrompt += (systemPrompt ? "\n" : "") + String(m.content || ""); continue; }
+    const role = m.role === "assistant" ? "assistant" : "user";
+    const text = typeof m.content === "string" ? m.content : Array.isArray(m.content) ? m.content.map(p => String(p?.text || p?.content || "")).join("") : String(m.content || "");
+    if (text.trim()) bedrockMsgs.push({ role, content: [{ text }] });
+  }
+  if (!bedrockMsgs.length) bedrockMsgs.push({ role: "user", content: [{ text: "Merhaba" }] });
+  // Ardışık aynı rol birleştir
+  const merged = [];
+  for (const m of bedrockMsgs) {
+    if (merged.length && merged[merged.length - 1].role === m.role) merged[merged.length - 1].content.push(...m.content);
+    else merged.push({ ...m });
+  }
+
+  // Thinking desteği
+  const thinkingMode = req.body?.thinking;
+  const isClaudeModel = entry.provider === "Anthropic";
+  const budgetTokens = thinkingMode === "high" ? 16000 : thinkingMode === "medium" ? 8000 : 4000;
+  const maxTokens = thinkingMode && isClaudeModel ? Math.max(budgetTokens + 4000, 16000) : Math.min(Number(req.body?.max_tokens) || 8192, 16384);
+  const additionalFields = {};
+  if (thinkingMode && isClaudeModel) additionalFields.thinking = { type: "enabled", budget_tokens: budgetTokens };
+  else if (thinkingMode) additionalFields.reasoningConfig = { enabled: true };
+
+  const bedrockBody = {
+    messages: merged,
+    ...(systemPrompt && !thinkingMode ? { system: [{ text: systemPrompt }] } : {}),
+    inferenceConfig: { maxTokens },
+    ...(Object.keys(additionalFields).length ? { additionalModelRequestFields: additionalFields } : {}),
+  };
+
+  // SSE başlat
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+  try {
+    // Önce streaming dene
+    const upstream = await fetch(`${BEDROCK_RUNTIME}/model/${entry.id}/converse-stream`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${BEDROCK_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(bedrockBody),
+      signal: AbortSignal.timeout(120000),
+    });
+
+    if (!upstream.ok) {
+      // Streaming hata verdiyse non-streaming dene
+      const errText = await upstream.text().catch(() => "");
+      let errMsg; try { errMsg = JSON.parse(errText).message; } catch { errMsg = errText.slice(0, 200); }
+
+      const fallback = await fetch(`${BEDROCK_RUNTIME}/model/${entry.id}/converse`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${BEDROCK_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify(bedrockBody),
+        signal: AbortSignal.timeout(30000),
+      }).catch(() => null);
+
+      if (fallback?.ok) {
+        const data = await fallback.json();
+        const content = data?.output?.message?.content || [];
+        for (const block of content) {
+          if (block.reasoningContent) {
+            const rt = block.reasoningContent?.reasoningText?.text || "";
+            if (rt) safeWrite(res, `data: ${JSON.stringify({ reasoning: normalizeModelIdentity(rt, modelKey) })}\n\n`);
+          }
+          if (block.text) safeWrite(res, `data: ${JSON.stringify({ text: normalizeModelIdentity(block.text, modelKey) })}\n\n`);
+        }
+        const u = data?.usage || {};
+        safeWrite(res, `data: ${JSON.stringify({ done: true, provider: "bedrock", model: modelKey, usage: { total: (u.inputTokens || 0) + (u.outputTokens || 0) } })}\n\n`);
+        return res.end();
+      }
+      safeWrite(res, `data: ${JSON.stringify({ text: "Model yanıt vermedi: " + (errMsg || "bilinmeyen hata") })}\n\n`);
+      safeWrite(res, `data: ${JSON.stringify({ done: true, provider: "bedrock", model: modelKey, error: true, usage: { total: 0 } })}\n\n`);
+      return res.end();
+    }
+
+    // AWS Event Stream parse
+    const reader = upstream.body.getReader();
+    let fullText = "";
+    let buf = new Uint8Array(0);
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const newBuf = new Uint8Array(buf.length + value.length);
+      newBuf.set(buf); newBuf.set(value, buf.length); buf = newBuf;
+
+      while (buf.length >= 12) {
+        const totalLen = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
+        if (buf.length < totalLen) break;
+        const headerLen = (buf[4] << 24) | (buf[5] << 16) | (buf[6] << 8) | buf[7];
+        const payloadStart = 12 + headerLen;
+        const payloadEnd = totalLen - 4;
+        if (payloadEnd > payloadStart) {
+          try {
+            const jsonStr = new TextDecoder().decode(buf.slice(payloadStart, payloadEnd));
+            const event = JSON.parse(jsonStr);
+            const thinkDelta = event?.contentBlockDelta?.delta?.reasoningContent?.text || "";
+            if (thinkDelta) safeWrite(res, `data: ${JSON.stringify({ reasoning: normalizeModelIdentity(thinkDelta, modelKey) })}\n\n`);
+            const delta = event?.contentBlockDelta?.delta?.text || event?.delta?.text || "";
+            if (delta) { fullText += delta; safeWrite(res, `data: ${JSON.stringify({ text: normalizeModelIdentity(delta, modelKey) })}\n\n`); }
+          } catch (_) {}
+        }
+        buf = buf.slice(totalLen);
+      }
+    }
+
+    // Stream'den text gelmediyse non-streaming fallback
+    if (!fullText) {
+      const fb = await fetch(`${BEDROCK_RUNTIME}/model/${entry.id}/converse`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${BEDROCK_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify(bedrockBody),
+        signal: AbortSignal.timeout(30000),
+      }).catch(() => null);
+      if (fb?.ok) {
+        const data = await fb.json();
+        const content = data?.output?.message?.content || [];
+        for (const block of content) {
+          if (block.reasoningContent) {
+            const rt = block.reasoningContent?.reasoningText?.text || "";
+            if (rt) safeWrite(res, `data: ${JSON.stringify({ reasoning: normalizeModelIdentity(rt, modelKey) })}\n\n`);
+          }
+          if (block.text) { fullText += block.text; safeWrite(res, `data: ${JSON.stringify({ text: normalizeModelIdentity(block.text, modelKey) })}\n\n`); }
+        }
+      }
+    }
+
+    safeWrite(res, `data: ${JSON.stringify({ done: true, provider: "bedrock", model: modelKey, usage: { total: estimateTokens(JSON.stringify(messages)) + estimateTokens(fullText) } })}\n\n`);
+    return res.end();
+  } catch (error) {
+    safeWrite(res, `data: ${JSON.stringify({ text: "Bedrock bağlantı hatası: " + (error?.message || "bilinmeyen") })}\n\n`);
+    safeWrite(res, `data: ${JSON.stringify({ done: true, provider: "bedrock", model: modelKey, error: true, usage: { total: 0 } })}\n\n`);
+    return res.end();
+  }
 }
 
 // ── Güvenli sarmalayıcı: beklenmeyen hatalarda bile 5xx DÖNMEZ ──────────────

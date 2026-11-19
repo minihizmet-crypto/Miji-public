@@ -150,7 +150,7 @@ export async function executeBedrockChatStream(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 120000);
   try {
-    const response = await fetch("/api/bedrock-chat", {
+    const response = await fetch("/chatrequest", {
       method: "POST",
       headers: {
         Accept: "text/event-stream",
@@ -158,7 +158,7 @@ export async function executeBedrockChatStream(
         ...(localStorage.getItem("mini_ai_uid") ? { "x-user-id": localStorage.getItem("mini_ai_uid")! } : {}),
         ...securityHeaders(),
       },
-      body: JSON.stringify({ model: modelKey, messages, max_tokens: 8192, ...(thinking ? { thinking } : {}) }),
+      body: JSON.stringify({ model: "fast", bedrockModel: modelKey, messages, stream: true, max_tokens: 8192, ...(thinking ? { thinking } : {}) }),
       signal: controller.signal,
     });
     if (!response.ok || !response.body) {
