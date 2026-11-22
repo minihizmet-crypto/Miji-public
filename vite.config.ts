@@ -15,6 +15,11 @@ export default defineConfig(({ mode }) => ({
     proxy: process.env.VITE_NO_API_PROXY
       ? undefined
       : {
+          "/chatrequest": {
+            target: "https://miniai-eta.vercel.app",
+            changeOrigin: true,
+            secure: true,
+          },
           "/api": {
             target: "https://miniai-eta.vercel.app",
             changeOrigin: true,

@@ -1,5 +1,6 @@
 import Joy from "./pages/Joy";
 import AboutAhmet from "./pages/AboutAhmet";
+import MiniApp from "./mini-ui/MiniApp";
 import { Component, ReactNode, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
@@ -133,6 +134,7 @@ const App = () => {
               <Route path="/about" element={<AboutAhmet />} />
               <Route path="/yakinda" element={<Landing />} />
               <Route path="/app" element={<Index />} />
+              <Route path="/yeni/*" element={<MiniApp />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/admin" element={<Admin />} />
               <Route path="/site/:id" element={<PublishedSite />} />
