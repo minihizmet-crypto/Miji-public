@@ -26,12 +26,13 @@ export function ChatMenu({ chat, onClose, onShare, onDeleted, style }: { chat: C
   if (dlg === "project") return <PromptModal title="Yeni proje" value="" cta="Oluştur" onOk={(v) => { const p = addProject(v); setProject(chat.id, p.id); }} onClose={onClose} />;
   if (dlg === "delete")
     return (
-      <Modal title="Sohbeti sil" onClose={onClose} width={380}>
-        <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-          <div>“{chat.title}” kalıcı olarak silinecek.</div>
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button className="m-light" onClick={onClose}>Vazgeç</button>
-            <button className="m-dark" style={{ background: "var(--danger)", color: "#fff" }} onClick={() => { deleteChat(chat.id); onClose(); onDeleted?.(); }}>Sil</button>
+      <Modal bare onClose={onClose} width={320}>
+        <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6 }}>
+          <b style={{ fontWeight: 500 }}>Sohbet silinsin mi?</b>
+          <div style={{ color: "var(--muted)", fontSize: 12.5 }}>Bu sohbeti silmek istediğinizden emin misiniz?</div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
+            <button className="m-light" onClick={onClose}>İptal</button>
+            <button className="m-light" style={{ color: "var(--danger)", border: "1px solid var(--danger)", background: "none" }} onClick={() => { deleteChat(chat.id); onClose(); onDeleted?.(); }}>Sil</button>
           </div>
         </div>
       </Modal>

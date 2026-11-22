@@ -4,11 +4,13 @@ import { Menu, PanelLeft, Plus, Search } from "lucide-react";
 import "./mini-ui.css";
 import Sidebar from "./Sidebar";
 import Home from "./Home";
-import ChatView, { ShareDialog } from "./ChatView";
-import { Chats, Downloads, Files, Login, Plugins, Projects } from "./Pages";
+import ChatView from "./ChatView";
+import { ShareDialog } from "./Share";
+import VoiceMode from "./VoiceMode";
+import { Chats, Downloads, Files, Login, Plugins, ProjectDetail, Projects, Shared } from "./Pages";
 import { LanguageModal, SearchModal, SettingsModal } from "./Modals";
-import { MiniCtx } from "./ctx";
-import { useStore, type Chat } from "./store";
+import { MiniCtx, useMini } from "./ctx";
+import { createChat, setSetting, useStore, type Chat } from "./store";
 
 function readUser() {
   try {
@@ -22,7 +24,9 @@ export default function MiniApp() {
   const { settings } = useStore();
   const loc = useLocation();
   const nav = useNavigate();
-  const [closed, setClosed] = useState(false);
+  const closed = settings.sideClosed;
+  const setClosed = (f: boolean | ((c: boolean) => boolean)) => setSetting("sideClosed", typeof f === "function" ? f(settings.sideClosed) : f);
+  const [voice, setVoice] = useState<null | { chat: string | null }>(null);
   const [drawer, setDrawer] = useState(false);
   const [modal, setModal] = useState<null | { k: "search" } | { k: "lang" } | { k: "settings"; tab?: string } | { k: "share"; chat: Chat }>(null);
   const [sysDark, setSysDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches);
@@ -38,8 +42,14 @@ export default function MiniApp() {
     return () => window.removeEventListener("keydown", key);
   }, []);
   useEffect(() => { document.title = "Mini AI"; }, []);
+  useEffect(() => {
+    const f = (e: Event) => setVoice({ chat: (e as CustomEvent).detail ?? null });
+    window.addEventListener("mini-voice", f);
+    return () => window.removeEventListener("mini-voice", f);
+  }, []);
 
-  const user = useMemo(readUser, [loc.pathname]);
+  const base = useMemo(readUser, [loc.pathname]);
+  const user = useMemo(() => ({ ...base, name: (settings.nickname || settings.fullName || base.name).split(" ")[0], avatar: settings.avatar || base.avatar }), [base, settings.nickname, settings.fullName, settings.avatar]);
   const theme = settings.theme === "system" ? (sysDark ? "dark" : "light") : settings.theme;
   const ctx = useMemo(() => ({
     openSearch: () => setModal({ k: "search" }),
@@ -49,7 +59,7 @@ export default function MiniApp() {
     user,
   }), [user]);
 
-  const login = loc.pathname.startsWith("/yeni/giris");
+  const login = loc.pathname.startsWith("/yeni/giris") || loc.pathname.startsWith("/yeni/paylasilan");
   const logout = () => { localStorage.removeItem("mini_ai_google_user"); localStorage.removeItem("mini_ai_guest_mode"); nav("/yeni/giris"); };
 
   return (
@@ -68,6 +78,8 @@ export default function MiniApp() {
             <Route path="sohbet/:id" element={<ChatView />} />
             <Route path="sohbetler" element={<Chats />} />
             <Route path="projeler" element={<Projects />} />
+            <Route path="proje/:id" element={<ProjectDetail />} />
+            <Route path="paylasilan" element={<Shared />} />
             <Route path="dosyalar" element={<Files />} />
             <Route path="eklentiler" element={<Plugins />} />
             <Route path="indir" element={<Downloads />} />
@@ -79,14 +91,16 @@ export default function MiniApp() {
         {modal?.k === "search" && <SearchModal onClose={() => setModal(null)} />}
         {modal?.k === "lang" && <LanguageModal onClose={() => setModal(null)} />}
         {modal?.k === "settings" && <SettingsModal tab={modal.tab} onClose={() => setModal(null)} />}
-        {modal?.k === "share" && <ShareDialog title={modal.chat.title} onClose={() => setModal(null)} />}
+        {modal?.k === "share" && <ShareDialog chatId={modal.chat.id} onClose={() => setModal(null)} />}
+        {voice && <VoiceMode ensureChat={() => { if (voice.chat) return voice.chat; const c = createChat(); setVoice({ chat: c.id }); nav(`/yeni/sohbet/${c.id}`); return c.id; }} onClose={() => setVoice(null)} />}
       </div>
     </MiniCtx.Provider>
   );
 }
 
 function HomeTop() {
-  const [show, setShow] = useState(true);
-  if (!show) return <div className="m-top" />;
-  return <div className="m-top" style={{ justifyContent: "center" }}><div className="m-plan">Ücretsiz plan · <button>Yükselt</button><button className="x" aria-label="Kapat" onClick={() => setShow(false)} style={{ border: 0, background: "none" }}>×</button></div></div>;
+  const { settings } = useStore();
+  const { openSettings } = useMini();
+  if (settings.planHidden) return <div className="m-top" />;
+  return <div className="m-top" style={{ justifyContent: "center" }}><div className="m-plan">Ücretsiz plan · <button onClick={() => openSettings("faturalandirma")}>Yükselt</button><button className="x" aria-label="Kapat" onClick={() => setSetting("planHidden", true)} style={{ border: 0, background: "none" }}>×</button></div></div>;
 }

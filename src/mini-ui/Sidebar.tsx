@@ -72,7 +72,7 @@ export default function Sidebar({ open, closed, onClose, onShare, onLogout }: { 
             {user.email && <div className="m-note">{user.email}</div>}
             <button className="m-mi" onClick={() => { setUser$(false); openSettings("hesap"); onClose(); }}><Settings className="m-ic" />Ayarlar</button>
             <button className="m-mi" onClick={() => { setUser$(false); openLang(); onClose(); }}><Globe className="m-ic" />Dil</button>
-            <a className="m-mi" href="mailto:destek@miniai.app" style={{ color: "inherit", textDecoration: "none" }}><CircleHelp className="m-ic" />Yardım al</a>
+            <button className="m-mi" onClick={() => { setUser$(false); go("/hakkinda"); }}><CircleHelp className="m-ic" />Yardım al</button>
             <div style={{ position: "relative" }}>
               <button className="m-mi" onClick={() => setMore(!more)}><CircleHelp className="m-ic" style={{ opacity: 0 }} />Daha fazla bilgi edin<ChevronRight className="m-ic chev" /></button>
               {more && (

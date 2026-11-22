@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => ({
             changeOrigin: true,
             secure: true,
           },
+          "/chatrequest": {
+            target: "https://miniai-eta.vercel.app",
+            changeOrigin: true,
+            secure: true,
+          },
         },
   },
   plugins: [react()].filter(Boolean),
