@@ -3,7 +3,7 @@ import AboutAhmet from "./pages/AboutAhmet";
 import MiniApp from "./mini-ui/MiniApp";
 import { Component, ReactNode, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import MobileCanvas from "./pages/MobileCanvas";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -94,6 +94,13 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 }
 
+/** Giriş noktası: yeni arayüze yönlendirir; Google giriş dönüşü (#id_token) varsa önce eski sayfa işlesin. */
+const Entry = () => {
+  const loc = useLocation();
+  if (/access_token|id_token/.test(loc.hash)) return <Index />;
+  return <Navigate to={{ pathname: "/yeni", search: loc.search, hash: loc.hash }} replace />;
+};
+
 const App = () => {
   useEffect(() => {
     try {
@@ -127,13 +134,14 @@ const App = () => {
           <Sonner />
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<Entry />} />
+              <Route path="/eski" element={<Index />} />
               <Route path="/joy" element={<Joy />} />
               <Route path="/joy-5-1" element={<Joy />} />
               <Route path="/hakkinda" element={<AboutAhmet />} />
               <Route path="/about" element={<AboutAhmet />} />
               <Route path="/yakinda" element={<Landing />} />
-              <Route path="/app" element={<Index />} />
+              <Route path="/app" element={<Entry />} />
               <Route path="/yeni/*" element={<MiniApp />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/admin" element={<Admin />} />
