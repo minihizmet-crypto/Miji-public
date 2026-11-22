@@ -20,6 +20,7 @@ import ClaudeInputDemo from "./pages/ClaudeInputDemo.tsx";
 import ParticleTextPage from "./pages/ParticleTextPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import AboutAhmet from "./pages/AboutAhmet";
+import MiniApp from "./mini-ui/MiniApp";
 
 const queryClient = new QueryClient();
 
@@ -130,6 +131,7 @@ const App = () => {
               <Route path="/about" element={<AboutAhmet />} />
               <Route path="/ahmet-avci" element={<AboutAhmet />} />
               <Route path="/app" element={<Index />} />
+              <Route path="/yeni/*" element={<MiniApp />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/admin" element={<Admin />} />
               <Route path="/site/:id" element={<PublishedSite />} />
