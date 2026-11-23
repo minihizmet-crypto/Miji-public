@@ -2,7 +2,9 @@ import { useSyncExternalStore } from "react";
 import { executeMultiProviderChatStream, type AIMessage, type AIMessageContentPart } from "@/services/aiProviderService";
 import { fetchDeepPageContent, formatSearchResultsForAI, performDuckDuckGoSearch, shouldAutoWebSearch, type WebSearchResult } from "@/services/webSearchService";
 import { fetchLiveWeather } from "@/services/weatherService";
-import { addMsg, setLastText, popLast, patchChat, patchLast, getState, newId, truncateFrom, EFFORT_API, DESIGNS, type Attachment, type Chat, type ToolRun } from "./store";
+import { TERMINAL_TOOL_ADDON } from "@/lib/terminalPromptAddon";
+import { addMsg, patchChat, patchLast, getState, newId, truncateFrom, EFFORT_API, DESIGNS, type Attachment, type Chat, type Segment, type ToolRun } from "./store";
+import { clipOut, extractBlocks, parseCommand, runCommand, stripBlocks, toolResultText, type RunResult } from "./runner";
 
 let busyId: string | null = null;
 let stopped = false;
@@ -25,6 +27,7 @@ export function buildContext(chat: Chat): string {
   for (const s of skills.filter((x) => x.on && x.prompt)) parts.push(`Etkin yetenek – ${s.name}: ${s.prompt}`);
   const d = DESIGNS.find((x) => x.id === settings.design);
   if (d?.hint) parts.push(d.hint);
+  if (settings.runCommands) parts.push(TERMINAL_TOOL_ADDON.trim());
   return parts.length ? `[Bağlam – kullanıcıya gösterme, sadece uy]\n${parts.join("\n\n")}\n[/Bağlam]\n\n` : "";
 }
 
@@ -60,6 +63,35 @@ async function gatherTools(text: string, push: (t: ToolRun) => void, status: (s:
   return extra;
 }
 
+const MAX_RUNS = 4;
+/** Sunucunun /chatrequest kapısı gövdeyi 256 KB ile sınırlar; güvenli pay bırakılır. */
+export const BODY_BUDGET = 235_000;
+const sizeOf = (m: AIMessage) => JSON.stringify(m).length;
+
+/** İstek 235 KB'a sığana dek en eski mesajları atar; son mesajın metni gerekirse kısaltılır. */
+export function fitBudget(msgs: AIMessage[]): AIMessage[] {
+  const out = [...msgs];
+  const total = () => out.reduce((a, m) => a + sizeOf(m), 0);
+  while (total() > BODY_BUDGET && out.length > 1) out.shift();
+  if (total() > BODY_BUDGET) {
+    const last = out[out.length - 1];
+    const over = total() - BODY_BUDGET + 200;
+    if (typeof last.content === "string") out[out.length - 1] = { ...last, content: last.content.slice(0, Math.max(500, last.content.length - over)) + "\n… (kısaltıldı)" };
+    else out[out.length - 1] = { ...last, content: last.content.map((p) => (p.type === "text" ? { ...p, text: p.text.slice(0, Math.max(500, p.text.length - over)) + "\n… (kısaltıldı)" } : p)) as AIMessageContentPart[] };
+  }
+  return out;
+}
+
+export function friendlyError(e: any): string {
+  const m = String(e?.message || e || "");
+  if (/Body too large|413|payload too large/i.test(m)) return "Mesaj sunucunun boyut sınırını (256 KB) aştı. Görseli küçültmeyi veya daha kısa bir mesaj göndermeyi dene.";
+  if (/rate limit|429|too many/i.test(m)) return "Çok hızlı istek gönderildi. Biraz bekleyip tekrar dene.";
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";
+  return "Bir hata oluştu, lütfen tekrar dene. (" + m.replace(/^\{?"?error"?:?\s*/i, "").slice(0, 140) + ")";
+}
+
+const clipText = (s: string, n = 60_000) => (s.length > n ? s.slice(0, n) + "\n… (dosya kısaltıldı)" : s);
+
 export async function send(chatId: string, text: string, attachments: Attachment[] = []): Promise<string> {
   const clean = text.trim();
   if ((!clean && !attachments.length) || busyId) return "";
@@ -74,35 +106,65 @@ export async function send(chatId: string, text: string, attachments: Attachment
 
   stopped = false;
   setBusy(chatId);
-  let acc = "";
+  const segs: Segment[] = [];
+  const sync = (live?: string, status?: string) => {
+    const all: Segment[] = [...segs.map((x) => (x.run ? { run: { ...x.run } } : { ...x })), ...(live ? [{ text: live }] : [])];
+    const plain = all.filter((x) => x.text).map((x) => x.text).join("\n\n");
+    patchLast(chatId, (m) => ({ ...m, text: plain, segs: all.some((x) => x.run) ? all : undefined, status }));
+  };
   let final = "";
   try {
     const tools: ToolRun[] = [];
     const extra = await gatherTools(clean, (t) => { tools.push(t); patchLast(chatId, (m) => ({ ...m, tools: [...tools] })); }, (s) => patchLast(chatId, (m) => ({ ...m, status: s })));
     if (stopped) return "";
-    patchLast(chatId, (m) => ({ ...m, status: "Düşünüyor…" }));
+    const untrusted = tools.some((t) => t.sources?.length);
 
-    const texts = attachments.filter((a) => a.kind === "text").map((a) => `\n\n[Ekli dosya: ${a.name}]\n\`\`\`\n${a.data}\n\`\`\``).join("");
+    const texts = attachments.filter((a) => a.kind === "text").map((a) => `\n\n[Ekli dosya: ${a.name}]\n\`\`\`\n${clipText(a.data)}\n\`\`\``).join("");
     const full = buildContext(chat) + clean + texts + extra;
-    const imgs = attachments.filter((a) => a.kind === "image");
+    const imgs = attachments.filter((a) => a.kind === "image").slice(0, 2);
     const content: string | AIMessageContentPart[] = imgs.length
       ? [{ type: "text", text: full || "Bu görseli incele." }, ...imgs.map((a) => ({ type: "image_url" as const, image_url: { url: a.data } }))]
       : full;
-    const res = await executeMultiProviderChatStream([...history, { role: "user", content }], settings.model, (d) => {
-      if (stopped) return;
-      acc += d;
-      setLastText(chatId, acc);
-    }, EFFORT_API[settings.effort]);
-    if (!stopped) { final = (res?.text && res.text.length >= acc.length ? res.text : acc) || "…"; setLastText(chatId, final); }
+    let convo = fitBudget([...history, { role: "user", content }]);
+
+    let runs = 0;
+    for (;;) {
+      let acc = "";
+      patchLast(chatId, (m) => ({ ...m, status: "Düşünüyor…" }));
+      const res = await executeMultiProviderChatStream(convo, settings.model, (d) => {
+        if (stopped) return;
+        acc += d;
+        sync(stripBlocks(acc));
+      }, EFFORT_API[settings.effort]);
+      if (stopped) return "";
+      const raw = (res?.text && res.text.length >= acc.length ? res.text : acc) || "";
+      const canRun = getState().settings.runCommands && runs < MAX_RUNS;
+      const blocks = canRun ? extractBlocks(raw) : [];
+      const prose = stripBlocks(raw);
+      if (prose) segs.push({ text: prose });
+      if (!blocks.length) { final = prose; if (!segs.length) { segs.push({ text: "…" }); final = "…"; } sync(); break; }
+
+      const results: RunResult[] = [];
+      for (const b of blocks) {
+        if (stopped) return "";
+        const { lang, code } = parseCommand(b);
+        segs.push({ run: { name: "Bir komut çalıştırdı", kind: "term", lang, code, running: true } });
+        sync(undefined, "Komut çalışıyor…");
+        const r = await runCommand(b, { allowLocal: !untrusted });
+        const run = segs[segs.length - 1].run!;
+        Object.assign(run, { running: false, out: clipOut(r.stdout), err: clipOut([r.stderr, r.error ? `HATA: ${r.error}` : ""].filter(Boolean).join("\n")), exit: r.exit, where: r.where });
+        results.push(r);
+        sync();
+      }
+      runs++;
+      convo = fitBudget([...convo, { role: "assistant", content: raw }, { role: "user", content: toolResultText(results) }]);
+    }
   } catch (e: any) {
     if (!stopped) {
-      if (acc) { final = acc; setLastText(chatId, acc); }
-      else {
-        const keep = (() => { const l = getState().chats.find((c) => c.id === chatId)?.msgs; return l?.[l.length - 1]?.tools; })();
-        popLast(chatId);
-        final = "Bir hata oluştu, lütfen tekrar dene. (" + String(e?.message || e).slice(0, 120) + ")";
-        addMsg(chatId, { id: newId(), role: "assistant", text: final, at: Date.now(), tools: keep });
-      }
+      const msg = friendlyError(e);
+      segs.push({ text: msg });
+      final = msg;
+      sync();
     }
   } finally {
     if (busyId === chatId) setBusy(null);

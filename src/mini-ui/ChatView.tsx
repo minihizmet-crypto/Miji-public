@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronRight, Copy, FileText, Globe, Pencil, RefreshCw, Share, ThumbsDown, ThumbsUp, Volume2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, FileText, Globe, Pencil, RefreshCw, Share, SquareTerminal, ThumbsDown, ThumbsUp, Volume2, X } from "lucide-react";
 import Composer from "./Composer";
 import { ChatMenu } from "./ChatMenu";
 import { Markdown } from "./ui";
@@ -21,6 +21,24 @@ function Tools({ tools }: { tools: ToolRun[] }) {
         </details>
       ))}
     </>
+  );
+}
+
+export function TermBlock({ run }: { run: ToolRun }) {
+  const label = run.running ? "Komut çalışıyor…" : "Bir komut çalıştırdı";
+  const bad = !run.running && (run.exit !== 0 || !!run.err);
+  return (
+    <details className="m-src m-term" open={run.running || undefined}>
+      <summary><ChevronRight className="m-ic" style={{ width: 12, height: 12 }} /><SquareTerminal className="m-ic" style={{ width: 13, height: 13 }} />{label}{run.where === "tarayici" ? " · tarayıcıda" : ""}</summary>
+      <div className="m-termbox">
+        <div className="m-termlab">{run.lang}</div>
+        <pre className="m-termcode"><code>{run.code}</code></pre>
+        {!run.running && <>
+          <div className="m-termlab">Çıktı{typeof run.exit === "number" ? ` · çıkış kodu ${run.exit}` : ""}</div>
+          <pre className={`m-termout ${bad ? "bad" : ""}`}>{[run.out, run.err].filter(Boolean).join("\n") || "(çıktı yok)"}</pre>
+        </>}
+      </div>
+    </details>
   );
 }
 
@@ -77,8 +95,8 @@ export default function ChatView() {
   return (
     <>
       <div className="m-top">
-        <div style={{ position: "relative", marginLeft: 40 }}>
-          <button className="m-title" onClick={() => setMenu(!menu)} aria-haspopup="menu">{chat.title}<ChevronDown className="m-ic" style={{ width: 13, height: 13 }} /></button>
+        <div className="m-tt">
+          <button className="m-title" onClick={() => setMenu(!menu)} aria-haspopup="menu"><span className="m-tt-text">{chat.title}</span><ChevronDown className="m-ic" style={{ width: 13, height: 13 }} /></button>
           {menu && <ChatMenu chat={chat} onClose={() => setMenu(false)} onShare={() => setShare(true)} onDeleted={() => nav("/yeni")} style={{ left: 0, top: 36 }} />}
         </div>
         {!settings.planHidden && <div className="m-plan mid">Ücretsiz plan · <button onClick={() => openSettings("faturalandirma")}>Yükselt</button><button className="x" aria-label="Kapat" onClick={() => import("./store").then((s) => s.setSetting("planHidden", true))}><X className="m-ic" style={{ width: 12, height: 12 }} /></button></div>}
@@ -93,9 +111,12 @@ export default function ChatView() {
             return (
               <div key={m.id}>
                 {m.tools && <Tools tools={m.tools} />}
-                <div className="m-a m-reply">{m.text ? <Markdown text={m.text} /> : <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{m.status}</span>}</div>
+                {m.segs
+                  ? m.segs.map((g, k) => g.run ? <TermBlock key={k} run={g.run} /> : <div key={k} className="m-a m-reply"><Markdown text={g.text || ""} /></div>)
+                  : <div className="m-a m-reply">{m.text ? <Markdown text={m.text} /> : <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{m.status}</span>}</div>}
+                {m.segs && running && isLast && <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{m.status}</span>}
                 {arts.map((a) => <button key={a.id} className="m-art" onClick={() => setArt(a)}><FileText className="m-ic" />{a.title}<small style={{ color: "var(--muted)" }}>{a.lang} · aç</small></button>)}
-                {m.text && !(running && isLast) && (
+                {(m.text || m.segs) && !(running && isLast) && (
                   <div className="m-acts">
                     <CopyBtn text={m.text} />
                     <button className="m-btn-ic" aria-label="Sesli oku" onClick={() => speak(m.text)}><Volume2 className="m-ic" style={{ width: 14, height: 14 }} /></button>

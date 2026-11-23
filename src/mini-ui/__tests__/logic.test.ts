@@ -15,6 +15,7 @@ vi.mock("@/services/webSearchService", () => ({
   formatSearchResultsForAI: (q: string, r: any[]) => `ARAMA(${q}):${r.map((x) => x.title).join(",")}`,
   fetchDeepPageContent: vi.fn(async (u: string) => `SAYFA:${u}`),
 }));
+vi.mock("@/lib/aiTerminalBridge", () => ({ execTerminal: vi.fn(async () => ({ cmd: "", stdout: "", stderr: "", code: 0 })) }));
 vi.mock("@/services/weatherService", () => ({ fetchLiveWeather: vi.fn(async () => ({ city: "Gaziantep", country: "Türkiye", formattedSummary: "Gaziantep 21°C açık" })) }));
 
 import * as store from "../store";
@@ -152,5 +153,6 @@ describe("sohbet hattı (send)", () => {
     expect(calls.length).toBe(before + 1);
     expect(store.getState().chats[0].msgs).toHaveLength(2);
   });
-  it("buildContext boşken boş döner", () => { expect(buildContext(store.createChat())).toBe(""); });
+  it("buildContext: komut çalıştırma kapalı ve ayar yokken boş döner", () => { store.setSetting("runCommands", false); expect(buildContext(store.createChat())).toBe(""); });
+  it("buildContext: komut çalıştırma açıkken [[TERM]] yönergesi eklenir", () => { expect(buildContext(store.createChat())).toContain("[[TERM:"); });
 });

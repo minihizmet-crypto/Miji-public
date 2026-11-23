@@ -176,6 +176,7 @@ export function Plugins() {
   const has = (s: string) => s.toLowerCase().includes(q.toLowerCase());
   const builtin = [
     { k: "webSearch" as const, n: "Web araması", d: "Güncel sorularda internette arar, kaynakları gösterir", t: "Bağdaştırıcı" },
+    { k: "runCommands" as const, n: "Komut çalıştırıcı", d: "bash, python, node, java… kodu sandbox'ta çalıştırır, çıktıyı sohbette gösterir", t: "Bağdaştırıcı" },
     { k: "plugWeather" as const, n: "Hava durumu", d: "Şehir sorulduğunda canlı hava durumunu getirir", t: "Bağdaştırıcı" },
     { k: "plugPages" as const, n: "Sayfa okuyucu", d: "Mesajındaki bağlantıların içeriğini okur", t: "Bağdaştırıcı" },
   ].filter((b) => has(b.n) && (tab === "Tümü" || tab === "Bağdaştırıcılar"));

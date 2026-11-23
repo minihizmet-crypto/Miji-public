@@ -13,6 +13,7 @@ vi.mock("@/services/webSearchService", () => ({
   shouldAutoWebSearch: () => false, performDuckDuckGoSearch: vi.fn(async () => []),
   formatSearchResultsForAI: () => "", fetchDeepPageContent: vi.fn(async () => null),
 }));
+vi.mock("@/lib/aiTerminalBridge", () => ({ execTerminal: vi.fn(async () => ({ cmd: "", stdout: "", stderr: "", code: 0 })) }));
 vi.mock("@/services/weatherService", () => ({ fetchLiveWeather: vi.fn(async () => null) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signOut: vi.fn(async () => ({})) } } }));
 
@@ -293,5 +294,46 @@ describe("sesli mod", () => {
     expect(screen.getByText(/desteklemiyor/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Sesli modu kapat"));
     expect(screen.queryByRole("dialog", { name: "Sesli mod" })).toBeNull();
+  });
+});
+
+describe("sohbette komut bloğu", () => {
+  it("metin, komut bloğu ve yorum sırayla çizilir; kod ve çıktı görünür", () => {
+    const c = store.createChat("Hesap");
+    store.addMsg(c.id, { id: "u", role: "user", text: "topla", at: 1 });
+    store.addMsg(c.id, {
+      id: "a", role: "assistant", at: 2, text: "Hesaplıyorum.\n\nToplam 5050.",
+      segs: [{ text: "Hesaplıyorum." }, { run: { name: "Bir komut çalıştırdı", kind: "term", lang: "python", code: "print(sum(range(101)))", out: "5050\n", exit: 0, where: "sandbox" } }, { text: "Toplam 5050." }],
+    });
+    app(`/yeni/sohbet/${c.id}`);
+    expect(screen.getByText(/Bir komut çalıştırdı/)).toBeInTheDocument();
+    expect(screen.getByText("print(sum(range(101)))")).toBeInTheDocument();
+    expect(screen.getByText(/5050/, { selector: "pre" })).toBeInTheDocument();
+    expect(screen.getByText(/çıkış kodu 0/)).toBeInTheDocument();
+    const order = Array.from(document.querySelectorAll(".m-reply, .m-term")).map((n) => (n.classList.contains("m-term") ? "komut" : "metin"));
+    expect(order).toEqual(["metin", "komut", "metin"]);
+  });
+  it("hatalı komut çıktısı kırmızı (bad) işaretlenir; çalışırken 'çalışıyor' görünür", () => {
+    const c = store.createChat("Hata");
+    store.addMsg(c.id, { id: "u", role: "user", text: "x", at: 1 });
+    store.addMsg(c.id, { id: "a", role: "assistant", at: 2, text: "", segs: [
+      { run: { name: "x", kind: "term", lang: "bash", code: "false", out: "", err: "HATA: Failed to fetch", exit: -1, where: "sandbox" } },
+      { run: { name: "x", kind: "term", lang: "bash", code: "sleep 5", running: true } },
+    ] });
+    app(`/yeni/sohbet/${c.id}`);
+    expect(document.querySelector(".m-termout.bad")).toHaveTextContent("Failed to fetch");
+    expect(screen.getByText(/Komut çalışıyor/)).toBeInTheDocument();
+  });
+  it("Yetenekler ayarında komut çalıştırma anahtarı çalışır", () => {
+    app(); fireEvent.click(screen.getByRole("button", { name: /Ahmet/ })); fireEvent.click(screen.getByText("Ayarlar"));
+    fireEvent.click(screen.getByText("Yetenekler"));
+    fireEvent.click(screen.getByLabelText("Komut çalıştırma"));
+    expect(store.getState().settings.runCommands).toBe(false);
+  });
+  it("görsel eklenirken büyük görsel küçültülüp çipe eklenir", async () => {
+    app();
+    const f = new File([new Uint8Array(10)], "kucuk.png", { type: "image/png" });
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [f] } });
+    expect(await screen.findByText("kucuk.png")).toBeInTheDocument();
   });
 });

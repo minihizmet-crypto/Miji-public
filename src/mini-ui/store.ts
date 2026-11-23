@@ -2,8 +2,13 @@ import { useSyncExternalStore } from "react";
 
 export type Attachment = { name: string; kind: "image" | "text"; data: string; size: number };
 export type Source = { title: string; url: string; source: string };
-export type ToolRun = { name: string; detail?: string; sources?: Source[] };
-export type ChatMsg = { id: string; role: "user" | "assistant"; text: string; at: number; attachments?: Attachment[]; tools?: ToolRun[]; status?: string; fb?: "up" | "down" };
+export type ToolRun = {
+  name: string; detail?: string; sources?: Source[];
+  /** Komut çalıştırma bloğu için alanlar */
+  kind?: "term"; lang?: string; code?: string; out?: string; err?: string; exit?: number; running?: boolean; where?: "sandbox" | "tarayici";
+};
+export type Segment = { text?: string; run?: ToolRun };
+export type ChatMsg = { id: string; role: "user" | "assistant"; text: string; at: number; attachments?: Attachment[]; tools?: ToolRun[]; segs?: Segment[]; status?: string; fb?: "up" | "down" };
 export type Chat = { id: string; title: string; pinned?: boolean; project?: string | null; msgs: ChatMsg[]; updated: number };
 export type Project = { id: string; name: string; instructions?: string };
 export type Skill = { id: string; name: string; desc: string; prompt: string; on: boolean };
@@ -26,6 +31,7 @@ export type Settings = {
   orgId: string;
   instructions: string;
   webSearch: boolean;
+  runCommands: boolean;
   plugWeather: boolean;
   plugPages: boolean;
   uploads: boolean;
@@ -54,7 +60,7 @@ const defaults = (): State => ({
   settings: {
     theme: "system", uiFont: "default", replyFont: "serif", width: "narrow", motion: "system", contrast: "system",
     lang: "tr", model: "joy", effort: "Düşük", fullName: "", nickname: "", job: "", avatar: "", orgId: uuid(), instructions: "",
-    webSearch: true, plugWeather: true, plugPages: true, uploads: true, showArtifacts: true, design: "none", notify: false,
+    webSearch: true, runCommands: true, plugWeather: true, plugPages: true, uploads: true, showArtifacts: true, design: "none", notify: false,
     voiceName: "", voiceRate: 1, sideClosed: false, planHidden: false,
   },
 });

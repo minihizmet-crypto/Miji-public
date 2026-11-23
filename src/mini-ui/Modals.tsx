@@ -109,6 +109,7 @@ export function SettingsModal({ tab: first, onClose }: { tab?: string; onClose: 
           {tab === "yetenekler" && <>
             <h3>Yetenekler</h3>
             <Row title="Web araması" desc="Güncel sorularda internette arar ve kaynakları gösterir."><Sw k="webSearch" label="Web araması" /></Row>
+            <Row title="Komut çalıştırma" desc="Mini gerektiğinde kod/komut çalıştırır (bash, python, node…) ve çıktıyı sohbette gösterir."><Sw k="runCommands" label="Komut çalıştırma" /></Row>
             <Row title="Dosya yükleme" desc="Görsel ve metin/kod dosyası eklemeye izin verin."><Sw k="uploads" label="Dosya yükleme" /></Row>
             <Row title="Yapıt kartları" desc="Yanıttaki kod ve sayfaları önizleme/indirme kartı olarak gösterin."><Sw k="showArtifacts" label="Yapıt kartları" /></Row>
             <Row title="Hava durumu eklentisi" desc="Şehir sorulduğunda canlı veri getirir."><Sw k="plugWeather" label="Hava durumu" /></Row>

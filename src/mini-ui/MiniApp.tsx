@@ -64,13 +64,13 @@ export default function MiniApp() {
 
   return (
     <MiniCtx.Provider value={ctx}>
-      <div className="mu" data-theme={theme} data-ui={settings.uiFont} data-reply={settings.replyFont} data-width={settings.width} data-motion={settings.motion} data-contrast={settings.contrast}>
+      <div className="mu" data-theme={theme} data-ui={settings.uiFont} data-reply={settings.replyFont} data-width={settings.width} data-motion={settings.motion} data-contrast={settings.contrast} data-side={closed ? "closed" : "open"}>
         {!login && <Sidebar open={drawer} closed={closed} onClose={() => setDrawer(false)} onShare={(c) => setModal({ k: "share", chat: c })} onLogout={logout} />}
         <main className="m-main">
           {!login && (
             <div style={{ position: "absolute", top: 8, left: 10, zIndex: 5, display: "flex", gap: 2 }}>
               <button className="m-btn-ic m-menu-btn" aria-label="Menü" onClick={() => setDrawer(true)}><Menu className="m-ic" /></button>
-              {closed && <><button className="m-btn-ic" aria-label="Kenar çubuğunu aç" onClick={() => setClosed(false)}><PanelLeft className="m-ic" /></button><button className="m-btn-ic" aria-label="Yeni" onClick={() => nav("/yeni")}><Plus className="m-ic" /></button><button className="m-btn-ic" aria-label="Ara" onClick={() => setModal({ k: "search" })}><Search className="m-ic" /></button></>}
+              {closed && <><button className="m-btn-ic m-desk-only" aria-label="Kenar çubuğunu aç" onClick={() => setClosed(false)}><PanelLeft className="m-ic" /></button><button className="m-btn-ic m-desk-only" aria-label="Yeni" onClick={() => nav("/yeni")}><Plus className="m-ic" /></button><button className="m-btn-ic m-desk-only" aria-label="Ara" onClick={() => setModal({ k: "search" })}><Search className="m-ic" /></button></>}
             </div>
           )}
           <Routes>

@@ -182,3 +182,37 @@ table.m-t{width:100%;border-collapse:collapse;font-size:12px}
 .m-fb.on{color:var(--accent)}
 .m-code-prev{border:0;width:100%;height:60dvh;background:#fff;border-radius:10px}
 .m-check{width:16px;height:16px;accent-color:var(--accent)}
+/* komut bloğu */
+.m-term{margin:10px 0}
+.m-termbox{margin:6px 0 0 22px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-family:var(--ui)}
+.m-termlab{font-size:11px;color:var(--muted);margin:4px 0}
+.m-termcode,.m-termout{margin:0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;color:var(--text)}
+.m-termout.bad{color:var(--danger)}
+/* mobil düzeltmeler */
+.m-title{min-width:0;max-width:100%}
+.m-title>span,.m-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-model{white-space:nowrap}
+.m-seg button{white-space:nowrap}
+@media(max-width:780px){
+ .m-top{padding-left:46px;padding-right:10px;gap:6px}
+ .m-top .mid{display:none}
+ .m-top>div:first-child{min-width:0;flex:1;margin-left:0!important}
+ .m-title{max-width:100%;font-size:13px}
+ .m-share{flex:none}
+ .m-ph{flex-wrap:wrap;margin-left:34px!important;gap:6px}
+ .m-ph .sp{display:none}
+ .m-h1{font-size:21px;flex:1 1 100%}
+ .m-foot span:last-child{display:none}
+ .m-foot{justify-content:center;text-align:center}
+ .m-row{gap:2px}
+ .m-model{font-size:11.5px;padding:5px 4px}
+ .m-seg button{padding:4px 8px}
+ .m-comp{padding:10px 8px 6px;border-radius:16px}
+ .m-desk-only{display:none!important}
+ .m-scroll{padding:8px 12px 20px}
+}
+.m-tt{position:relative;min-width:0}
+.mu[data-side=closed] .m-tt{margin-left:108px}
+@media(max-width:780px){.mu[data-side=closed] .m-tt{margin-left:0}}
+.m-tt-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.m-title .m-ic{flex:none}

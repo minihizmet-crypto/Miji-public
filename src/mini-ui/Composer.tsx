@@ -4,27 +4,28 @@ import { ArrowUp, AudioLines, Check, ChevronDown, ChevronRight, FileText, Globe,
 import { Pop } from "./ui";
 import { addProject, addSkill, DESIGNS, MODELS, patchSkill, setSetting, useStore, type Attachment, type Effort } from "./store";
 import { stopStreaming } from "./chat";
+import { compressImage } from "./image";
 
 const EFFORTS: { v: Effort; tag?: string; warn?: string }[] = [
   { v: "Düşük" }, { v: "Orta", tag: "Önerilen" }, { v: "Yüksek" }, { v: "Ekstra yüksek" }, { v: "Maksimum", warn: "5× veya daha fazla kullanım" },
 ];
 const TEXT_EXT = /\.(txt|md|json|csv|tsv|js|jsx|ts|tsx|py|html|css|xml|yml|yaml|sql|sh|java|c|cpp|go|rs|php|log|ini|env)$/i;
-const MAX_TEXT = 200_000, MAX_IMG = 5_000_000;
+const MAX_TEXT = 200_000;
 
 export async function readFiles(files: FileList | File[]): Promise<{ ok: Attachment[]; errors: string[] }> {
   const ok: Attachment[] = [], errors: string[] = [];
   for (const f of Array.from(files)) {
     try {
       if (f.type.startsWith("image/")) {
-        if (f.size > MAX_IMG) { errors.push(`${f.name}: görsel 5 MB’dan büyük`); continue; }
-        const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
-        ok.push({ name: f.name, kind: "image", data, size: f.size });
+        if (f.size > 25_000_000) { errors.push(`${f.name}: görsel 25 MB’dan büyük`); continue; }
+        const data = await compressImage(f);
+        ok.push({ name: f.name, kind: "image", data, size: data.length });
       } else if (f.type.startsWith("text/") || TEXT_EXT.test(f.name) || f.type === "application/json") {
         if (f.size > MAX_TEXT) { errors.push(`${f.name}: dosya 200 KB’dan büyük`); continue; }
         const data = typeof (f as any).text === "function" ? await f.text() : await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(f); });
         ok.push({ name: f.name, kind: "text", data, size: f.size });
       } else errors.push(`${f.name}: bu dosya türü desteklenmiyor (görsel ve metin/kod dosyaları eklenebilir)`);
-    } catch { errors.push(`${f.name}: okunamadı`); }
+    } catch (e: any) { errors.push(`${f.name}: ${e?.message || "okunamadı"}`); }
   }
   return { ok, errors };
 }
@@ -133,6 +134,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
                 {menu === "plugins" && (
                   <div className="m-pop" style={{ ...sub, width: 270 }}>
                     <input className="m-input" autoFocus placeholder="Eklenti arayın" aria-label="Eklenti ara" value={eq} onChange={(e) => setEq(e.target.value)} />
+                    {"komut çalıştırıcı".includes(eq.toLowerCase()) && <div className="m-mi"><span className="grow">Komut çalıştırıcı</span><button className={`m-sw ${settings.runCommands ? "on" : ""}`} role="switch" aria-checked={settings.runCommands} aria-label="Komut çalıştırıcı" onClick={() => setSetting("runCommands", !settings.runCommands)} /></div>}
                     {"hava durumu".includes(eq.toLowerCase()) && <div className="m-mi"><span className="grow">Hava durumu</span><button className={`m-sw ${settings.plugWeather ? "on" : ""}`} role="switch" aria-checked={settings.plugWeather} aria-label="Hava durumu" onClick={() => setSetting("plugWeather", !settings.plugWeather)} /></div>}
                     {"sayfa okuyucu".includes(eq.toLowerCase()) && <div className="m-mi"><span className="grow">Sayfa okuyucu</span><button className={`m-sw ${settings.plugPages ? "on" : ""}`} role="switch" aria-checked={settings.plugPages} aria-label="Sayfa okuyucu" onClick={() => setSetting("plugPages", !settings.plugPages)} /></div>}
                     {plugged.length > 0 && <div className="m-hr" />}
