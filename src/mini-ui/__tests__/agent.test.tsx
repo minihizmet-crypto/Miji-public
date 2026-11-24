@@ -47,7 +47,8 @@ describe("ajan modu (E2B)", () => {
     const final = await sendAgent(c.id, "bir klasör oluştur ve dosya yaz");
     expect(final).toBe("Klasörü oluşturdum.");
     const body = agentCalls[0];
-    expect(body).toMatchObject({ operation: "run", sandboxId: "sbx-1", intent: { tools: true, desktop: false } });
+    expect(body).toMatchObject({ operation: "run", sandboxId: "sbx-1" });
+    expect(body.intent).toBeUndefined(); // niyeti sunucu sınıflandırır; "merhaba" için sandbox açılmaz
     expect(body.prompt).toBe("bir klasör oluştur ve dosya yaz");
     expect(body.history.map((h: any) => h.content)).toEqual(["selam", "merhaba"]);
     expect(body.connectors).toMatchObject({ youtube: true });

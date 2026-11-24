@@ -8,7 +8,7 @@
 .mu[data-contrast=high]{--muted:#3a3a38;--line:#9a988f}
 .mu[data-motion=reduce] *{transition:none!important;animation:none!important}
 .mu *{box-sizing:border-box}
-.mu button{font:inherit;color:inherit;cursor:pointer}
+:where(.mu) button{font:inherit;color:inherit;cursor:pointer}
 .mu a{color:var(--accent)}
 .m-serif{font-family:var(--serif)}
 .m-ic{width:16px;height:16px;flex:none}
@@ -221,3 +221,15 @@ table.m-t{width:100%;border-collapse:collapse;font-size:12px}
 .m-step.bad{color:var(--danger)}
 .m-approve{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;margin:10px 0}
 .m-toast{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;z-index:100;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;box-shadow:var(--shadow);max-width:90%}
+
+/* sınıf renkleri (.m-dark, .m-light, .m-send…) artık eziliyor değil */
+.m-light,.m-dark{white-space:nowrap}
+.m-send.stop{white-space:nowrap}
+@media(max-width:780px){
+ /* + ve model menüleri: ekrana sığan alt sayfa; iç içe menüler satır içinde açılır */
+ .m-pop.m-sheet{position:fixed!important;left:8px!important;right:8px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 96px)!important;top:auto!important;width:auto!important;max-height:62dvh;overflow:auto}
+ .m-pop .m-pop{position:static!important;width:auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;box-shadow:none;border:0;margin:2px 0 4px 12px;padding:0}
+ .m-send.stop{width:32px;padding:0;justify-content:center}
+ .m-send.stop .m-stop-lab{display:none}
+}
+@media(max-width:420px){.m-model span{display:none}}

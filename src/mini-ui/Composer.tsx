@@ -110,7 +110,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
         <div style={{ position: "relative" }}>
           <button className="m-btn-ic" aria-label="Ekle" aria-haspopup="menu" onClick={() => setMenu(menu === "plus" ? null : "plus")}><Plus className="m-ic" /></button>
           {menu && ["plus", "project", "design", "plugins"].includes(menu) && (
-            <Pop onClose={close} style={{ left: 0, bottom: 40, width: 250 }}>
+            <Pop onClose={close} className="m-sheet" style={{ left: 0, bottom: 40, width: 250 }}>
               <button className="m-mi" disabled={!settings.uploads} onClick={() => { close(); photoIn.current?.click(); }}><ImageIcon className="m-ic" />Fotoğraflar</button>
               <button className="m-mi" disabled={!settings.uploads} onClick={() => { close(); camIn.current?.click(); }}><Camera className="m-ic" />Kamera</button>
               <button className="m-mi" disabled={!settings.uploads} onClick={() => { close(); fileIn.current?.click(); }}><Paperclip className="m-ic" />Dosya yükle veya ekle</button>
@@ -166,7 +166,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
             {model.name} <span>{settings.effort}</span>
           </button>
           {(menu === "model" || menu === "effort") && (
-            <Pop onClose={close} style={{ right: 0, bottom: 40, width: 300 }}>
+            <Pop onClose={close} className="m-sheet" style={{ right: 0, bottom: 40, width: 300 }}>
               {MODELS.map((m) => (
                 <button key={m.id} className="m-mi" onClick={() => { setSetting("model", m.id); close(); }}>
                   <div className="grow">{m.name}<small>{m.desc}</small></div>
@@ -199,7 +199,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
           <Mic className="m-ic" /><ChevronDown className="m-ic" style={{ width: 10, height: 10 }} />
         </button>
         {busy ? (
-          <button className="m-send stop" onClick={stopStreaming}><Square className="m-ic" style={{ width: 12, height: 12 }} /> Durdur</button>
+          <button className="m-send stop" aria-label="Durdur" onClick={stopStreaming}><Square className="m-ic" style={{ width: 12, height: 12 }} /><span className="m-stop-lab"> Durdur</span></button>
         ) : can ? (
           <button className="m-send" aria-label="Gönder" onClick={submit}><ArrowUp className="m-ic" /></button>
         ) : (

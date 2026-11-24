@@ -301,8 +301,9 @@ export function Shared() {
   return (
     <div className="m-page"><div className="m-pw">
       <div className="m-ph"><h1 className="m-h1" style={{ margin: 0 }}>{data.t}</h1><span className="sp" />
-        <button className="m-dark" onClick={() => { const c = importChat(data.t, data.m.map((x) => ({ role: x.r === "u" ? "user" : "assistant", text: x.x }))); nav(`/yeni/sohbet/${c.id}`); }}>Sohbeti kendi hesabıma kopyala</button></div>
+        <button className="m-dark" disabled={!data.m.length} onClick={() => { const c = importChat(data.t, data.m.map((x) => ({ role: x.r === "u" ? "user" : "assistant", text: x.x }))); nav(`/yeni/sohbet/${c.id}`); }}>Sohbeti kendi hesabıma kopyala</button></div>
       <div className="m-note" style={{ padding: "6px 0 12px" }}>Salt okunur paylaşılan sohbet</div>
+      {!data.m.length && <div className="m-note" role="status">Bu sohbette mesaj yok.</div>}
       <div className="m-col">{data.m.map((x, i) => x.r === "u" ? <div key={i} className="m-u">{x.x}</div> : <div key={i} className="m-a m-reply"><Markdown text={x.x} /></div>)}</div>
     </div></div>
   );

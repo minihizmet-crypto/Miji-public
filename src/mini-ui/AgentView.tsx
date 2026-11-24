@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Download, ExternalLink, FilePen, Wrench, Play, SkipForward, Eye } from "lucide-react";
 import { buildAgentPhases } from "@/lib/agentEvents";
 import { stripInternalText } from "@/lib/cleanText";
@@ -10,6 +10,12 @@ import type { Artifact, ChatMsg } from "./store";
 
 const b64ToBlob = (b64: string) => { const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a]); };
 
+function useSlow(on: boolean, ms = 12000) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { setSlow(false); if (!on) return; const t = setTimeout(() => setSlow(true), ms); return () => clearTimeout(t); }, [on, ms]);
+  return slow;
+}
+
 function Dots({ label }: { label?: string }) {
   return <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{label}</span>;
 }
@@ -19,6 +25,7 @@ export function AgentView({ chatId, m, running }: { chatId: string; m: ChatMsg; 
   const { phases } = useMemo(() => buildAgentPhases(m.events || []), [m.events]);
   const [art, setArt] = useState<Artifact | null>(null);
   const meta = m.agentMeta;
+  const slow = useSlow(running && !phases.some((p) => p.trace.length || p.message));
   const approveCard = m.pending && m.pending.length > 0 && (
     <div className="m-approve" role="group" aria-label="Komut onayı">
       <div style={{ fontWeight: 500, marginBottom: 6 }}>Komutu çalıştırmak için onay gerekiyor</div>
@@ -51,6 +58,7 @@ export function AgentView({ chatId, m, running }: { chatId: string; m: ChatMsg; 
         </div>
       ))}
       {!phases.length && running && <Dots label={m.status || "Ajan başlıyor…"} />}
+      {slow && <div className="m-note" role="status" style={{ padding: "4px 0" }}>Sandbox hazırlanıyor; ilk çalıştırma 30–60 saniye sürebilir. Durdur ile iptal edebilirsin.</div>}
       {approveCard}
       {(meta?.url || meta?.siteHtml || meta?.fileName) && !running && (
         <div style={{ margin: "8px 0" }}>

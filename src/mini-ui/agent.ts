@@ -32,7 +32,7 @@ export async function sendAgent(chatId: string, text: string, attachments: Attac
   try {
     if (needsLocation(clean)) await ensureLocation();
     const meta = await streamAgentSession(
-      { operation: "run", prompt: clean + files, history, sandboxId: sandboxId(), images, intent: { tools: true, desktop: false }, connectors: connectorsPayload() },
+      { operation: "run", prompt: clean + files, history, sandboxId: sandboxId(), images, connectors: connectorsPayload() },
       {
         signal: signal(),
         onEvent: (snap) => {
