@@ -10,6 +10,7 @@ import VoiceMode from "./VoiceMode";
 import { Chats, Downloads, Files, Login, Plugins, ProjectDetail, Projects, Shared } from "./Pages";
 import { LanguageModal, SearchModal, SettingsModal } from "./Modals";
 import { MiniCtx, useMini } from "./ctx";
+import { finishGoogleAuth } from "@/lib/connectors";
 import { createChat, setSetting, useStore, type Chat } from "./store";
 
 function readUser() {
@@ -41,7 +42,17 @@ export default function MiniApp() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  const [notice, setNotice] = useState("");
   useEffect(() => { document.title = "Mini AI"; }, []);
+  // Google'dan dönüş (?code&state index.html'de yakalanır) burada tamamlanır.
+  useEffect(() => {
+    finishGoogleAuth().then((r) => {
+      if (!r) return;
+      setNotice(r.ok ? `Google hesabı bağlandı${r.email ? `: ${r.email}` : ""}` : r.error || "Bağlantı kurulamadı.");
+      nav("/yeni/eklentiler", { replace: true });
+      setTimeout(() => setNotice(""), 7000);
+    }).catch(() => {});
+  }, []); // eslint-disable-line
   useEffect(() => {
     const f = (e: Event) => setVoice({ chat: (e as CustomEvent).detail ?? null });
     window.addEventListener("mini-voice", f);
@@ -87,6 +98,7 @@ export default function MiniApp() {
             <Route path="*" element={<Navigate to="/yeni" replace />} />
           </Routes>
         </main>
+        {notice && <div className="m-toast" role="status">{notice}</div>}
         {drawer && <div style={{ position: "absolute", inset: 0, zIndex: 60, background: "var(--ov)" }} onClick={() => setDrawer(false)} />}
         {modal?.k === "search" && <SearchModal onClose={() => setModal(null)} />}
         {modal?.k === "lang" && <LanguageModal onClose={() => setModal(null)} />}

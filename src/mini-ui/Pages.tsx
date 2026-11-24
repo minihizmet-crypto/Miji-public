@@ -6,6 +6,7 @@ import { addProject, addSkill, ago, createChat, deleteChats, deleteProject, dele
 import { ArtifactModal, download } from "./Artifacts";
 import { decodeChat, type SharedChat } from "./share";
 import Composer from "./Composer";
+import { askLocation, disconnectGoogle, getGoogle, getMaps, setMaps, setYoutube, startGoogleAuth, youtubeOn } from "@/lib/connectors";
 import { send, useBusy } from "./chat";
 
 export function Chats() {
@@ -168,6 +169,46 @@ function SkillForm({ initial, onClose }: { initial?: { id: string; name: string;
   );
 }
 
+
+/** Eski sürümdeki gerçek bağdaştırıcılar: Google Workspace (Gmail + Drive, salt okunur), YouTube, Haritalar. Ajan modunda kullanılır. */
+export function Connectors({ q }: { q: string }) {
+  const [, setTick] = useState(0);
+  const bump = () => setTick((t) => t + 1);
+  const [note, setNote] = useState("");
+  const g = getGoogle(), yt = youtubeOn(), mp = getMaps();
+  const show = (...k: string[]) => !q || k.some((x) => x.includes(q.toLowerCase()));
+  const hasLoc = typeof mp?.lat === "number" && typeof mp?.lon === "number";
+  return (
+    <>
+      {note && <div className="m-note" role="status" style={{ color: "var(--danger)", padding: "6px 0" }}>{note}</div>}
+      {show("google workspace", "gmail", "drive") && (
+        <div className="m-plug"><span className="lg">G</span>
+          <div style={{ flex: 1 }}>Google Workspace<small>Gmail’de e-posta arama/okuma, Drive’da dosya arama/okuma. Salt okunur: e-posta göndermez, silmez, dosya değiştirmez.</small>
+            <small>{g ? `Bağlı hesap: ${g.email || "Google hesabı"}` : "Bağlı değil"} · Ajan modunda kullanılır</small></div>
+          {g ? <button className="m-light" onClick={async () => { await disconnectGoogle(); bump(); }}>Bağlantıyı kes</button> : <button className="m-dark" onClick={() => startGoogleAuth()}>Google ile bağlan</button>}
+        </div>
+      )}
+      {show("youtube") && (
+        <div className="m-plug"><span className="lg">Y</span>
+          <div style={{ flex: 1 }}>YouTube<small>Herkese açık videoları arar ve bilgi getirir. Ajan modunda kullanılır.</small></div>
+          <button className={`m-sw ${yt ? "on" : ""}`} role="switch" aria-checked={yt} aria-label="YouTube" onClick={() => { setYoutube(!yt); bump(); }} />
+        </div>
+      )}
+      {show("haritalar", "harita", "maps") && (
+        <div className="m-plug"><span className="lg">H</span>
+          <div style={{ flex: 1 }}>Haritalar (OpenStreetMap)<small>“Yakınımdaki…” gibi sorular için isteğe bağlı yaklaşık konum (~1 km). Ajan modunda kullanılır.</small>
+            <small>{mp?.off ? "Kapalı" : hasLoc ? `Yaklaşık konum paylaşıldı (${mp!.lat}, ${mp!.lon})` : "Açık · yer adıyla arama"}</small></div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <button className="m-light" onClick={async () => { const l = await askLocation(); if (l) { setMaps({ lat: l.lat, lon: l.lon }); setNote(""); } else setNote("Konum alınamadı; tarayıcıdan konum izni ver."); bump(); }}>Konumu paylaş</button>
+            {hasLoc && <button className="m-light" onClick={() => { setMaps(null); bump(); }}>Konumu sil</button>}
+            <button className="m-light" onClick={() => { setMaps(mp?.off ? null : { off: true }); bump(); }}>{mp?.off ? "Aç" : "Kapat"}</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Plugins() {
   const { settings, skills } = useStore();
   const [tab, setTab] = useState("Tümü");
@@ -189,6 +230,7 @@ export function Plugins() {
         <input className="m-input" placeholder="Ara" aria-label="Eklenti ara" value={q} onChange={(e) => setQ(e.target.value)} /><button className="m-dark" onClick={() => setForm("new")}>Ekle</button>
       </div>
       <div className="m-tabs">{["Tümü", "Bağdaştırıcılar", "Skills"].map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
+      {(tab === "Tümü" || tab === "Bağdaştırıcılar") && <><div className="m-sec" style={{ paddingLeft: 0 }}>Hesap bağlantıları</div><Connectors q={q} /></>}
       {builtin.length > 0 && <div className="m-sec" style={{ paddingLeft: 0 }}>Bağdaştırıcılar</div>}
       {builtin.map((b) => (
         <div key={b.k} className="m-plug"><span className="lg">{b.n[0]}</span><div style={{ flex: 1 }}>{b.n}<small>{b.d}</small></div>

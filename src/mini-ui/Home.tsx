@@ -5,6 +5,7 @@ import Composer from "./Composer";
 import { LOGO } from "./ui";
 import { createChat, useStore } from "./store";
 import { send } from "./chat";
+import { generateInChat } from "./media";
 import { useMini } from "./ctx";
 
 const CHIPS = [
@@ -30,7 +31,7 @@ export default function Home() {
   return (
     <div className="m-home">
       <div className="m-hi"><img src={LOGO} alt="" />Hoş geldin, {name}</div>
-      <Composer onSend={start} initial={seed} autoFocus project={project} onProject={setProject} onVoice={() => window.dispatchEvent(new CustomEvent("mini-voice", { detail: null }))} />
+      <Composer onSend={start} onGenerate={(t) => { const c = createChat("Yeni sohbet", project); nav(`/yeni/sohbet/${c.id}`); generateInChat(c.id, t); }} initial={seed} autoFocus project={project} onProject={setProject} onVoice={() => window.dispatchEvent(new CustomEvent("mini-voice", { detail: null }))} />
       <div className="m-chips">
         {CHIPS.map((c) => <button key={c.t} onClick={() => setSeed(c.p + (seed === c.p ? " " : ""))}><c.i className="m-ic" />{c.t}</button>)}
       </div>

@@ -120,13 +120,22 @@ describe("sohbet hattı (send)", () => {
     expect(lastUserContent()).toContain("Gaziantep 21°C açık");
     expect(lastUserContent()).toContain("SAYFA:https://ornek.com/x");
   });
-  it("metin eki isteme girer, görsel image_url parçası olur", async () => {
+  it("metin eki isteme girer; görsel image_url parçası olur ve /api/mobile-chat yoluyla gider", async () => {
+    const sent: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => {
+      sent.push({ url, body: JSON.parse(init.body) });
+      const enc = new TextEncoder();
+      return new Response(new ReadableStream({ start(c) { c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"Görsel tamam"}}]}\n\ndata: [DONE]\n\n')); c.close(); } }), { status: 200 });
+    }));
     const c = store.createChat();
-    await send(c.id, "incele", [{ name: "a.txt", kind: "text", data: "GİZLİ-İÇERİK", size: 3 }, { name: "r.png", kind: "image", data: "data:image/png;base64,AAAA", size: 4 }]);
-    const content = lastUserContent();
-    expect(Array.isArray(content)).toBe(true);
+    const out = await send(c.id, "incele", [{ name: "a.txt", kind: "text", data: "GİZLİ-İÇERİK", size: 3 }, { name: "r.png", kind: "image", data: "data:image/png;base64,AAAA", size: 4 }]);
+    vi.unstubAllGlobals();
+    expect(out).toBe("Görsel tamam");
+    expect(sent[0].url).toBe("/api/mobile-chat");
+    const content = sent[0].body.messages[sent[0].body.messages.length - 1].content;
     expect(content[0].text).toContain("GİZLİ-İÇERİK");
     expect(content[1]).toEqual({ type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } });
+    expect(calls.length).toBe(0); // /chatrequest hiç çağrılmadı
   });
   it("hata olursa kullanıcıya anlaşılır mesaj bırakır", async () => {
     const mod: any = await import("@/services/aiProviderService");

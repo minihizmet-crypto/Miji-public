@@ -8,7 +8,12 @@ export type ToolRun = {
   kind?: "term"; lang?: string; code?: string; out?: string; err?: string; exit?: number; running?: boolean; where?: "sandbox" | "tarayici";
 };
 export type Segment = { text?: string; run?: ToolRun };
-export type ChatMsg = { id: string; role: "user" | "assistant"; text: string; at: number; attachments?: Attachment[]; tools?: ToolRun[]; segs?: Segment[]; status?: string; fb?: "up" | "down" };
+export type Media = { kind: "image"; src: string; title?: string };
+export type Pending = { id?: string; name: string; args: any };
+export type AgentMeta = { url?: string; fileName?: string; fileBase64?: string; siteHtml?: string };
+export type ChatMsg = { id: string; role: "user" | "assistant"; text: string; at: number; attachments?: Attachment[]; tools?: ToolRun[]; segs?: Segment[]; status?: string; fb?: "up" | "down";
+  /** Ajan modu: SSE olayları, onay bekleyen komutlar ve çıktılar */
+  events?: any[]; agentMeta?: AgentMeta; pending?: Pending[]; media?: Media[] };
 export type Chat = { id: string; title: string; pinned?: boolean; project?: string | null; msgs: ChatMsg[]; updated: number };
 export type Project = { id: string; name: string; instructions?: string };
 export type Skill = { id: string; name: string; desc: string; prompt: string; on: boolean };
@@ -30,6 +35,7 @@ export type Settings = {
   avatar: string;
   orgId: string;
   instructions: string;
+  mode: "chat" | "agent";
   webSearch: boolean;
   runCommands: boolean;
   plugWeather: boolean;
@@ -60,7 +66,7 @@ const defaults = (): State => ({
   settings: {
     theme: "system", uiFont: "default", replyFont: "serif", width: "narrow", motion: "system", contrast: "system",
     lang: "tr", model: "joy", effort: "Düşük", fullName: "", nickname: "", job: "", avatar: "", orgId: uuid(), instructions: "",
-    webSearch: true, runCommands: true, plugWeather: true, plugPages: true, uploads: true, showArtifacts: true, design: "none", notify: false,
+    mode: "chat", webSearch: true, runCommands: true, plugWeather: true, plugPages: true, uploads: true, showArtifacts: true, design: "none", notify: false,
     voiceName: "", voiceRate: 1, sideClosed: false, planHidden: false,
   },
 });
@@ -79,9 +85,16 @@ function load(): State {
 
 let state: State = load();
 const subs = new Set<() => void>();
+let lazy = false;
+let timer: ReturnType<typeof setTimeout> | null = null;
+const persist = () => { timer = null; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+/** Akış sırasında (çok sık güncelleme) diske yazmayı geciktirir; akış bitince hemen yazar. */
+export function setLazyPersist(on: boolean) { lazy = on; if (!on) { if (timer) clearTimeout(timer); persist(); } }
+export const flushStore = () => { if (timer) clearTimeout(timer); persist(); };
+if (typeof window !== "undefined") window.addEventListener("pagehide", flushStore);
 function commit(next: State) {
   state = next;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  if (lazy) { if (!timer) timer = setTimeout(persist, 400); } else persist();
   subs.forEach((f) => f());
 }
 const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f); };

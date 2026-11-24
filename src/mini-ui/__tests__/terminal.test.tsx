@@ -18,6 +18,7 @@ vi.mock("@/lib/aiTerminalBridge", () => ({ execTerminal: (c: string) => exec(c) 
 
 import * as store from "../store";
 import { BODY_BUDGET, fitBudget, friendlyError, send } from "../chat";
+import { bytesOf } from "../transport";
 import { extractBlocks, parseCommand, runCommand, stripBlocks, WORKER_SRC } from "../runner";
 import { compressImage } from "../image";
 
@@ -181,15 +182,15 @@ describe("istek boyutu bütçesi", () => {
   });
   it("küçük istekte dokunmaz", () => { const m = [{ role: "user", content: "a" }] as any; expect(fitBudget(m)).toEqual(m); });
   it("sunucu 413 hatasını anlaşılır Türkçeye çevirir", () => {
-    expect(friendlyError(new Error('{"error":"Body too large (>256 KB)."}'))).toContain("256 KB");
+    expect(friendlyError(new Error('{"error":"Body too large (>256 KB)."}'))).toContain("boyut sınırını");
+    expect(friendlyError(new Error('Gövde çok büyük. Maksimum 10 KB gönderilebilir.'))).toContain("boyut sınırını");
     expect(friendlyError(new Error("Failed to fetch"))).toContain("Bağlantı");
     expect(friendlyError(new Error("kaboom"))).toContain("kaboom");
   });
   it("görsel ve metin eki bütçeyi aşmaz", async () => {
     const c = store.createChat();
     await send(c.id, "bak", [{ name: "a.txt", kind: "text", data: big(300_000), size: 1 }]);
-    const sent = JSON.stringify(calls[0]);
-    expect(sent.length).toBeLessThanOrEqual(BODY_BUDGET + 100);
+    expect(bytesOf(calls[0])).toBeLessThanOrEqual(9_000);
   });
 });
 

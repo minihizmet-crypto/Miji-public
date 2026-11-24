@@ -216,3 +216,8 @@ table.m-t{width:100%;border-collapse:collapse;font-size:12px}
 @media(max-width:780px){.mu[data-side=closed] .m-tt{margin-left:0}}
 .m-tt-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .m-title .m-ic{flex:none}
+.m-agent{margin:6px 0}
+.m-step{display:flex;align-items:center;gap:6px;margin:4px 0}
+.m-step.bad{color:var(--danger)}
+.m-approve{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;margin:10px 0}
+.m-toast{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;z-index:100;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;box-shadow:var(--shadow);max-width:90%}

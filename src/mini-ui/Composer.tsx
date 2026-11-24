@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowUp, AudioLines, Check, ChevronDown, ChevronRight, FileText, Globe, Layers, Mic, Paperclip, Palette, Plug, Plus, Square, X, ExternalLink } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowUp, AudioLines, Camera, Check, ChevronDown, ChevronRight, FileText, Globe, Image as ImageIcon, Layers, Mic, Paperclip, Palette, Plug, Plus, Sparkles, Square, X, ExternalLink } from "lucide-react";
 import { Pop } from "./ui";
 import { addProject, addSkill, DESIGNS, MODELS, patchSkill, setSetting, useStore, type Attachment, type Effort } from "./store";
-import { stopStreaming } from "./chat";
+import { stopStreaming } from "./busy";
 import { compressImage } from "./image";
 
 const EFFORTS: { v: Effort; tag?: string; warn?: string }[] = [
@@ -32,19 +32,21 @@ export async function readFiles(files: FileList | File[]): Promise<{ ok: Attachm
 
 type Menu = null | "model" | "effort" | "plus" | "project" | "design" | "plugins";
 
-export default function Composer({ onSend, busy, placeholder = "Bugün sana nasıl yardımcı olabilirim?", initial = "", autoFocus, project, onProject, onVoice }: {
+export default function Composer({ onSend, busy, placeholder = "Bugün sana nasıl yardımcı olabilirim?", initial = "", autoFocus, project, onProject, onVoice, onGenerate }: {
   onSend: (t: string, a: Attachment[]) => void; busy?: boolean; placeholder?: string; initial?: string; autoFocus?: boolean;
-  project?: string | null; onProject?: (id: string | null) => void; onVoice?: () => void;
+  project?: string | null; onProject?: (id: string | null) => void; onVoice?: () => void; onGenerate?: (text: string) => void;
 }) {
   const { settings, projects, skills } = useStore();
-  const nav = useNavigate();
-  const [text, setText] = useState(initial);
+    const [text, setText] = useState(initial);
   const [menu, setMenu] = useState<Menu>(null);
   const [listening, setListening] = useState(false);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [err, setErr] = useState("");
   const [pq, setPq] = useState("");
   const [eq, setEq] = useState("");
+  const [gen, setGen] = useState(false);
+  const photoIn = useRef<HTMLInputElement>(null);
+  const camIn = useRef<HTMLInputElement>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileIn = useRef<HTMLInputElement>(null);
   const rec = useRef<any>(null);
@@ -55,7 +57,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
 
   const model = MODELS.find((m) => m.id === settings.model) || MODELS[0];
   const can = (text.trim() || files.length) && !busy;
-  const submit = () => { if (!can) return; onSend(text, files); setText(""); setFiles([]); setErr(""); };
+  const submit = () => { if (!can) return; if (gen && onGenerate) { onGenerate(text); setGen(false); } else onSend(text, files); setText(""); setFiles([]); setErr(""); };
   const close = () => setMenu(null);
 
   const pick = async (list: FileList | File[]) => {
@@ -94,19 +96,25 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
           ))}
         </div>
       )}
-      <textarea ref={ta} rows={1} value={listening ? "" : text} placeholder={listening ? "Dinliyor…" : placeholder} aria-label="Mesaj"
+      <textarea ref={ta} rows={1} value={listening ? "" : text} placeholder={listening ? "Dinliyor…" : gen ? "Oluşturmak istediğin görseli anlat…" : settings.mode === "agent" ? "Mini’ye bir görev ver… (ör: bir klasör oluştur ve dosya yaz)" : placeholder} aria-label="Mesaj"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); submit(); } }} />
       {err && <div className="m-note" role="alert" style={{ color: "var(--danger)", padding: "2px 6px" }}>{err}</div>}
       {project && <div className="m-note" style={{ padding: "0 6px 4px" }}>Proje: {projects.find((p) => p.id === project)?.name}</div>}
       <input ref={fileIn} type="file" hidden multiple accept="image/*,text/*,.json,.csv,.md,.js,.jsx,.ts,.tsx,.py,.html,.css,.xml,.yml,.yaml,.sql,.sh" data-testid="file-input"
         onChange={(e) => { if (e.target.files) pick(e.target.files); e.target.value = ""; }} />
+      <input ref={photoIn} type="file" hidden accept="image/*" multiple data-testid="photo-input" onChange={(e) => { if (e.target.files) pick(e.target.files); e.target.value = ""; }} />
+      <input ref={camIn} type="file" hidden accept="image/*" capture="environment" data-testid="camera-input" onChange={(e) => { if (e.target.files) pick(e.target.files); e.target.value = ""; }} />
+      {gen && <div className="m-note" style={{ padding: "0 6px 4px", display: "flex", alignItems: "center", gap: 6 }}><Sparkles className="m-ic" style={{ width: 13, height: 13 }} />Görüntü oluştur <button aria-label="Görüntü oluşturmayı kapat" style={{ border: 0, background: "none", color: "var(--muted)", display: "inline-flex" }} onClick={() => setGen(false)}><X className="m-ic" style={{ width: 12, height: 12 }} /></button></div>}
       <div className="m-row">
         <div style={{ position: "relative" }}>
           <button className="m-btn-ic" aria-label="Ekle" aria-haspopup="menu" onClick={() => setMenu(menu === "plus" ? null : "plus")}><Plus className="m-ic" /></button>
           {menu && ["plus", "project", "design", "plugins"].includes(menu) && (
             <Pop onClose={close} style={{ left: 0, bottom: 40, width: 250 }}>
+              <button className="m-mi" disabled={!settings.uploads} onClick={() => { close(); photoIn.current?.click(); }}><ImageIcon className="m-ic" />Fotoğraflar</button>
+              <button className="m-mi" disabled={!settings.uploads} onClick={() => { close(); camIn.current?.click(); }}><Camera className="m-ic" />Kamera</button>
               <button className="m-mi" disabled={!settings.uploads} onClick={() => { close(); fileIn.current?.click(); }}><Paperclip className="m-ic" />Dosya yükle veya ekle</button>
+              <button className="m-mi" disabled={!onGenerate} onClick={() => { close(); setGen(true); ta.current?.focus(); }}><Sparkles className="m-ic" />Görüntü oluştur<span className="tag" style={{ marginLeft: "auto" }}>Yeni</span></button>
               <div style={{ position: "relative" }}>
                 <button className={`m-mi ${menu === "project" ? "hl" : ""}`} onClick={() => setMenu(menu === "project" ? "plus" : "project")}><Layers className="m-ic" />Projeye ekle<ChevronRight className="m-ic chev" /></button>
                 {menu === "project" && (
@@ -150,8 +158,8 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
           )}
         </div>
         <div className="m-seg" role="tablist">
-          <button className="on" role="tab" aria-selected="true">Sohbet</button>
-          <button role="tab" aria-selected="false" onClick={() => nav("/agent")}>Ajan</button>
+          <button className={settings.mode === "chat" ? "on" : ""} role="tab" aria-selected={settings.mode === "chat"} onClick={() => setSetting("mode", "chat")}>Sohbet</button>
+          <button className={settings.mode === "agent" ? "on" : ""} role="tab" aria-selected={settings.mode === "agent"} onClick={() => setSetting("mode", "agent")}>Ajan</button>
         </div>
         <div style={{ marginLeft: "auto", position: "relative" }}>
           <button className={`m-model ${menu === "model" || menu === "effort" ? "open" : ""}`} onClick={() => setMenu(menu === "model" || menu === "effort" ? null : "model")} aria-haspopup="menu">

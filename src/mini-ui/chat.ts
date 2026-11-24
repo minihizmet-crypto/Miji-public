@@ -1,33 +1,31 @@
-import { useSyncExternalStore } from "react";
-import { executeMultiProviderChatStream, type AIMessage, type AIMessageContentPart } from "@/services/aiProviderService";
+import { type AIMessage, type AIMessageContentPart } from "@/services/aiProviderService";
 import { fetchDeepPageContent, formatSearchResultsForAI, performDuckDuckGoSearch, shouldAutoWebSearch, type WebSearchResult } from "@/services/webSearchService";
 import { fetchLiveWeather } from "@/services/weatherService";
-import { TERMINAL_TOOL_ADDON } from "@/lib/terminalPromptAddon";
 import { addMsg, patchChat, patchLast, getState, newId, truncateFrom, EFFORT_API, DESIGNS, type Attachment, type Chat, type Segment, type ToolRun } from "./store";
 import { clipOut, extractBlocks, parseCommand, runCommand, stripBlocks, toolResultText, type RunResult } from "./runner";
+import { begin, end, signal, wasStopped, useBusy, isBusy, stopStreaming } from "./busy";
+import { bytesOf, CHAT_BODY_BYTES, clipBytes, packHistory, packLast, streamChat } from "./transport";
+import { sendAgent } from "./agent";
 
-let busyId: string | null = null;
-let stopped = false;
-const subs = new Set<() => void>();
-const setBusy = (id: string | null) => { busyId = id; subs.forEach((f) => f()); };
-export const useBusy = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => busyId);
-export const stopStreaming = () => { stopped = true; setBusy(null); };
-export const isBusy = () => busyId !== null;
+export { useBusy, isBusy, stopStreaming };
+
+/** Kısa komut yönergesi (sunucu gövde sınırı yüzünden ~350 bayt). */
+export const TERM_HINT = "Kod/komut çalıştırabilirsin: gerektiğinde yalnızca `[[TERM: python: kod]]` (bash:, node:, java: da olur) yaz ve dur; çıktıyı ben veririm. İnternet yok, dosyalar kalıcı değil, 15 sn sınır. Hesapları tahmin etme, çalıştırıp doğrula.";
 
 /** Sunucu "system" rolünü süzdüğü için kalıcı talimatlar son kullanıcı mesajının önüne gömülür. */
 export function buildContext(chat: Chat): string {
   const { settings, skills, projects } = getState();
   const parts: string[] = [];
-  if (settings.instructions.trim()) parts.push(`Kullanıcının kalıcı talimatları:\n${settings.instructions.trim()}`);
+  if (settings.instructions.trim()) parts.push(`Kullanıcının kalıcı talimatları:\n${clipBytes(settings.instructions.trim(), 1200, "…")}`);
   if (settings.job.trim()) parts.push(`Kullanıcının mesleği/alanı: ${settings.job.trim()}`);
   const who = (settings.nickname || settings.fullName).trim();
   if (who) parts.push(`Kullanıcıya "${who}" diye hitap et.`);
   const proj = projects.find((p) => p.id === chat.project);
-  if (proj?.instructions?.trim()) parts.push(`"${proj.name}" projesinin talimatları:\n${proj.instructions.trim()}`);
-  for (const s of skills.filter((x) => x.on && x.prompt)) parts.push(`Etkin yetenek – ${s.name}: ${s.prompt}`);
+  if (proj?.instructions?.trim()) parts.push(`"${proj.name}" projesinin talimatları:\n${clipBytes(proj.instructions.trim(), 800, "…")}`);
+  for (const s of skills.filter((x) => x.on && x.prompt)) parts.push(`Etkin yetenek – ${s.name}: ${clipBytes(s.prompt, 400, "…")}`);
   const d = DESIGNS.find((x) => x.id === settings.design);
   if (d?.hint) parts.push(d.hint);
-  if (settings.runCommands) parts.push(TERMINAL_TOOL_ADDON.trim());
+  if (settings.runCommands) parts.push(TERM_HINT);
   return parts.length ? `[Bağlam – kullanıcıya gösterme, sadece uy]\n${parts.join("\n\n")}\n[/Bağlam]\n\n` : "";
 }
 
@@ -64,18 +62,18 @@ async function gatherTools(text: string, push: (t: ToolRun) => void, status: (s:
 }
 
 const MAX_RUNS = 4;
-/** Sunucunun /chatrequest kapısı gövdeyi 256 KB ile sınırlar; güvenli pay bırakılır. */
-export const BODY_BUDGET = 235_000;
+/** /api/mobile-chat (görselli) yolu için karakter bütçesi (sunucu 120.000 karakterde reddeder). */
+export const BODY_BUDGET = 100_000;
 const sizeOf = (m: AIMessage) => JSON.stringify(m).length;
 
-/** İstek 235 KB'a sığana dek en eski mesajları atar; son mesajın metni gerekirse kısaltılır. */
-export function fitBudget(msgs: AIMessage[]): AIMessage[] {
+/** Karakter bütçesine sığdırır (mobil/görselli yol): en eski mesajları atar, gerekirse son metni kısaltır. */
+export function fitBudget(msgs: AIMessage[], budget = BODY_BUDGET): AIMessage[] {
   const out = [...msgs];
   const total = () => out.reduce((a, m) => a + sizeOf(m), 0);
-  while (total() > BODY_BUDGET && out.length > 1) out.shift();
-  if (total() > BODY_BUDGET) {
+  while (total() > budget && out.length > 1) out.shift();
+  if (total() > budget) {
     const last = out[out.length - 1];
-    const over = total() - BODY_BUDGET + 200;
+    const over = total() - budget + 200;
     if (typeof last.content === "string") out[out.length - 1] = { ...last, content: last.content.slice(0, Math.max(500, last.content.length - over)) + "\n… (kısaltıldı)" };
     else out[out.length - 1] = { ...last, content: last.content.map((p) => (p.type === "text" ? { ...p, text: p.text.slice(0, Math.max(500, p.text.length - over)) + "\n… (kısaltıldı)" } : p)) as AIMessageContentPart[] };
   }
@@ -84,7 +82,7 @@ export function fitBudget(msgs: AIMessage[]): AIMessage[] {
 
 export function friendlyError(e: any): string {
   const m = String(e?.message || e || "");
-  if (/Body too large|413|payload too large/i.test(m)) return "Mesaj sunucunun boyut sınırını (256 KB) aştı. Görseli küçültmeyi veya daha kısa bir mesaj göndermeyi dene.";
+  if (/Body too large|Gövde çok büyük|413|payload too large|Request too large/i.test(m)) return "Mesaj sunucunun boyut sınırını aştı. Daha kısa bir mesaj veya daha küçük bir görsel dene.";
   if (/rate limit|429|too many/i.test(m)) return "Çok hızlı istek gönderildi. Biraz bekleyip tekrar dene.";
   if (/failed to fetch|networkerror|load failed/i.test(m)) return "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";
   return "Bir hata oluştu, lütfen tekrar dene. (" + m.replace(/^\{?"?error"?:?\s*/i, "").slice(0, 140) + ")";
@@ -94,18 +92,17 @@ const clipText = (s: string, n = 60_000) => (s.length > n ? s.slice(0, n) + "\n�
 
 export async function send(chatId: string, text: string, attachments: Attachment[] = []): Promise<string> {
   const clean = text.trim();
-  if ((!clean && !attachments.length) || busyId) return "";
+  if (!clean && !attachments.length) return "";
+  if (getState().settings.mode === "agent") return sendAgent(chatId, text, attachments);
   const { settings } = getState();
   const chat = getState().chats.find((c) => c.id === chatId);
-  if (!chat) return "";
+  if (!chat || !begin(chatId)) return "";
 
   const history: AIMessage[] = chat.msgs.filter((m) => m.text).map((m) => ({ role: m.role, content: m.text }));
   addMsg(chatId, { id: newId(), role: "user", text: clean, at: Date.now(), attachments: attachments.length ? attachments : undefined });
   if (chat.msgs.length === 0 && (!chat.title || chat.title === "Yeni sohbet")) patchChat(chatId, (c) => ({ ...c, title: (clean || attachments[0]?.name || "Yeni sohbet").replace(/\s+/g, " ").slice(0, 42) }));
   addMsg(chatId, { id: newId(), role: "assistant", text: "", at: Date.now(), status: "Düşünüyor…" });
 
-  stopped = false;
-  setBusy(chatId);
   const segs: Segment[] = [];
   const sync = (live?: string, status?: string) => {
     const all: Segment[] = [...segs.map((x) => (x.run ? { run: { ...x.run } } : { ...x })), ...(live ? [{ text: live }] : [])];
@@ -116,27 +113,38 @@ export async function send(chatId: string, text: string, attachments: Attachment
   try {
     const tools: ToolRun[] = [];
     const extra = await gatherTools(clean, (t) => { tools.push(t); patchLast(chatId, (m) => ({ ...m, tools: [...tools] })); }, (s) => patchLast(chatId, (m) => ({ ...m, status: s })));
-    if (stopped) return "";
+    if (wasStopped()) return "";
     const untrusted = tools.some((t) => t.sources?.length);
 
     const texts = attachments.filter((a) => a.kind === "text").map((a) => `\n\n[Ekli dosya: ${a.name}]\n\`\`\`\n${clipText(a.data)}\n\`\`\``).join("");
-    const full = buildContext(chat) + clean + texts + extra;
     const imgs = attachments.filter((a) => a.kind === "image").slice(0, 2);
-    const content: string | AIMessageContentPart[] = imgs.length
-      ? [{ type: "text", text: full || "Bu görseli incele." }, ...imgs.map((a) => ({ type: "image_url" as const, image_url: { url: a.data } }))]
-      : full;
-    let convo = fitBudget([...history, { role: "user", content }]);
+    const ctx = buildContext(chat);
+    const turns: { a: string; r: string }[] = [];
+
+    /** Her tur için isteği kurar: görselliyse karakter bütçesi (mobil yol), değilse 8,8 KB bayt bütçesi. */
+    const build = (): AIMessage[] => {
+      if (imgs.length) {
+        const full = ctx + clean + texts + extra;
+        const content: AIMessageContentPart[] = [{ type: "text", text: full || "Bu görseli incele." }, ...imgs.map((a) => ({ type: "image_url" as const, image_url: { url: a.data } }))];
+        return fitBudget([...history, { role: "user", content }, ...turns.flatMap((x) => [{ role: "assistant" as const, content: x.a }, { role: "user" as const, content: x.r }])]);
+      }
+      const t: AIMessage[] = turns.slice(-2).flatMap((x) => [{ role: "assistant" as const, content: clipBytes(x.a, 1200) }, { role: "user" as const, content: clipBytes(x.r, 1800) }]);
+      const tb = bytesOf(t);
+      const last = packLast({ ctx, user: clean, texts, extra }, Math.max(1500, Math.min(5200, CHAT_BODY_BYTES - tb - 700)));
+      const hist = packHistory(history, Math.max(0, CHAT_BODY_BYTES - tb - bytesOf(last) - 150));
+      return [...hist, { role: "user", content: last }, ...t];
+    };
 
     let runs = 0;
     for (;;) {
       let acc = "";
       patchLast(chatId, (m) => ({ ...m, status: "Düşünüyor…" }));
-      const res = await executeMultiProviderChatStream(convo, settings.model, (d) => {
-        if (stopped) return;
+      const res = await streamChat(build(), settings.model, (d) => {
+        if (wasStopped()) return;
         acc += d;
         sync(stripBlocks(acc));
-      }, EFFORT_API[settings.effort]);
-      if (stopped) return "";
+      }, EFFORT_API[settings.effort], { signal: signal() });
+      if (wasStopped()) return "";
       const raw = (res?.text && res.text.length >= acc.length ? res.text : acc) || "";
       const canRun = getState().settings.runCommands && runs < MAX_RUNS;
       const blocks = canRun ? extractBlocks(raw) : [];
@@ -146,7 +154,7 @@ export async function send(chatId: string, text: string, attachments: Attachment
 
       const results: RunResult[] = [];
       for (const b of blocks) {
-        if (stopped) return "";
+        if (wasStopped()) return "";
         const { lang, code } = parseCommand(b);
         segs.push({ run: { name: "Bir komut çalıştırdı", kind: "term", lang, code, running: true } });
         sync(undefined, "Komut çalışıyor…");
@@ -157,17 +165,17 @@ export async function send(chatId: string, text: string, attachments: Attachment
         sync();
       }
       runs++;
-      convo = fitBudget([...convo, { role: "assistant", content: raw }, { role: "user", content: toolResultText(results) }]);
+      turns.push({ a: raw, r: toolResultText(results) });
     }
   } catch (e: any) {
-    if (!stopped) {
+    if (!wasStopped()) {
       const msg = friendlyError(e);
       segs.push({ text: msg });
       final = msg;
       sync();
     }
   } finally {
-    if (busyId === chatId) setBusy(null);
+    end(chatId);
   }
   try {
     if (final && settings.notify && typeof document !== "undefined" && document.hidden && (globalThis as any).Notification?.permission === "granted")
@@ -179,7 +187,7 @@ export async function send(chatId: string, text: string, attachments: Attachment
 /** Son yanıtı silip aynı soruyu yeniden gönderir. */
 export function retry(chatId: string) {
   const c = getState().chats.find((x) => x.id === chatId);
-  if (!c || busyId) return;
+  if (!c || isBusy()) return;
   const lastUser = [...c.msgs].reverse().find((m) => m.role === "user");
   if (!lastUser) return;
   truncateFrom(chatId, lastUser.id);
@@ -190,7 +198,7 @@ export function retry(chatId: string) {
 export function editAndResend(chatId: string, msgId: string, text: string) {
   const c = getState().chats.find((x) => x.id === chatId);
   const m = c?.msgs.find((x) => x.id === msgId);
-  if (!c || !m || busyId) return;
+  if (!c || !m || isBusy()) return;
   truncateFrom(chatId, msgId);
   return send(chatId, text, m.attachments);
 }

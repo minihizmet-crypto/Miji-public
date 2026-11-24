@@ -6,8 +6,11 @@ import { ChatMenu } from "./ChatMenu";
 import { Markdown } from "./ui";
 import { ago, extractArtifacts, MODELS, patchMsg, setProject, useStore, type Artifact, type ChatMsg, type ToolRun } from "./store";
 import { editAndResend, retry, send, useBusy } from "./chat";
+import { generateInChat } from "./media";
 import { ShareDialog } from "./Share";
-import { ArtifactModal } from "./Artifacts";
+import { ArtifactModal, download } from "./Artifacts";
+import { TermBlock } from "./TermBlock";
+import { AgentView } from "./AgentView";
 import { speak } from "./VoiceMode";
 import { useMini } from "./ctx";
 
@@ -21,24 +24,6 @@ function Tools({ tools }: { tools: ToolRun[] }) {
         </details>
       ))}
     </>
-  );
-}
-
-export function TermBlock({ run }: { run: ToolRun }) {
-  const label = run.running ? "Komut çalışıyor…" : "Bir komut çalıştırdı";
-  const bad = !run.running && (run.exit !== 0 || !!run.err);
-  return (
-    <details className="m-src m-term" open={run.running || undefined}>
-      <summary><ChevronRight className="m-ic" style={{ width: 12, height: 12 }} /><SquareTerminal className="m-ic" style={{ width: 13, height: 13 }} />{label}{run.where === "tarayici" ? " · tarayıcıda" : ""}</summary>
-      <div className="m-termbox">
-        <div className="m-termlab">{run.lang}</div>
-        <pre className="m-termcode"><code>{run.code}</code></pre>
-        {!run.running && <>
-          <div className="m-termlab">Çıktı{typeof run.exit === "number" ? ` · çıkış kodu ${run.exit}` : ""}</div>
-          <pre className={`m-termout ${bad ? "bad" : ""}`}>{[run.out, run.err].filter(Boolean).join("\n") || "(çıktı yok)"}</pre>
-        </>}
-      </div>
-    </details>
   );
 }
 
@@ -111,12 +96,16 @@ export default function ChatView() {
             return (
               <div key={m.id}>
                 {m.tools && <Tools tools={m.tools} />}
-                {m.segs
+                {m.events
+                  ? <AgentView chatId={chat.id} m={m} running={!!(running && isLast)} />
+                  : null}
+                {m.media?.map((x, k) => <div key={k} style={{ margin: "8px 0" }}><img src={x.src} alt={x.title || "Üretilen görsel"} style={{ maxWidth: "100%", borderRadius: 14, border: "1px solid var(--line)" }} /><div><button className="m-light" style={{ marginTop: 6 }} onClick={() => download(`mini-gorsel-${k + 1}.jpg`, x.src, "jpg")}>İndir</button></div></div>)}
+                {m.events ? null : m.segs
                   ? m.segs.map((g, k) => g.run ? <TermBlock key={k} run={g.run} /> : <div key={k} className="m-a m-reply"><Markdown text={g.text || ""} /></div>)
                   : <div className="m-a m-reply">{m.text ? <Markdown text={m.text} /> : <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{m.status}</span>}</div>}
-                {m.segs && running && isLast && <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{m.status}</span>}
+                {!m.events && m.segs && running && isLast && <span className="m-src" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="m-think"><i /><i /><i /></span>{m.status}</span>}
                 {arts.map((a) => <button key={a.id} className="m-art" onClick={() => setArt(a)}><FileText className="m-ic" />{a.title}<small style={{ color: "var(--muted)" }}>{a.lang} · aç</small></button>)}
-                {(m.text || m.segs) && !(running && isLast) && (
+                {(m.text || m.segs || m.events || m.media) && !(running && isLast) && (
                   <div className="m-acts">
                     <CopyBtn text={m.text} />
                     <button className="m-btn-ic" aria-label="Sesli oku" onClick={() => speak(m.text)}><Volume2 className="m-ic" style={{ width: 14, height: 14 }} /></button>
@@ -134,7 +123,7 @@ export default function ChatView() {
       </div>
       <div className="m-bottom">
         <div style={{ width: "100%", maxWidth: 680 }}>
-          <Composer onSend={(t, a) => send(chat.id, t, a)} busy={!!running} placeholder="Bir mesaj yaz…" project={chat.project} onProject={(p) => setProject(chat.id, p)} onVoice={() => window.dispatchEvent(new CustomEvent("mini-voice", { detail: chat.id }))} />
+          <Composer onSend={(t, a) => send(chat.id, t, a)} onGenerate={(t) => generateInChat(chat.id, t)} busy={!!running} placeholder="Bir mesaj yaz…" project={chat.project} onProject={(p) => setProject(chat.id, p)} onVoice={() => window.dispatchEvent(new CustomEvent("mini-voice", { detail: chat.id }))} />
         </div>
         <div className="m-foot"><span>Mini AI bir yapay zekâdır ve hata yapabilir. Lütfen yanıtları tekrar kontrol edin.</span><span>{model} · {settings.effort}</span></div>
       </div>
