@@ -5,6 +5,7 @@ import { Pop } from "./ui";
 import { addProject, addSkill, DESIGNS, MODELS, patchSkill, setSetting, useStore, type Attachment, type Effort } from "./store";
 import { stopStreaming } from "./busy";
 import { compressImage } from "./image";
+import { DAILY_FREE_CREDITS, estimateMessageCredits, getDailyCredits, MAX_MESSAGE_CREDITS } from "./credits";
 
 const EFFORTS: { v: Effort; tag?: string; warn?: string }[] = [
   { v: "Düşük" }, { v: "Orta", tag: "Önerilen" }, { v: "Yüksek" }, { v: "Ekstra yüksek" }, { v: "Maksimum", warn: "5× veya daha fazla kullanım" },
@@ -56,8 +57,20 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
   useEffect(() => { const el = ta.current; if (el) { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 220) + "px"; } }, [text]);
 
   const model = MODELS.find((m) => m.id === settings.model) || MODELS[0];
+  const estimatedCost = gen
+    ? MAX_MESSAGE_CREDITS
+    : estimateMessageCredits(text, files, { mode: settings.mode, effort: settings.effort });
   const can = (text.trim() || files.length) && !busy;
-  const submit = () => { if (!can) return; if (gen && onGenerate) { onGenerate(text); setGen(false); } else onSend(text, files); setText(""); setFiles([]); setErr(""); };
+  const submit = () => {
+    if (!can) return;
+    const credits = getDailyCredits();
+    if (credits.balance < estimatedCost) {
+      setErr(`Bu istek ${estimatedCost} kredi, mevcut bakiyen ${credits.balance}. Günlük ${DAILY_FREE_CREDITS} kredi yerel saatle gece yarısı yenilenir.`);
+      return;
+    }
+    if (gen && onGenerate) { onGenerate(text); setGen(false); } else onSend(text, files);
+    setText(""); setFiles([]); setErr("");
+  };
   const close = () => setMenu(null);
 
   const pick = async (list: FileList | File[]) => {
@@ -161,6 +174,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
           <button className={settings.mode === "chat" ? "on" : ""} role="tab" aria-selected={settings.mode === "chat"} onClick={() => setSetting("mode", "chat")}>Sohbet</button>
           <button className={settings.mode === "agent" ? "on" : ""} role="tab" aria-selected={settings.mode === "agent"} onClick={() => setSetting("mode", "agent")}>Ajan</button>
         </div>
+        {can && <span className="m-credit-estimate" title="Tahmini ücret; kısa 5, normal 8, uzun 12, çok uzun 16, görsel 20 kredi"><Sparkles className="m-ic" /><b>{estimatedCost}</b><small>kredi</small></span>}
         <div style={{ marginLeft: "auto", position: "relative" }}>
           <button className={`m-model ${menu === "model" || menu === "effort" ? "open" : ""}`} onClick={() => setMenu(menu === "model" || menu === "effort" ? null : "model")} aria-haspopup="menu">
             {model.name} <span>{settings.effort}</span>
@@ -201,7 +215,7 @@ export default function Composer({ onSend, busy, placeholder = "Bugün sana nas�
         {busy ? (
           <button className="m-send stop" aria-label="Durdur" onClick={stopStreaming}><Square className="m-ic" style={{ width: 12, height: 12 }} /><span className="m-stop-lab"> Durdur</span></button>
         ) : can ? (
-          <button className="m-send" aria-label="Gönder" onClick={submit}><ArrowUp className="m-ic" /></button>
+          <button className="m-send" aria-label={`Gönder · ${estimatedCost} kredi`} title={`Bu istek ${estimatedCost} kredi`} onClick={submit}><ArrowUp className="m-ic" /></button>
         ) : (
           <button className="m-btn-ic" aria-label="Sesli mod" onClick={() => onVoice?.()}><AudioLines className="m-ic" /></button>
         )}

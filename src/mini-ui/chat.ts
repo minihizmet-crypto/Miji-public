@@ -6,6 +6,8 @@ import { clipOut, extractBlocks, parseCommand, runCommand, stripBlocks, toolResu
 import { begin, end, signal, wasStopped, useBusy, isBusy, stopStreaming } from "./busy";
 import { bytesOf, CHAT_BODY_BYTES, clipBytes, packHistory, packLast, streamChat } from "./transport";
 import { sendAgent } from "./agent";
+import { toast } from "sonner";
+import { estimateMessageCredits, getDailyCredits, refundDailyCredits, reserveDailyCredits, settleDailyCredits } from "./credits";
 
 export { useBusy, isBusy, stopStreaming };
 
@@ -90,10 +92,14 @@ export function friendlyError(e: any): string {
 
 const clipText = (s: string, n = 60_000) => (s.length > n ? s.slice(0, n) + "\n… (dosya kısaltıldı)" : s);
 
-export async function send(chatId: string, text: string, attachments: Attachment[] = []): Promise<string> {
+async function sendUncharged(chatId: string, text: string, attachments: Attachment[], outcome: { completed: boolean }): Promise<string> {
   const clean = text.trim();
   if (!clean && !attachments.length) return "";
-  if (getState().settings.mode === "agent") return sendAgent(chatId, text, attachments);
+  if (getState().settings.mode === "agent") {
+    const result = await sendAgent(chatId, text, attachments);
+    outcome.completed = Boolean(result) && !result.startsWith("Ajan hatası:");
+    return result;
+  }
   const { settings } = getState();
   const chat = getState().chats.find((c) => c.id === chatId);
   if (!chat || !begin(chatId)) return "";
@@ -150,7 +156,7 @@ export async function send(chatId: string, text: string, attachments: Attachment
       const blocks = canRun ? extractBlocks(raw) : [];
       const prose = stripBlocks(raw);
       if (prose) segs.push({ text: prose });
-      if (!blocks.length) { final = prose; if (!segs.length) { segs.push({ text: "…" }); final = "…"; } sync(); break; }
+      if (!blocks.length) { final = prose; if (!segs.length) { segs.push({ text: "…" }); final = "…"; } sync(); outcome.completed = true; break; }
 
       const results: RunResult[] = [];
       for (const b of blocks) {
@@ -184,12 +190,52 @@ export async function send(chatId: string, text: string, attachments: Attachment
   return final;
 }
 
+/** Reserve credits before any provider call; refund aborted/failed requests. */
+export async function send(chatId: string, text: string, attachments: Attachment[] = []): Promise<string> {
+  const clean = text.trim();
+  if (!clean && !attachments.length) return "";
+
+  const { settings } = getState();
+  const amount = estimateMessageCredits(clean, attachments, { mode: settings.mode, effort: settings.effort });
+  const reservation = reserveDailyCredits(amount);
+  if (!reservation) {
+    const balance = getDailyCredits().balance;
+    toast.error("Bugünkü kredi bakiyen yetersiz", {
+      description: `Bu istek ${amount} kredi. Kalan ${balance}; günlük ${getDailyCredits().limit} kredin her gün yenilenir.`,
+    });
+    return "";
+  }
+
+  const outcome = { completed: false };
+  try {
+    const result = await sendUncharged(chatId, text, attachments, outcome);
+    if (outcome.completed && result.trim()) settleDailyCredits(reservation);
+    else refundDailyCredits(reservation);
+    return result;
+  } catch (error) {
+    refundDailyCredits(reservation);
+    throw error;
+  }
+}
+
 /** Son yanıtı silip aynı soruyu yeniden gönderir. */
+function hasCreditsForResend(text: string, attachments: Attachment[] = []): boolean {
+  const { settings } = getState();
+  const amount = estimateMessageCredits(text.trim(), attachments, { mode: settings.mode, effort: settings.effort });
+  const balance = getDailyCredits().balance;
+  if (balance >= amount) return true;
+  toast.error("Bugünkü kredi bakiyen yetersiz", {
+    description: `Bu istek ${amount} kredi. Kalan ${balance}; kredilerin her gün yenilenir.`,
+  });
+  return false;
+}
+
 export function retry(chatId: string) {
   const c = getState().chats.find((x) => x.id === chatId);
   if (!c || isBusy()) return;
   const lastUser = [...c.msgs].reverse().find((m) => m.role === "user");
   if (!lastUser) return;
+  if (!hasCreditsForResend(lastUser.text, lastUser.attachments)) return;
   truncateFrom(chatId, lastUser.id);
   return send(chatId, lastUser.text, lastUser.attachments);
 }
@@ -199,6 +245,7 @@ export function editAndResend(chatId: string, msgId: string, text: string) {
   const c = getState().chats.find((x) => x.id === chatId);
   const m = c?.msgs.find((x) => x.id === msgId);
   if (!c || !m || isBusy()) return;
+  if (!hasCreditsForResend(text, m.attachments)) return;
   truncateFrom(chatId, msgId);
   return send(chatId, text, m.attachments);
 }

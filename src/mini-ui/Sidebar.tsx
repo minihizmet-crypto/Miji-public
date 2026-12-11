@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, CircleHelp, Code, Globe, Layers, ListFilter, LogOut, MonitorSmartphone, MoreHorizontal, PanelLeft, Plug, Plus, Search, Settings, Folder, ChevronRight } from "lucide-react";
+import { ChevronDown, CircleHelp, Code, Globe, Layers, ListFilter, LogOut, MonitorSmartphone, MoreHorizontal, PanelLeft, Plug, Plus, Search, Settings, Folder, ChevronRight, Sparkles } from "lucide-react";
 import { LOGO, Pop } from "./ui";
 import { useStore, type Chat } from "./store";
 import { useMini } from "./ctx";
@@ -83,7 +83,7 @@ export default function Sidebar({ open, closed, onClose, onShare, onLogout }: { 
               )}
             </div>
             <div className="m-hr" />
-            <button className="m-mi" onClick={() => { setUser$(false); openSettings("faturalandirma"); onClose(); }}>Planı yükselt</button>
+            <button className="m-mi" onClick={() => { setUser$(false); openSettings("krediler"); onClose(); }}><Sparkles className="m-ic" />Günlük krediler</button>
             <button className="m-mi" onClick={() => { setUser$(false); go("/yeni/indir"); }}>Uygulamaları ve uzantıları edin</button>
             <div className="m-hr" />
             <button className="m-mi" onClick={() => { setUser$(false); onLogout(); }}><LogOut className="m-ic" />Oturumu kapat</button>

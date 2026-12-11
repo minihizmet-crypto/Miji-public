@@ -10,6 +10,7 @@ import VoiceMode from "./VoiceMode";
 import { Chats, Downloads, Files, Login, Plugins, ProjectDetail, Projects, Shared } from "./Pages";
 import { LanguageModal, SearchModal, SettingsModal } from "./Modals";
 import { MiniCtx, useMini } from "./ctx";
+import CreditBadge from "./CreditBadge";
 import { finishGoogleAuth } from "@/lib/connectors";
 import { createChat, setSetting, useStore, type Chat } from "./store";
 
@@ -111,8 +112,6 @@ export default function MiniApp() {
 }
 
 function HomeTop() {
-  const { settings } = useStore();
   const { openSettings } = useMini();
-  if (settings.planHidden) return <div className="m-top" />;
-  return <div className="m-top" style={{ justifyContent: "center" }}><div className="m-plan">Ücretsiz plan · <button onClick={() => openSettings("faturalandirma")}>Yükselt</button><button className="x" aria-label="Kapat" onClick={() => setSetting("planHidden", true)} style={{ border: 0, background: "none" }}>×</button></div></div>;
+  return <div className="m-top m-home-top"><span className="m-home-top-spacer" /><CreditBadge onClick={() => openSettings("krediler")} /></div>;
 }

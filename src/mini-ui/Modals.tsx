@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Briefcase, Code, Copy, CreditCard, Layers, MessageCircle, Monitor, Moon, Palette, Plug, Search, Shield, Sun, User, ConciergeBell, FileText, Folder } from "lucide-react";
+import { Bell, Briefcase, Code, Copy, Layers, MessageCircle, Monitor, Moon, Palette, Plug, Search, Shield, Sun, User, ConciergeBell, FileText, Folder, Sparkles } from "lucide-react";
 import { Modal } from "./ui";
+import CreditsPanel from "./CreditsPanel";
 import { ago, clearAllChats, exportAll, extractArtifacts, setSetting, useStore, type Settings } from "./store";
 import { speak } from "./VoiceMode";
 import { download } from "./Artifacts";
@@ -21,7 +22,7 @@ const Sel = <K extends keyof Settings>({ k, opts, label }: { k: K; opts: [string
 };
 
 const TABS: [string, string, any][] = [
-  ["hesap", "Hesap", User], ["faturalandirma", "Faturalandırma", CreditCard], ["|", "", null],
+  ["hesap", "Hesap", User], ["krediler", "Krediler", Sparkles], ["|", "", null],
   ["gorunum", "Görünüm", Palette], ["mini", "Mini’niz", ConciergeBell], ["yetenekler", "Yetenekler", Briefcase], ["bildirimler", "Bildirimler", Bell], ["gizlilik", "Gizlilik", Shield], ["|", "", null],
   ["eklentiler", "Eklentiler", Plug], ["code", "Code", Code],
 ];
@@ -30,7 +31,7 @@ export function SettingsModal({ tab: first, onClose }: { tab?: string; onClose: 
   const { settings, chats } = useStore();
   const user = (() => { try { const g = JSON.parse(localStorage.getItem("mini_ai_google_user") || "null"); return { name: g?.name || "Ahmet", email: g?.email || "", avatar: g?.picture }; } catch { return { name: "Ahmet", email: "", avatar: undefined as string | undefined }; } })();
   const nav = useNavigate();
-  const [tab, setTab] = useState(first || "hesap");
+  const [tab, setTab] = useState(first === "faturalandirma" ? "krediler" : first || "hesap");
   const [q, setQ] = useState("");
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -86,10 +87,7 @@ export function SettingsModal({ tab: first, onClose }: { tab?: string; onClose: 
             <table className="m-t"><thead><tr><th>Cihaz</th><th>Oturum açma zamanı</th><th>Son etkinlik</th></tr></thead><tbody>
               <tr><td>{device} <span className="m-pill">Mevcut</span></td><td>{new Date(started).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td>{ago(Date.now())}</td></tr></tbody></table>
           </>}
-          {tab === "faturalandirma" && <>
-            <h3>Plan</h3>
-            <div className="m-card"><b style={{ fontWeight: 500 }}>Ücretsiz plan</b><p style={{ color: "var(--muted)", margin: "6px 0 0" }}>Joy 5, Mini Hızlı, web araması, dosya ekleme ve ajan ücretsiz. Ücretli plan seçenekleri çok yakında.</p></div>
-          </>}
+          {tab === "krediler" && <CreditsPanel />}
           {tab === "gorunum" && <>
             <h3>Genel</h3>
             <Row title="Tema"><div className="m-th">{([["system", Monitor, "Sistem"], ["light", Sun, "Açık"], ["dark", Moon, "Koyu"]] as const).map(([v, I, l]) => <button key={v} aria-label={l} title={l} className={settings.theme === v ? "on" : ""} onClick={() => setSetting("theme", v)}><I className="m-ic" /></button>)}</div></Row>

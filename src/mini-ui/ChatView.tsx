@@ -13,6 +13,7 @@ import { TermBlock } from "./TermBlock";
 import { AgentView } from "./AgentView";
 import { speak } from "./VoiceMode";
 import { useMini } from "./ctx";
+import CreditBadge from "./CreditBadge";
 
 function Tools({ tools }: { tools: ToolRun[] }) {
   return (
@@ -84,8 +85,9 @@ export default function ChatView() {
           <button className="m-title" onClick={() => setMenu(!menu)} aria-haspopup="menu"><span className="m-tt-text">{chat.title}</span><ChevronDown className="m-ic" style={{ width: 13, height: 13 }} /></button>
           {menu && <ChatMenu chat={chat} onClose={() => setMenu(false)} onShare={() => setShare(true)} onDeleted={() => nav("/yeni")} style={{ left: 0, top: 36 }} />}
         </div>
-        {!settings.planHidden && <div className="m-plan mid">Ücretsiz plan · <button onClick={() => openSettings("faturalandirma")}>Yükselt</button><button className="x" aria-label="Kapat" onClick={() => import("./store").then((s) => s.setSetting("planHidden", true))}><X className="m-ic" style={{ width: 12, height: 12 }} /></button></div>}
-        <button className="m-share" style={{ marginLeft: "auto" }} onClick={() => setShare(true)}><Share className="m-ic" />Paylaş</button>
+        <span style={{ flex: 1 }} />
+        <CreditBadge onClick={() => openSettings("krediler")} />
+        <button className="m-share" onClick={() => setShare(true)}><Share className="m-ic" />Paylaş</button>
       </div>
       <div className="m-scroll">
         <div className="m-col">
